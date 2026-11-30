@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EmployeePopups, useEmployeePopups, type EmployeePopupsApi } from "./EmployeePopups";
 
@@ -243,41 +243,35 @@ describe("EmployeePopups", () => {
     expect(sign.getAttribute("data-open")).toBe("true");
   });
 
-  it("a detail action replaces the detail (edit, upload, cancel order, cancel event, sign)", () => {
+  it("a detail action opens its pop-up on top of the detail, which stays open (edit, upload, cancel order, cancel event, sign)", () => {
     renderPopups();
     fireEvent.click(screen.getByText("open-detail"));
     const first = idOf("detail");
 
-    fireEvent.click(screen.getByText("detail-edit"));
-    expect(screen.queryByTestId("detail")).toBeNull();
-    expect(targetOf("hr")).toEqual({ kind: "order-edit", orderId: 60 });
-    expect(idOf("hr")).not.toBe(first);
-    fireEvent.click(screen.getByText("stub close"));
+    const cases: Array<[string, string, unknown]> = [
+      ["detail-edit", "hr", { kind: "order-edit", orderId: 60 }],
+      ["detail-upload", "hr", { kind: "order-upload", orderId: 60 }],
+      ["detail-cancel-order", "hr", { kind: "order-cancel", orderId: 60 }],
+      ["detail-cancel-event", "hr", { kind: "event-cancel", eventId: 41 }],
+      ["detail-sign", "sign", null],
+    ];
+    for (const [button, testId, target] of cases) {
+      fireEvent.click(screen.getByText(button));
+      // The detail is still there, the same instance, still open.
+      expect(idOf("detail")).toBe(first);
+      expect(screen.getByTestId("detail").getAttribute("data-open")).toBe("true");
+      expect(screen.getByTestId(testId).getAttribute("data-open")).toBe("true");
+      if (target) expect(targetOf(testId)).toEqual(target);
+      else expect(screen.getByTestId("sign").getAttribute("data-order")).toBe("60");
+      // Closing the action pop-up leaves the detail open.
+      fireEvent.click(within(screen.getByTestId(testId)).getByText("stub close"));
+      expect(screen.getByTestId(testId).getAttribute("data-open")).toBe("false");
+      expect(screen.getByTestId("detail").getAttribute("data-open")).toBe("true");
+    }
+  });
 
-    fireEvent.click(screen.getByText("open-detail"));
-    fireEvent.click(screen.getByText("detail-upload"));
-    expect(screen.queryByTestId("detail")).toBeNull();
-    expect(targetOf("hr")).toEqual({ kind: "order-upload", orderId: 60 });
-    fireEvent.click(screen.getByText("stub close"));
-
-    fireEvent.click(screen.getByText("open-detail"));
-    fireEvent.click(screen.getByText("detail-cancel-order"));
-    expect(screen.queryByTestId("detail")).toBeNull();
-    expect(targetOf("hr")).toEqual({ kind: "order-cancel", orderId: 60 });
-    fireEvent.click(screen.getByText("stub close"));
-
-    fireEvent.click(screen.getByText("open-detail"));
-    fireEvent.click(screen.getByText("detail-cancel-event"));
-    expect(screen.queryByTestId("detail")).toBeNull();
-    expect(targetOf("hr")).toEqual({ kind: "event-cancel", eventId: 41 });
-    fireEvent.click(screen.getByText("stub close"));
-
-    fireEvent.click(screen.getByText("open-detail"));
-    fireEvent.click(screen.getByText("detail-sign"));
-    expect(screen.queryByTestId("detail")).toBeNull();
-    expect(screen.getByTestId("sign").getAttribute("data-order")).toBe("60");
-    fireEvent.click(screen.getByText("stub close"));
-
+  it("another order's detail replaces the detail", () => {
+    renderPopups();
     fireEvent.click(screen.getByText("open-detail"));
     fireEvent.click(screen.getByText("detail-open-other"));
     expect(screen.getByTestId("detail").getAttribute("data-order")).toBe("99");
@@ -300,17 +294,25 @@ describe("EmployeePopups", () => {
     expect(screen.getByTestId("detail").getAttribute("data-open")).toBe("true");
   });
 
-  it("late close of the replaced detail does not close the new pop-up", () => {
+  it("late close of a replaced detail does not close the new detail", () => {
     renderPopups();
     fireEvent.click(screen.getByText("open-detail"));
     const lateClose = h.detailClose;
     expect(lateClose).not.toBeNull();
-    fireEvent.click(screen.getByText("detail-edit"));
-    expect(targetOf("hr")).toEqual({ kind: "order-edit", orderId: 60 });
+    fireEvent.click(screen.getByText("detail-open-other"));
     act(() => {
       lateClose?.();
     });
-    expect(screen.getByTestId("hr").getAttribute("data-open")).toBe("true");
+    expect(screen.getByTestId("detail").getAttribute("data-open")).toBe("true");
+  });
+
+  it("while an action pop-up is on top, the detail below cannot open another one", () => {
+    renderPopups();
+    fireEvent.click(screen.getByText("open-detail"));
+    fireEvent.click(screen.getByText("detail-edit"));
+    fireEvent.click(screen.getByText("detail-sign"));
+    expect(screen.queryByTestId("sign")).toBeNull();
+    expect(screen.getAllByTestId("hr")).toHaveLength(1);
   });
 
   it("opening the same pop-up twice remounts it (the instance id differs)", () => {
@@ -361,7 +363,7 @@ describe("EmployeePopups", () => {
     expect(detail.getAttribute("data-order")).toBe("60");
   });
 
-  it("a replacement from that detail keeps the shown employee's pk", () => {
+  it("an action pop-up opened from that detail keeps the shown employee's pk", () => {
     render(
       <EmployeePopups pk={7}>
         <OtherEmployee />
@@ -371,14 +373,12 @@ describe("EmployeePopups", () => {
     fireEvent.click(screen.getByText("detail-edit"));
     expect(screen.getByTestId("hr").getAttribute("data-pk")).toBe("9");
     expect(targetOf("hr")).toEqual({ kind: "order-edit", orderId: 60 });
-    fireEvent.click(screen.getByText("stub close"));
+    fireEvent.click(within(screen.getByTestId("hr")).getByText("stub close"));
 
-    fireEvent.click(screen.getByText("open-other-employee-detail"));
     fireEvent.click(screen.getByText("detail-sign"));
     expect(screen.getByTestId("sign").getAttribute("data-pk")).toBe("9");
-    fireEvent.click(screen.getByText("stub close"));
+    fireEvent.click(within(screen.getByTestId("sign")).getByText("stub close"));
 
-    fireEvent.click(screen.getByText("open-other-employee-detail"));
     fireEvent.click(screen.getByText("detail-open-other"));
     expect(screen.getByTestId("detail").getAttribute("data-pk")).toBe("9");
     expect(screen.getByTestId("detail").getAttribute("data-order")).toBe("99");

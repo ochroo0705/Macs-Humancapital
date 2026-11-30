@@ -240,6 +240,7 @@ def test_add_edit_delete_round_trip_changes_the_rows_and_logs_each_write(
         "loaded": "",
         "si_loaded": "",
         "tab": "",
+        "pending": [],
     }
     assert personal_rows.rows(kind, hired) == []
     assert _activity(hired, kind) == 3

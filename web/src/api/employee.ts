@@ -48,6 +48,8 @@ export function useReportingLine(pk: number, day: string) {
     queryKey: ["employee", pk, "reporting-line", day],
     // While another day loads, the previous chain stays on screen.
     placeholderData: keepPreviousData,
+    // The rail and the Work tab both mount the tree; a fresh answer is reused instead of asked for twice.
+    staleTime: 30_000,
     retry: retryMe,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,

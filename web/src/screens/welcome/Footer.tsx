@@ -19,6 +19,7 @@ export function Footer() {
           </li>
           <li className="w-footer-hours">{copy.footer.hours}</li>
         </ul>
+        <p className="w-footer-privacy">{copy.footer.privacy}</p>
       </div>
     </footer>
   );

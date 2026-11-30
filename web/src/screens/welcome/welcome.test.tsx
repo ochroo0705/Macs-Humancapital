@@ -18,8 +18,8 @@ function allStrings(value: unknown): string[] {
 }
 
 describe("welcome copy", () => {
-  it("has exactly four showcase steps", () => {
-    expect(copy.showcase.steps).toHaveLength(4);
+  it("has exactly three showcase steps", () => {
+    expect(copy.showcase.steps).toHaveLength(3);
     for (const step of copy.showcase.steps) {
       expect(step.title.length).toBeGreaterThan(0);
       expect(step.text.length).toBeGreaterThan(0);
@@ -75,11 +75,11 @@ describe("WelcomePage", () => {
     expect(screen.getByText(copy.footer.email)).toBeTruthy();
   });
 
-  it("places the sections in order inside main: hero, showcase, more, fit, faq, demo", () => {
+  it("places the sections in order inside main: hero, macs, showcase, more, fit, faq, demo", () => {
     render(<WelcomePage />);
 
     const main = screen.getByTestId("welcome-page");
-    const ids = ["hero", "showcase", "more", "fit", "faq", "demo"];
+    const ids = ["hero", "macs", "showcase", "more", "fit", "faq", "demo"];
     let previous: Element = main;
     for (const id of ids) {
       const section = document.getElementById(id);

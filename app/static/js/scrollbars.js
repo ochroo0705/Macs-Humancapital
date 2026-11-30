@@ -128,7 +128,10 @@
         return;
       }
       var w = box.clientWidth, h = box.clientHeight;
-      var needX = box.scrollWidth > w + 1, needY = box.scrollHeight > h + 1;
+      // an axis that does not scroll (overflow hidden / visible) gets no rail, however far its content overhangs
+      var cs = getComputedStyle(box);
+      var needX = /(auto|scroll)/.test(cs.overflowX) && box.scrollWidth > w + 1;
+      var needY = /(auto|scroll)/.test(cs.overflowY) && box.scrollHeight > h + 1;
       if (kind === "host") {
         var t = box.offsetTop + box.clientTop, l = box.offsetLeft + box.clientLeft;
         if (show(rails.x, needX)) { rx.left = l + "px"; rx.width = (w - (needY ? LANE : 0)) + "px"; rx.top = (t + h - LANE) + "px"; fill(rails.x); }
@@ -268,7 +271,13 @@
     setTimeout(function () { scanQueued = false; scan(); schedule(); }, 60);
   }
 
-  window.hrScrollbars = { init: rescan, repaint: schedule };
+  // Paints at once (not on the next frame) the rails of the scroll boxes inside root: the chat dock calls it on every step
+  // of a drag, because the float rails are fixed in the page and would otherwise trail behind the moving dock.
+  function repaintWithin(root) {
+    bars.forEach(function (b) { if (b.kind === "float" && root.contains(b.box)) b.paint(); });
+  }
+
+  window.hrScrollbars = { init: rescan, repaint: schedule, repaintWithin: repaintWithin };
   document.addEventListener("scroll", schedule, { capture: true, passive: true });
   window.addEventListener("resize", schedule);
   ["toggle", "animationend", "transitionend", "htmx:afterSettle", "pointerup", "keyup"].forEach(function (t) {

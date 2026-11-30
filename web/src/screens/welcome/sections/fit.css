@@ -39,8 +39,7 @@
   border-top: 1px solid var(--w-line);
 }
 
-.welcome .w-fit-size-title,
-.welcome .w-fit-macs-title {
+.welcome .w-fit-size-title {
   margin: 0;
   font-size: 18px;
   font-weight: 700;
@@ -52,26 +51,6 @@
   max-width: 56ch;
   margin: 0;
   color: var(--w-muted);
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.55;
-}
-
-.welcome .w-fit-macs {
-  display: grid;
-  gap: 16px 40px;
-  grid-template-columns: minmax(0, 1fr);
-  margin-top: 24px;
-  padding-top: 32px;
-  border-top: 1px solid var(--w-line);
-}
-
-@media (min-width: 768px) {
-  .welcome .w-fit-macs {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  }
-}
-
-.welcome .w-fit-macs-body {
-  display: grid;
-  gap: 12px;
 }

@@ -17,6 +17,7 @@ from employees.models import (
     OrderType,
 )
 from employees.scope import restriction
+from employees.self_edit import kind_tier
 
 
 def is_own(user: User, employee: Employee) -> bool:
@@ -120,12 +121,28 @@ def can_sign_orders(user: User, order: HrOrder) -> bool:
     return user.is_active and user.has_perm("accounts.sign_orders")
 
 
+def can_attach_order_files(user: User) -> bool:
+    """May this user attach or remove extra files on an order: the switch, and HR staff (manage employees). Separate
+    from `can_sign_orders`: attaching and signing do not depend on each other."""
+    return user.is_active and user.has_perm("accounts.attach_order_files") and can_manage(user)
+
+
 def can_manage_salary(user: User) -> bool:
     return user.has_perm("macs.manage_salary") and can_view_salary(user)
 
 
 def can_view_personal(user: User, employee: Employee) -> bool:
     return user.has_perm("macs.view_personal") or is_own(user, employee)
+
+
+def can_edit_own(user: User, employee: Employee) -> bool:
+    """May this user change their own personal details (the field tiers decide which ones)."""
+    return is_own(user, employee)
+
+
+def can_edit_own_kind(user: User, employee: Employee, kind: str) -> bool:
+    """May this user add or change their own related records of this kind (address, family, ...)."""
+    return is_own(user, employee) and kind_tier(kind) == "direct"
 
 
 def visible_activity(user: User, employee: Employee) -> QuerySet[ActivityEntry]:

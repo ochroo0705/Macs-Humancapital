@@ -701,3 +701,54 @@ def test_table_grouped_by_another_column_keeps_its_name_columns(
     assert "Наранбаатар" in html and html.count("data-ws-row") == 2
     assert " · " not in html.split("data-ws-group-toggle", 1)[1].split("</button>", 1)[0]
 
+
+
+def test_number_text_cuts_long_fractions_and_drops_a_whole_float_tail() -> None:
+    from decimal import Decimal
+
+    from assistant.ws_views import number_text
+
+    assert number_text(121.4795) == "121.48"
+    assert number_text(121.0) == "121"
+    assert number_text(1905) == "1905"  # an int (an id, a year) is never changed
+    assert number_text(Decimal("2500000.00")) == "2500000.00"
+    assert number_text(Decimal("3.14159")) == "3.14"
+    assert number_text(None) == "" and number_text("x") == "x" and number_text(True) == "True"
+    assert number_text(1e-7) == "1e-07"  # a tiny value does not read as zero
+
+
+def test_empty_group_is_ordered_last_and_marked_muted(
+    db: None, client: Client, role_user, gate, host: FakeHost
+) -> None:
+    user = role_user("staff")
+    tab = _tab(user, settings=json.dumps({"group_by": "NAME"}))
+    client.force_login(user)
+
+    html = _pane(client, _url(tab))
+
+    assert "ASC NULLS LAST" in host.page_sql()
+    assert html.count("data-ws-group-empty") == 1  # only the heading of the people with no value
+
+
+def test_the_conditions_of_the_saved_sql_are_said_in_words(
+    db: None, client: Client, role_user, gate, host: FakeHost
+) -> None:
+    user = role_user("staff")
+    tab = _tab(user, sql="SELECT ID, NAME FROM GOV_EMPLOYEES WHERE NAME IS NOT NULL")
+    client.force_login(user)
+
+    html = _pane(client, _url(tab))
+
+    assert "data-ws-conditions" in html
+    assert "бүртгэлтэй" in html
+    assert "IS NOT NULL" not in html  # words, never SQL
+
+
+def test_a_table_with_no_conditions_has_no_conditions_line(
+    db: None, client: Client, role_user, gate, host: FakeHost
+) -> None:
+    user = role_user("staff")
+    tab = _tab(user)
+    client.force_login(user)
+
+    assert "data-ws-conditions" not in _pane(client, _url(tab))

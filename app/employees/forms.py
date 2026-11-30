@@ -591,21 +591,55 @@ class OrderFieldsForm(StyledForm):
             self.add_error(name if name in self.fields else None, message)
 
 
+class MultipleFileInput(forms.ClearableFileInput):
+    """Several files at once: the `multiple` box, and a list of files from the request (Django's documented pattern)."""
+
+    allow_multiple_selected = True
+
+
+class MultipleFileField(forms.FileField):
+    """A field of several files. Each file is cleaned as one file; an empty list is the required error, since there is
+    no single file to check. Always returns a list."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        kwargs.setdefault("widget", MultipleFileInput(attrs={"multiple": True}))
+        super().__init__(*args, **kwargs)
+
+    def clean(self, data: Any, initial: Any = None) -> list[UploadedFile]:
+        single_file_clean = super().clean
+        items = list(data) if isinstance(data, list | tuple) else [data]
+        if not any(items):
+            if self.required:
+                raise forms.ValidationError(self.error_messages["required"], code="required")
+            return []
+        return [single_file_clean(item, initial) for item in items if item]
+
+
+def _order_file_problem(upload: UploadedFile) -> str | None:
+    """Why an order file is refused (its size, then its first bytes: PDF, JPEG or PNG), or None when it is fine."""
+    limit = int(settings.ORDER_FILE_MAX_MB) * 1024 * 1024
+    if upload.size is not None and upload.size > limit:
+        return f"Файл хэт том байна (дээд хэмжээ {settings.ORDER_FILE_MAX_MB} MB)."
+    head = upload.read(8)
+    upload.seek(0)
+    if not any(head.startswith(magic) for magic in ORDER_FILE_MAGIC):
+        return "Зөвхөн PDF, JPG эсвэл PNG файл оруулна уу."
+    return None
+
+
 class OrderUploadForm(StyledForm):
-    """The signed scan: a PDF, JPEG or PNG checked by its first bytes (not its name) and by size."""
+    """The files attached to an order: each one a PDF, JPEG or PNG checked by its first bytes (not its name) and by
+    size. Several files at once; the form is valid only when every one of them passes."""
 
-    file = forms.FileField(label="Гарын үсэгтэй файл (PDF, JPG, PNG)")
+    # the field is named `files`: Django keeps the posted data in `self.files`, which the field does not touch
+    files = MultipleFileField(label="Файлууд (PDF, JPG, PNG)")  # type: ignore[assignment]
 
-    def clean_file(self) -> UploadedFile:
-        upload = self.cleaned_data["file"]
-        limit = int(settings.ORDER_FILE_MAX_MB) * 1024 * 1024
-        if upload.size is not None and upload.size > limit:
-            raise forms.ValidationError(f"Файл хэт том байна (дээд хэмжээ {settings.ORDER_FILE_MAX_MB} MB).")
-        head = upload.read(8)
-        upload.seek(0)
-        if not any(head.startswith(magic) for magic in ORDER_FILE_MAGIC):
-            raise forms.ValidationError("Зөвхөн PDF, JPG эсвэл PNG файл оруулна уу.")
-        return upload  # type: ignore[no-any-return]
+    def clean_files(self) -> list[UploadedFile]:
+        uploads: list[UploadedFile] = self.cleaned_data["files"]
+        problems = [problem for upload in uploads if (problem := _order_file_problem(upload))]
+        if problems:
+            raise forms.ValidationError(list(dict.fromkeys(problems)))
+        return uploads
 
 
 def _posted_day(value: Any) -> date | None:

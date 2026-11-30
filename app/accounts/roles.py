@@ -15,11 +15,11 @@ ROLE_LABELS: dict[str, str] = {
     HR: "Хүний нөөц",
 }
 
-SWITCHES = ("approve_leave", "issue_orders", "export_lists", "view_audit", "sign_orders")
+SWITCHES = ("approve_leave", "issue_orders", "export_lists", "view_audit", "sign_orders", "attach_order_files")
 
 DEFAULT_SWITCHES: dict[str, tuple[str, ...]] = {
     ADMIN: SWITCHES,
-    HR: ("approve_leave", "issue_orders", "export_lists"),
+    HR: ("approve_leave", "issue_orders", "export_lists", "attach_order_files"),
     ACCOUNTANT: ("export_lists",),
     EMPLOYEE: (),
     AUDITOR: ("view_audit",),

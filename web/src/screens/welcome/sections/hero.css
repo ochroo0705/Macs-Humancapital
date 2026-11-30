@@ -11,22 +11,6 @@
   color: var(--w-text);
 }
 
-/* Faint ruled grid, faded out toward the edges. Low contrast so the text stays easy to read. */
-.welcome .w-hero::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background-image:
-    linear-gradient(var(--w-line) 1px, transparent 1px),
-    linear-gradient(90deg, var(--w-line) 1px, transparent 1px);
-  background-size: 56px 56px;
-  opacity: 0.35;
-  -webkit-mask-image: radial-gradient(ellipse at 65% 45%, #000 20%, transparent 75%);
-  mask-image: radial-gradient(ellipse at 65% 45%, #000 20%, transparent 75%);
-}
-
 .welcome .w-hero-inner {
   width: 100%;
   display: grid;
@@ -38,22 +22,8 @@
 .welcome .w-hero-text {
   min-width: 0;
 }
-
-.welcome .w-hero-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  margin: 0;
-  padding: 6px 12px;
-  border: 1px solid var(--w-accent);
-  border-radius: 999px;
-  color: var(--w-accent);
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.2;
-}
-
 .welcome .w-hero-title {
-  margin: 20px 0 0;
+  margin: 0;
   font-size: clamp(2.25rem, 1.3rem + 3.8vw, 4.25rem);
   font-weight: 700;
   line-height: 1.06;
@@ -106,20 +76,33 @@
   min-width: 0;
 }
 
-/* Crisp teal edge light on the product screen: a 1px ring, not a glow. */
+/* A crisp 1px edge on the product screen, in the app's line colour: not a glow. */
 .welcome .w-hero-frame {
   border-radius: 12px;
-  box-shadow: 0 0 0 1px var(--w-primary);
+  box-shadow: 0 0 0 1px var(--w-line), 0 18px 40px rgb(0 0 0 / 0.28);
 }
 
 @media (min-width: 960px) {
   .welcome .w-hero-inner {
-    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-    gap: 64px;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+    gap: 56px;
   }
 
-  /* The Orders mock is the hero's product shot: larger from 960px, never wider than 680px. */
+  /* The Orders mock is the hero's product shot: the wide column, up to 820px. */
+  /* Deliberate break of the equal-edges rule: the product screen bleeds past the right content edge to the
+     viewport edge (the hero clips it), so it reads as a large piece of the real product. */
   .welcome .w-hero-product {
-    max-width: 680px;
+    justify-self: start;
+    width: calc(100% + max(0px, (100vw - 1120px) / 2) + 24px);
+    max-width: none;
+  }
+
+  .welcome .w-hero-frame {
+    border-radius: 14px 0 0 14px;
+  }
+
+  .welcome .w-hero-frame .mock-frame {
+    border-right: 0;
+    border-radius: 14px 0 0 14px;
   }
 }

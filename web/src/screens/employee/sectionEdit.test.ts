@@ -1,5 +1,15 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, renderHook } from "@testing-library/react";
+import { createElement, type ReactNode } from "react";
 import { describe, expect, it } from "vitest";
-import { changedNames, pruneEdits, storedValueOf, type PersonalFieldOut } from "./sectionEdit";
+import {
+  changedNames,
+  pruneEdits,
+  storedValueOf,
+  useSectionEdit,
+  type PersonalFieldOut,
+  type PersonalSectionOut,
+} from "./sectionEdit";
 
 function field(overrides: Partial<PersonalFieldOut>): PersonalFieldOut {
   return {
@@ -12,6 +22,7 @@ function field(overrides: Partial<PersonalFieldOut>): PersonalFieldOut {
     name: "",
     placeholder: "",
     required: false,
+    tier: "direct",
     value: "",
     ...overrides,
   };
@@ -66,5 +77,30 @@ describe("pruneEdits", () => {
   it("returns the same object when nothing is dropped", () => {
     const edits = { register_no: "УБ2" };
     expect(pruneEdits(edits, fields)).toBe(edits);
+  });
+});
+
+describe("useSectionEdit: a write to a never-tier field is ignored", () => {
+  it("setValue on a never field keeps no edit and no strip", () => {
+    const client = new QueryClient();
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client }, children);
+    const section = {
+      name: "identity",
+      title: "Хувийн мэдээлэл",
+      group: "basic",
+      editable: true,
+      rows: [],
+      loaded: "{}",
+      fields: [
+        field({ name: "family_name", label: "Овог", value: "Бат", tier: "never" }),
+        field({ name: "job_title", label: "Албан тушаал", value: "Инженер", tier: "direct" }),
+      ],
+    } as unknown as PersonalSectionOut;
+    const { result } = renderHook(() => useSectionEdit(7, section), { wrapper });
+    act(() => result.current.setValue("family_name", "Өөр нэр"));
+    expect(result.current.edits).toEqual({});
+    expect(result.current.dirty).toBe(false);
+    act(() => result.current.setValue("job_title", "Ахлах"));
+    expect(result.current.edits).toEqual({ job_title: "Ахлах" });
   });
 });

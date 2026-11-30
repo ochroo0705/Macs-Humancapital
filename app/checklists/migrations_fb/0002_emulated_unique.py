@@ -9,11 +9,16 @@ from django.db import migrations
 from infohr_firebird.emulated import EMULATED, create_sql, drop_sql
 
 
+def _own_rules():
+    """The rules of this app only: EMULATED also holds rules of other apps, whose tables this migration cannot see."""
+    return [spec for spec in EMULATED.values() if spec.model_label.startswith("checklists.")]
+
+
 def create_emulated(apps, schema_editor):
     connection = schema_editor.connection
     if connection.vendor != "firebird":
         return
-    for spec in EMULATED.values():
+    for spec in _own_rules():
         app_label, model_name = spec.model_label.split(".")
         model = apps.get_model(app_label, model_name)
         table = connection.ops.quote_name(model._meta.db_table)
@@ -23,7 +28,7 @@ def create_emulated(apps, schema_editor):
 def drop_emulated(apps, schema_editor):
     if schema_editor.connection.vendor != "firebird":
         return
-    for spec in EMULATED.values():
+    for spec in _own_rules():
         schema_editor.execute(drop_sql(spec))
 
 

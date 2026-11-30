@@ -1,5 +1,5 @@
 /* Showcase: dark tone. Colours come from the --w-* variables set by .welcome [data-tone="dark"] in welcome.css.
-   Default (no script, reduced motion, below 768px): a vertical stack of four steps, every one fully visible.
+   Default (no script, reduced motion, below 768px): a vertical stack of three steps, every one fully visible.
    Pinned (class w-showcase--pinned, added by Showcase.tsx only when motion runs at 768px and up): one stage. */
 
 .welcome .w-showcase {
@@ -30,7 +30,6 @@
   color: var(--w-accent);
   font-size: 14px;
   font-weight: 700;
-  letter-spacing: 0.08em;
   font-variant-numeric: tabular-nums;
 }
 
@@ -110,16 +109,16 @@
   }
 }
 
-/* Pinned stage: the four articles share one grid cell and fade in turn. Only the JS-set aria-hidden marks the
+/* Pinned stage: the articles share one grid cell and fade in turn. Only the JS-set aria-hidden marks the
    inactive ones; they then ignore the pointer. */
-/* Pinned mode is CSS sticky, not a JS pin: the track is three and a half viewports tall, so its scroll distance is
-   two and a half viewports; the stage sticks to the top of the viewport for the whole track. No pin spacer, no layout shift. */
+/* Pinned mode is CSS sticky, not a JS pin: the track is two and three-quarter viewports tall, so its scroll distance is
+   one and three-quarter viewports; the stage sticks to the top of the viewport for the whole track. No pin spacer, no layout shift. */
 .welcome .w-showcase--pinned {
   padding-block: 0;
 }
 
 .welcome .w-showcase--pinned .w-showcase-track {
-  height: calc(100dvh * 3.5);
+  height: calc(100dvh * 2.75);
 }
 
 .welcome .w-showcase--pinned .w-showcase-stage {
@@ -189,4 +188,22 @@
   .welcome .w-showcase--pinned .w-showcase-step:nth-child(even) {
     grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
   }
+}
+
+/* The full step list for screen readers: only in the pinned stage, and visually hidden there. */
+.welcome .w-showcase-sr {
+  display: none;
+}
+
+.welcome .w-showcase--pinned .w-showcase-sr {
+  display: block;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  list-style: none;
 }

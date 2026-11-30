@@ -12,6 +12,7 @@ import { Header } from "./Header";
 import { OneTimeLogin } from "./OneTimeLogin";
 import { PageFormElement, PageFormProvider } from "./PageForm";
 import { PersonalSection } from "./PersonalSection";
+import { ProfileRequestPanel } from "./ProfileRequestPanel";
 import { Rail } from "./Rail";
 import { SalarySection } from "./SalarySection";
 import { SaveBar } from "./SaveBar";
@@ -211,6 +212,7 @@ function EmployeeBody({ pk, head, failed }: { pk: number; head: EmployeeHeadOut;
             {head.can.view_personal ? (
               <section id="tab-personal" className="scroll-mt-28 lg:scroll-mt-20 border-t border-slate-200 p-6">
                 <h2 className="mb-4 text-lg font-semibold text-slate-900">Хувийн</h2>
+                <ProfileRequestPanel pk={pk} canManage={head.can.manage} />
                 <PersonalSection pk={pk} openGroup={openGroup} />
               </section>
             ) : null}

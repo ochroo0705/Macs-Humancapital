@@ -18,6 +18,7 @@ from employees.models import (
     EventType,
     HrOrder,
     JobRecord,
+    OrderAttachment,
     OrderState,
     OrderType,
 )
@@ -301,7 +302,8 @@ def attach_signed_file(
     order: HrOrder, upload: UploadedFile, *, by: User, message: str = "гарын үсэгтэй файл хавсаргасан, түгжсэн"
 ) -> HrOrder:
     """Attach the signed scan to a registered order, which locks it, and apply the change it waits for (at its own
-    date). If that is refused, the scan and the state change roll back and the order stays registered."""
+    date). If that is refused, the scan and the state change roll back and the order stays registered.
+    Not reachable from any screen; used by demo data and tests to make a scan-signed order."""
     # Lock order (one global order, see history_range.lock_employee): the history lock, then the employee row,
     # then the order (events.cancel and apply_waiting follow the same order).
     history_range.lock_employee(order.employee_id)
@@ -335,6 +337,51 @@ def _attach_signed_file_locked(order: HrOrder, upload: UploadedFile, *, by: User
     macs_writes.write_order(order)
     _log(order, by, message)
     return order
+
+
+ATTACH_CANCELLED = "Цуцалсан тушаалд файл хавсаргах боломжгүй."
+
+
+def _attach_message(action: str, order: HrOrder, name: str) -> str:
+    """The history line for an attached or removed file. A hire or rehire order is salary-bearing (see
+    access.can_open_order_scan), and this log is shown to users who may not see a salary, so there the file name is
+    left out: a user who cannot open the scan must not learn that one exists by name."""
+    if order.is_hire or order.order_type == OrderType.HIRED:
+        return action
+    return f"{action}: {name}"
+
+
+@transaction.atomic
+def add_attachment(order: HrOrder, upload: UploadedFile, *, by: User) -> OrderAttachment:
+    """Attach one more file to an order. Allowed in every state except cancelled. It never changes the state and
+    never applies the change the order waits for; the signed copy stays in `HrOrder.file`."""
+    order = HrOrder.objects.select_for_update().get(pk=order.pk)
+    if order.state == OrderState.CANCELLED:
+        raise OrderError({"__all__": ATTACH_CANCELLED})
+    name = upload.name or "file"
+    attachment = OrderAttachment(order=order, original_name=name[:200], uploaded_by=by)
+    attachment.file.save(name, upload, save=False)
+    attachment.save()
+    _log(order, by, _attach_message("файл хавсаргасан", order, attachment.original_name))
+    return attachment
+
+
+@transaction.atomic
+def remove_attachment(order: HrOrder, attachment: OrderAttachment, *, by: User) -> None:
+    """Remove one attached file: the row now, its stored file only when the transaction commits (so a rollback keeps
+    the file the row still points to)."""
+    order = HrOrder.objects.select_for_update().get(pk=order.pk)
+    if order.state == OrderState.CANCELLED:
+        raise OrderError({"__all__": ATTACH_CANCELLED})
+    try:
+        attachment = order.attachments.get(pk=attachment.pk)
+    except OrderAttachment.DoesNotExist as exc:
+        raise OrderError({"__all__": "Хавсралт олдсонгүй."}) from exc
+    name = attachment.original_name
+    stored, storage = attachment.file.name, attachment.file.storage
+    attachment.delete()
+    transaction.on_commit(lambda: storage.delete(stored))
+    _log(order, by, _attach_message("хавсралт устгасан", order, name))
 
 
 def _cancel(order: HrOrder, reason: str, cancel_order_no: str, by: User | None) -> None:

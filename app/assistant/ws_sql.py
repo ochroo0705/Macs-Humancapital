@@ -241,7 +241,7 @@ def wrap_sql(base_sql: str, columns: tuple[str, ...], spec: Spec, *, page: int |
             # A tie-breaker, so that pages do not overlap when the order is not unique.
             orders.append(f"{usable[0]} ASC")
     if group:
-        orders = [f"{group} ASC"] + [order for order in orders if order.rsplit(" ", 1)[0] != group]
+        orders = [f"{group} ASC NULLS LAST"] + [order for order in orders if order.rsplit(" ", 1)[0] != group]
 
     sql = f"SELECT {', '.join(selected)} {_from_base(base_sql)}" + _where(conditions)
     if orders:

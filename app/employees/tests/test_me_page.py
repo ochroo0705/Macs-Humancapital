@@ -68,7 +68,7 @@ def staff_employee(actor: User, job_values: dict[str, Any]) -> Employee:
         start=date(2026, 1, 5),
         job=job_values,
         salary=Decimal("1500000"),
-        by=actor,
+        by=actor,
         order_number=next_order_number(),
     )
 
@@ -112,6 +112,12 @@ def test_me_shows_name_and_position(hired: Employee) -> None:
     body = _client(_staff("staff", hired)).get(reverse("me")).content.decode()
     assert "Сараа" in body
     assert "Нягтлан" in body
+
+
+def test_me_links_to_own_personal_tab(hired: Employee) -> None:
+    body = _client(_staff("staff", hired)).get(reverse("me")).content.decode()
+    assert f'href="/employees/{hired.pk}/#personal"' in body
+    assert "Мэдээллээ засах" in body
 
 
 def test_request_button_hidden_when_approval_off(hired: Employee) -> None:

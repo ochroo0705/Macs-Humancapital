@@ -85,3 +85,34 @@ def dropped_columns(old_sql: str, new_sql: str) -> list[str]:
             if name and name not in names:
                 names.append(name)
     return names
+
+
+def _null_checked_column(part: exp.Expr) -> str:
+    """The upper-case column name when the condition is «X IS NOT NULL» (or «NOT X IS NULL»), else ""."""
+    if isinstance(part, exp.Not) and isinstance(part.this, exp.Is) and isinstance(part.this.expression, exp.Null):
+        target = part.this.this
+    else:
+        return ""
+    return target.name.upper() if isinstance(target, exp.Column) else ""
+
+
+def added_null_filters(old_sql: str, new_sql: str) -> list[str]:
+    """Upper-case names of the columns the new query's top-level WHERE now requires to be filled in (IS NOT NULL) that
+    the old query did not require: a refinement that adds a column must not quietly drop the people with no value.
+    Never raises; a query that cannot be read gives []."""
+    try:
+        old = sqlglot.parse_one(old_sql, dialect=Firebird)
+        new = sqlglot.parse_one(new_sql, dialect=Firebird)
+        new_where = new.args.get("where") if isinstance(new, exp.Select) else None
+        if new_where is None:
+            return []
+        old_where = old.args.get("where") if isinstance(old, exp.Select) else None
+        had = {_normal(part) for part in _conditions(old_where.this)} if old_where is not None else set()
+        names: list[str] = []
+        for part in _conditions(new_where.this):
+            name = _null_checked_column(part)
+            if name and _normal(part) not in had and name not in names:
+                names.append(name)
+        return names
+    except Exception:
+        return []

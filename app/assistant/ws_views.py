@@ -37,6 +37,7 @@ from assistant.ws_chart import CHART_MAX_ROWS, ChartSpec, build_payload, chart_s
 from assistant.ws_excel import ascii_stem, file_stem, plain_title, ws_excel_bytes, ws_tsv_text
 from assistant.ws_labels import display_names, view_labels
 from assistant.ws_limits import EXPORT_MAX_ROWS, EXPORT_TIMEOUT_S, MAX_PAGE, MAX_TABS, PAGE_SIZE
+from assistant.ws_plain import plain_conditions
 from assistant.ws_service import (
     PROVIDER_LINE,
     WorkspaceLimit,
@@ -50,6 +51,7 @@ from assistant.ws_service import (
     undo,
 )
 from assistant.ws_sql import COUNT_NAME, OPS, Filter, Spec, spec_from_json, spec_to_json, usable_columns
+from assistant.ws_suggest import suggestions
 
 logger = logging.getLogger(__name__)
 
@@ -360,6 +362,17 @@ def _names(user: User, sql: str, columns: tuple[str, ...], model_labels: str = "
         return {name.upper(): name for name in columns}
 
 
+def _condition_names(user: User, sql: str, model_labels: str = "") -> dict[str, str]:
+    """Upper-case column name -> label for every column of the governed views the SQL names, not only the result's own
+    columns: a condition can be about a column the table does not show. The model's headings fill the gaps. {} on a
+    failure (the conditions then show column names)."""
+    try:
+        return {**_model_labels(model_labels), **view_labels(_catalogue_views(user), sql)}
+    except Exception as exc:
+        logger.warning("workspace condition labels failed: %s", type(exc).__name__)
+        return {}
+
+
 def _shown(names: dict[str, str], column: str) -> str:
     """The text shown for a column: its label when it has one, else the name as given."""
     return names.get(column.upper(), column)
@@ -391,10 +404,36 @@ def _print_lines(spec: Spec, names: dict[str, str]) -> list[str]:
     return lines
 
 
+SHOWN_DECIMALS = 2  # a computed number (an age, an average) shows at most this many decimals
+
+
+def number_text(value: object) -> str:
+    """The text of one cell value. A whole float shows without «.0» and a long fraction is cut to SHOWN_DECIMALS (an
+    age of 121.4795… shows 121.48; the query can ask for whole years with FLOOR). An int, a bool and a string keep
+    str(): ids and years must not change. A Decimal keeps its own scale unless it has more than SHOWN_DECIMALS."""
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return str(value)
+    if isinstance(value, float):
+        if value != value or value in (float("inf"), float("-inf")):  # NaN and infinity keep their own text
+            return str(value)
+        if value.is_integer():
+            return str(int(value))
+        if round(value, SHOWN_DECIMALS) == 0:  # a tiny value must not read as zero
+            return str(value)
+        return format(round(value, SHOWN_DECIMALS), "f").rstrip("0").rstrip(".")
+    if isinstance(value, Decimal):
+        exponent = value.as_tuple().exponent
+        if isinstance(exponent, int) and exponent < -SHOWN_DECIMALS:
+            return format(round(value, SHOWN_DECIMALS), "f")
+    return str(value)
+
+
 def _cell(value: object) -> dict[str, object]:
     """One table cell: None is an empty cell; numbers are right-aligned by the template."""
     numeric = isinstance(value, (int, float, Decimal)) and not isinstance(value, bool)
-    return {"text": "" if value is None else str(value), "numeric": numeric}
+    return {"text": number_text(value), "numeric": numeric}
 
 
 def _cells(row: Sequence[object], labels: Sequence[str] = ()) -> list[dict[str, object]]:
@@ -683,6 +722,7 @@ def _table_body(request: HttpRequest, user: User, source: _Source, columns: tupl
         "headers": headers,
         "rows": shown,
         "sections": sections,
+        "conditions": plain_conditions(version.sql, _condition_names(user, version.sql, version.labels)),
         "group_label": _shown(names, group) if sections else "",
         "cut": False,
         "total": total,
@@ -736,7 +776,8 @@ def _sections(
         value = raw[group_index]
         if not sections or value != previous:
             title = str(cells[group_index]["text"]).strip() or EMPTY_GROUP_TEXT
-            sections.append({"title": title, "count": counts.get(value), "rows": []})
+            empty = value is None or title == EMPTY_GROUP_TEXT  # muted by the CSS: it reads as «no data»
+            sections.append({"title": title, "count": counts.get(value), "rows": [], "empty": empty})
             previous = value
         sections[-1]["rows"].append(cells)  # type: ignore[union-attr]
     return sections
@@ -882,6 +923,19 @@ def ws_copy(request: HttpRequest, pk: int) -> HttpResponse:
     return response
 
 
+def _chips(version: WorkspaceVersion | None) -> list[tuple[str, str]]:
+    """The follow-up chips for the current version (ws_suggest). Never raises: the chat shows none on a failure."""
+    try:
+        if version is None:
+            return suggestions("", "", False)
+        saved = json.loads(version.settings) if version.settings else {}
+        group = str(saved.get("group_by") or "") if isinstance(saved, dict) else ""
+        return suggestions(version.sql, group, bool(version.chart))
+    except Exception as exc:
+        logger.warning("workspace chips failed: %s", type(exc).__name__)
+        return []
+
+
 def _chat_context(tab: WorkspaceTab) -> dict[str, object]:
     """Everything the chat pane shows: the stored lines oldest first, the current version's SQL (folded away), whether
     undo is offered (only with more than one version) and the addresses the form and the undo button post to."""
@@ -896,6 +950,7 @@ def _chat_context(tab: WorkspaceTab) -> dict[str, object]:
         "tab": tab,
         "chat_messages": list(tab.messages.order_by("id")),
         "chat_sql": version.sql if version is not None else "",
+        "chips": _chips(version),
         "can_undo": version_count > 1,
         "version_count": version_count,
         "ask_url": reverse("assistant:ws_ask", args=[tab.pk]),

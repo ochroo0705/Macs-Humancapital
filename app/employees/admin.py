@@ -6,6 +6,7 @@ from accounts.audit import Category, record_export, record_safe
 from accounts.models import User
 from django import forms
 from django.contrib import admin, messages
+from django.core.exceptions import FieldDoesNotExist
 from django.core.files.uploadedfile import UploadedFile
 from django.db import transaction
 from django.db.models import Model
@@ -25,6 +26,7 @@ from .models import (
     Department,
     DepartmentExt,
     Employee,
+    EmployeeExt,
     JobRecord,
     OrderTemplate,
     OrderType,
@@ -32,6 +34,7 @@ from .models import (
     PositionExt,
     SalaryRecord,
 )
+from .self_edit import ELIGIBLE
 from .services import macs_writes, order_docs
 
 
@@ -156,12 +159,42 @@ LETTERHEAD_MAX_LINES = 8  # the letterhead must fit the top of the page (see ord
 LETTERHEAD_MAX_CHARS = 120  # per line
 
 
+# The birth-place fields are form-only (EmployeeForm), so their labels are not on a model.
+BIRTH_PLACE_LABELS = {
+    "birth_city": "Төрсөн аймаг, хот",
+    "birth_district": "Төрсөн сум, дүүрэг",
+    "birth_place_text": "Төрсөн газар",
+}
+
+
+def approval_field_label(name: str) -> str:
+    """The Mongolian label of an eligible personal field: the model's verbose name, the form label for the birth place
+    fields, and the raw name only when neither exists."""
+    if name in BIRTH_PLACE_LABELS:
+        return BIRTH_PLACE_LABELS[name]
+    for model in (Employee, EmployeeExt):
+        try:
+            return str(model._meta.get_field(name).verbose_name)
+        except FieldDoesNotExist:
+            continue
+    return name
+
+
 class CompanySettingsForm(forms.ModelForm):  # type: ignore[type-arg]
     """The limits and help of the self-form settings. They live in the form, not on the model fields, so the
     migrations do not change. The module switches are form-only checkboxes (module_<key>); the admin saves them
     through accounts.modules.set_state."""
 
     vars().update(MODULE_FIELDS)  # declared fields: one checkbox per module in accounts.modules.MODULES
+
+    # Own-info edit: which eligible personal fields wait for an HR approval. Only ELIGIBLE names can be chosen.
+    self_edit_approval_fields = forms.MultipleChoiceField(
+        label="Баталгаажуулалт шаардах талбарууд",
+        required=False,
+        choices=[(name, approval_field_label(name)) for name in sorted(ELIGIBLE)],
+        widget=forms.CheckboxSelectMultiple,
+        help_text="Сонгосон талбарыг ажилтан засахад HR батлах хүсэлт болно. Сонгоогүй талбар шууд хадгалагдана.",
+    )
 
     class Meta:
         model = CompanySettings
@@ -173,6 +206,7 @@ class CompanySettingsForm(forms.ModelForm):  # type: ignore[type-arg]
             "selfform_notice",
             "selfform_retention_days",
             "selfform_default_hours",
+            "self_edit_approval_fields",
             "letterhead_logo",
             "letterhead_lines",
             "letterhead_logo_place",
@@ -209,6 +243,10 @@ class CompanySettingsForm(forms.ModelForm):  # type: ignore[type-arg]
                 " Одоо хоосон тул загвар текст ашиглагдана. Энэ загварын үгийг байгууллага хэрэглэхээс өмнө "
                 "өөрөө уншиж, хууль зүйн хувьд баталгаажуулсан байх ёстой."
             )
+
+    def clean_self_edit_approval_fields(self) -> list[str]:
+        names: list[str] = sorted(set(self.cleaned_data.get("self_edit_approval_fields") or []))
+        return names
 
     def clean_soon_days(self) -> int:
         days: int = self.cleaned_data["soon_days"]
@@ -319,6 +357,17 @@ class CompanySettingsAdmin(ModelAdmin):  # type: ignore[misc]
         ("Гэрээ, туршилтын хугацаа", {"fields": ("soon_days",)}),
         ("Туслах: SQL хариулт", {"fields": ("governed_sql_enabled",)}),  # needs native read
         ("Тайлан", {"fields": ("report_corrections",)}),
+        (
+            "Өөрийн мэдээлэл",
+            {
+                "description": (
+                    "Ажилтан өөрийн хувийн мэдээллээ өөрөө засах боломжтой. Энд сонгосон талбарыг засахад HR-ийн "
+                    "батлах хүсэлт үүснэ; сонгоогүй талбар шууд хадгалагдана. "
+                    "Зөвхөн жагсаалтад байгаа талбар сонгогдоно."
+                ),
+                "fields": ("self_edit_approval_fields",),
+            },
+        ),
         (
             "Модулиуд",
             {

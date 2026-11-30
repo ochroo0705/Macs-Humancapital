@@ -4,15 +4,17 @@ response from here (`file_response`), so the rights, the 404s and the headers ar
 
 import io
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import IO, cast
 
 from accounts.models import User
 from django.core.exceptions import PermissionDenied
+from django.db.models.fields.files import FieldFile
 from django.http import FileResponse, Http404, HttpResponse
 
 from employees import access
-from employees.models import Employee, HrOrder, OrderSigning, OrderState
+from employees.models import Employee, HrOrder, OrderAttachment, OrderSigning, OrderState
 from employees.services import order_docs, order_signing
 
 # The magic bytes of a signed scan and the type and extension it is served as (anything else is served as a JPEG).
@@ -37,14 +39,11 @@ def order_label(order: HrOrder, employee: Employee) -> str:
     return f"Тушаал № {order.number or 'дугаар байхгүй'}, ажилтны код {employee.code}"
 
 
-def scan_payload(user: User, order: HrOrder) -> FilePayload:
-    """The signed scan of an order, served inline. Hire and rehire scans need macs.view_salary (OQ-080)."""
-    if not access.can_open_order_scan(user, order):
-        raise PermissionDenied
-    if not order.file:
-        raise Http404
+def _stored_file_payload(field_file: FieldFile, filename: Callable[[str], str]) -> FilePayload:
+    """A stored file, served inline and private. Its type is sniffed from the magic bytes (anything else is a JPEG);
+    `filename` gets the sniffed extension and returns the download name. A row whose file is not on disk is a 404."""
     try:
-        handle = order.file.open("rb")
+        handle = field_file.open("rb")
     except FileNotFoundError:
         raise Http404 from None
     head = handle.read(8)
@@ -53,10 +52,29 @@ def scan_payload(user: User, order: HrOrder) -> FilePayload:
     return FilePayload(
         handle=handle,
         content_type=content_type,
-        filename=f"order-{order.pk}{ext}",
+        filename=filename(ext),
         inline=True,
         private=True,
     )
+
+
+def scan_payload(user: User, order: HrOrder) -> FilePayload:
+    """The signed scan of an order, served inline. Hire and rehire scans need macs.view_salary (OQ-080)."""
+    if not access.can_open_order_scan(user, order):
+        raise PermissionDenied
+    if not order.file:
+        raise Http404
+    return _stored_file_payload(order.file, lambda ext: f"order-{order.pk}{ext}")
+
+
+def attachment_payload(user: User, order: HrOrder, attachment: OrderAttachment) -> FilePayload:
+    """An extra file attached to an order, served inline under its own name. The same salary rule as the signed scan
+    (access.can_open_order_scan) applies to every attachment; another order's attachment is a 404."""
+    if attachment.order_id != order.pk:
+        raise Http404
+    if not access.can_open_order_scan(user, order):
+        raise PermissionDenied
+    return _stored_file_payload(attachment.file, lambda _ext: attachment.original_name)
 
 
 def document_payload(user: User, order: HrOrder, *, pdf: bool) -> FilePayload:

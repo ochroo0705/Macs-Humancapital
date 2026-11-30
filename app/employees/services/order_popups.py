@@ -12,17 +12,18 @@ from typing import Any
 from accounts.models import User
 from django.core.exceptions import PermissionDenied
 from django.core.files.uploadedfile import UploadedFile
+from django.db import transaction
 from django.http import Http404
 from django.utils import timezone
 
 from employees import access
 from employees.forms import CancelEventForm, OrderFieldsForm, OrderUploadForm
-from employees.models import Employee, HrOrder, OrderState
+from employees.models import Employee, HrOrder, OrderAttachment, OrderState
 from employees.services import orders
 from employees.services.orders import OrderError
 
 EDIT_HINT = "Дугаарыг автоматаар санал болгосон, шаардлагатай бол өөрчилнө үү."
-UPLOAD_TITLE = "Гарын үсэгтэй файл хавсаргах"
+UPLOAD_TITLE = "Файл хавсаргах"
 CANCEL_HINT = (
     "Тушаал «цуцалсан» болж түүхэнд үлдэнэ, дугаар нь хэвээр хадгалагдана. Ажилд авсан бүртгэл өөрөө хэвээр үлдэнэ."
 )
@@ -95,22 +96,50 @@ def submit_edit(
     return True, popup, done
 
 
+def _check_attach(user: User, order: HrOrder) -> None:
+    # the attach switch (separate from signing); a cancelled order takes no files and is not found
+    if not access.can_attach_order_files(user):
+        raise PermissionDenied
+    if order.state == OrderState.CANCELLED:
+        raise Http404
+
+
 def upload_popup(user: User, order: HrOrder) -> OrderPopup:
-    _require_manage(user)
+    _check_attach(user, order)
     return OrderPopup(UPLOAD_TITLE, "", OrderUploadForm(), order)
 
 
-def submit_upload(user: User, order: HrOrder, file: UploadedFile | None) -> tuple[bool, OrderPopup]:
-    """Attach the signed scan (locks the order). A file the form refuses, or a service refusal, stays on the pop-up
-    as a message and nothing is attached."""
-    _require_manage(user)
-    form = OrderUploadForm({}, {"file": file} if file is not None else {})
+def delete_attachment(user: User, order: HrOrder, attachment: OrderAttachment) -> list[str]:
+    """Remove one extra file of the order (the attach switch and the manage right; a cancelled order is 404). Returns
+    the messages of a refusal, [] when the file is removed. The order's state does not change."""
+    _check_attach(user, order)
+    try:
+        orders.remove_attachment(order, attachment, by=user)
+    except OrderError as error:
+        return list(error.errors.values())
+    return []
+
+
+def submit_upload(user: User, order: HrOrder, files: list[UploadedFile]) -> tuple[bool, OrderPopup]:
+    """Attach one or more files to the order. All or nothing: every file is checked first, then each is attached in
+    one transaction. A file the form refuses (or no file at all), or a service refusal, stays on the pop-up as a
+    message and nothing is attached. Attaching never changes the order's state."""
+    _check_attach(user, order)
+    form = OrderUploadForm({}, {"files": list(files)})
     popup = OrderPopup(UPLOAD_TITLE, "", form, order)
     if not form.is_valid():
         return False, popup
+    created: list[OrderAttachment] = []
     try:
-        orders.attach_signed_file(order, form.cleaned_data["file"], by=user)
-    except OrderError as error:
+        with transaction.atomic():
+            for upload in form.cleaned_data["files"]:
+                created.append(orders.add_attachment(order, upload, by=user))
+    except BaseException as error:
+        # the rows roll back with the transaction; the files already written must go too (storage is not transactional)
+        for attachment in created:
+            attachment.file.storage.delete(attachment.file.name)
+        if not isinstance(error, OrderError):
+            raise
         for message in error.errors.values():
             form.add_error(None, message)
         return False, popup

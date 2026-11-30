@@ -5,14 +5,16 @@ export interface OrderRow {
   no: string;
   person: string;
   type: string;
+  // "approved" shows the green chip, "pending" the amber one. The selected row shows both in the live scene.
+  status: "approved" | "pending";
 }
 
 export const orderRows: OrderRow[] = [
-  { no: "0142", person: "Б. Саруул", type: "Чөлөө" },
-  { no: "0143", person: "Д. Тэмүүлэн", type: "Томилгоо" },
-  { no: "0144", person: "Н. Оюунаа", type: "Ээлжийн амралт" },
-  { no: "0145", person: "Т. Мөнхбаяр", type: "Сургалт" },
-  { no: "0146", person: "Ц. Энхжин", type: "Шилжүүлэг" },
+  { no: "0142", person: "Б. Саруул", type: "Чөлөө", status: "approved" },
+  { no: "0143", person: "Д. Тэмүүлэн", type: "Томилгоо", status: "approved" },
+  { no: "0144", person: "Н. Оюунаа", type: "Ээлжийн амралт", status: "approved" },
+  { no: "0145", person: "Т. Мөнхбаяр", type: "Сургалт", status: "pending" },
+  { no: "0146", person: "Ц. Энхжин", type: "Шилжүүлэг", status: "pending" },
 ];
 
 // Index into orderRows of the row shown as selected in the register.
@@ -27,7 +29,10 @@ export const ordersMockLabels = {
     no: "№",
     person: "Ажилтан",
     type: "Төрөл",
+    status: "Төлөв",
   },
+  approved: "Батлагдсан",
+  pending: "Хүлээгдэж буй",
   previewTitle: "Урьдчилан харах",
   previewOrderPrefix: "Тушаал №",
 } as const;
@@ -88,4 +93,6 @@ export const assistantMockLabels = {
   name: "Туслах",
   you: "Та",
   answer: "Хүснэгтээр харуулав",
+  thinking: "Бодож байна",
+  chartCaption: "Чөлөөний хоног",
 } as const;

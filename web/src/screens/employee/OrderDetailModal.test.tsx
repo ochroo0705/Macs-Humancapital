@@ -3,7 +3,7 @@ import { fetchMock, invalidatedKeys, jsonResponse, newClient, resetFetch, resetO
 import type { OrderDetailOut } from "../../api/orderDetail";
 import type { QueryClient } from "@tanstack/react-query";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ConfirmProvider } from "../../widgets/confirm";
@@ -49,6 +49,7 @@ function detail(overrides: Partial<OrderDetailOut> = {}): OrderDetailOut {
       { label: "Гаргасан", value: "Захирал", before: "", after: "", arrow: false },
     ],
     scan: { note: "хавсаргаагүй", url: "" },
+    attachments: [],
     signing: null,
     cancel_rows: [],
     entries: [],
@@ -62,6 +63,8 @@ let loadStatus = 200;
 let loadOut: OrderDetailOut = detail();
 let loadError: unknown = {};
 let opened: OrderDetailOpeners;
+// The paths of the POSTs the pop-up sent (the attachment deletes).
+let posted: string[] = [];
 
 function route() {
   fetchMock.mockImplementation(async (input: unknown) => {
@@ -69,6 +72,10 @@ function route() {
     const path = new URL(request.url).pathname;
     if (request.method === "GET" && path === DETAIL_PATH) {
       return loadStatus === 200 ? jsonResponse(200, loadOut) : jsonResponse(loadStatus, loadError);
+    }
+    if (request.method === "POST" && path.endsWith("/attachments/34/delete")) {
+      posted.push(path);
+      return jsonResponse(200, { ok: true, errors: [] });
     }
     throw new Error(`unexpected request ${request.method} ${path}`);
   });
@@ -111,6 +118,7 @@ beforeEach(() => {
   loadOut = detail();
   loadError = {};
   opened = openers();
+  posted = [];
   route();
 });
 
@@ -282,6 +290,80 @@ describe("OrderDetailModal: drawing", () => {
     expect(inDialog().getByText("Тушаал засагдсан")).not.toBeNull();
     expect(inDialog().getByText("2026-11-18 10:30")).not.toBeNull();
     expect(valueOf("Хэлтэс").textContent).toBe("Хуучин → Шинэ");
+  });
+});
+
+const ATTACH_URL = "/api/v1/employees/7/orders/12/attachments/34";
+const ATTACH_DELETE = `${ATTACH_URL}/delete`;
+const OTHER_URL = "/api/v1/employees/7/orders/12/attachments/35";
+
+describe("OrderDetailModal: attachments", () => {
+  it("lists each extra file as a link with its meta in grey", async () => {
+    loadOut = detail({
+      attachments: [
+        { name: "Гэрээ.pdf", meta: "Бат Болд · 2026-11-20 10:00", url: ATTACH_URL, delete_url: ATTACH_DELETE },
+        { name: "Зураг.png", meta: "Оюун · 2026-11-21 09:00", url: OTHER_URL, delete_url: "" },
+      ],
+    });
+    renderModal();
+
+    await screen.findByRole("heading", { name: HIRE_TITLE });
+    const first = inDialog().getByRole("link", { name: "Гэрээ.pdf" });
+    expect(first.getAttribute("href")).toBe(ATTACH_URL);
+    expect(first.getAttribute("target")).toBe("_blank");
+    expect(first.getAttribute("rel")).toBe("noopener");
+    expect(first.className).toContain("text-violet-700");
+    expect(inDialog().getByRole("link", { name: "Зураг.png" }).getAttribute("href")).toBe(OTHER_URL);
+    expect(inDialog().getByText("Бат Болд · 2026-11-20 10:00").className).toContain("text-slate-400");
+    expect(valueOf("Хавсралтууд").querySelectorAll("li")).toHaveLength(2);
+  });
+
+  it("an empty list shows no attachments row", async () => {
+    renderModal();
+
+    await screen.findByRole("heading", { name: HIRE_TITLE });
+    expect(inDialog().queryByText("Хавсралтууд", { selector: "dt" })).toBeNull();
+  });
+
+  it("the delete button is absent when delete_url is empty", async () => {
+    loadOut = detail({
+      attachments: [{ name: "Зураг.png", meta: "Оюун · 2026-11-21 09:00", url: OTHER_URL, delete_url: "" }],
+    });
+    renderModal();
+
+    await screen.findByRole("heading", { name: HIRE_TITLE });
+    expect(inDialog().getByRole("link", { name: "Зураг.png" })).not.toBeNull();
+    expect(inDialog().queryByRole("button", { name: "Устгах" })).toBeNull();
+  });
+
+  it("delete asks first in the in-app confirm, then POSTs delete_url", async () => {
+    loadOut = detail({
+      attachments: [{ name: "Гэрээ.pdf", meta: "Бат Болд · 2026-11-20 10:00", url: ATTACH_URL, delete_url: ATTACH_DELETE }],
+    });
+    renderModal();
+
+    await screen.findByRole("heading", { name: HIRE_TITLE });
+    fireEvent.click(inDialog().getByRole("button", { name: "Устгах" }));
+    const ask = await screen.findByRole("alertdialog");
+    expect(ask.textContent).toContain("Гэрээ.pdf");
+    expect(posted).toEqual([]);
+
+    fireEvent.click(within(ask).getByRole("button", { name: "Устгах" }));
+    await waitFor(() => expect(posted).toEqual([ATTACH_DELETE]));
+  });
+
+  it("cancelling the delete question sends nothing", async () => {
+    loadOut = detail({
+      attachments: [{ name: "Гэрээ.pdf", meta: "Бат Болд · 2026-11-20 10:00", url: ATTACH_URL, delete_url: ATTACH_DELETE }],
+    });
+    renderModal();
+
+    await screen.findByRole("heading", { name: HIRE_TITLE });
+    fireEvent.click(inDialog().getByRole("button", { name: "Устгах" }));
+    const ask = await screen.findByRole("alertdialog");
+    fireEvent.click(within(ask).getByRole("button", { name: "Болих" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(posted).toEqual([]);
   });
 });
 

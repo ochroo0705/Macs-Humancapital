@@ -1,18 +1,21 @@
-/* /welcome palette. Scoped to .welcome only; the app palette in styles/tokens.css is not touched.
-   Dark tone: the hero, the pinned showcase, the demo form and the footer. Light tone: the "More" list. */
+/* /welcome palette: the app's own tokens (styles/tokens.css): navy-grey ink, seal red for the one main action, brass
+   for the warn colour. Scoped to .welcome only. Dark tone: the hero, the showcase, the demo form and the footer (the app's
+   dark-theme navy). Light tone: the "MACS", "More" and FAQ bands (the app's page mist). --w-link is the red used as text
+   and outlines: the deeper seal on light, the lighter seal on dark, so both pass 4.5:1; --w-primary is only for fills. */
 .welcome {
-  --w-bg: #FAFAF7;
-  --w-surface: #FFFFFF;
-  --w-text: #1C2326;
-  --w-primary: #0F6B63;
-  --w-accent: #B45309;
-  --w-tint: #E3F1EF;
-  --w-danger: #C2352B;
-  --w-on-primary: #FFFFFF;
+  --w-bg: #f4f6f7;
+  --w-surface: #ffffff;
+  --w-text: #2c3e50;
+  --w-primary: #c0392b;
+  --w-link: #c0392b;
+  --w-accent: #92400e;
+  --w-tint: #fdf0ee;
+  --w-danger: #b91c1c;
+  --w-on-primary: #ffffff;
   /* Derived lines and muted text are declared in each tone block too: a custom property resolves where it is
      declared, so a dark element must not inherit a value built from the light text colour. */
-  --w-line: color-mix(in srgb, #1C2326 14%, transparent);
-  --w-muted: color-mix(in srgb, #1C2326 70%, transparent);
+  --w-line: color-mix(in srgb, #2c3e50 16%, transparent);
+  --w-muted: color-mix(in srgb, #2c3e50 78%, transparent);
 
   font-family: "Golos Text", ui-sans-serif, system-ui, sans-serif;
   color: var(--w-text);
@@ -20,29 +23,31 @@
 }
 
 .welcome [data-tone="dark"] {
-  --w-bg: #13191A;
-  --w-surface: #1A2224;
-  --w-text: #E6EBEA;
-  --w-primary: #5CC2B6;
-  --w-accent: #F2B84B;
-  --w-tint: #1D3532;
-  --w-danger: #F87171;
-  --w-on-primary: #0D1516;
-  --w-line: color-mix(in srgb, #E6EBEA 14%, transparent);
-  --w-muted: color-mix(in srgb, #E6EBEA 70%, transparent);
+  --w-bg: #1e2b38;
+  --w-surface: #25364a;
+  --w-text: #ecf0f1;
+  --w-primary: #c0392b;
+  --w-link: #f1948a;
+  --w-accent: #f7c948;
+  --w-tint: #3a2024;
+  --w-danger: #ff8b88;
+  --w-on-primary: #ffffff;
+  --w-line: color-mix(in srgb, #ecf0f1 16%, transparent);
+  --w-muted: color-mix(in srgb, #ecf0f1 78%, transparent);
 }
 
 .welcome [data-tone="light"] {
-  --w-bg: #FAFAF7;
-  --w-surface: #FFFFFF;
-  --w-text: #1C2326;
-  --w-primary: #0F6B63;
-  --w-accent: #B45309;
-  --w-tint: #E3F1EF;
-  --w-danger: #C2352B;
-  --w-on-primary: #FFFFFF;
-  --w-line: color-mix(in srgb, #1C2326 14%, transparent);
-  --w-muted: color-mix(in srgb, #1C2326 70%, transparent);
+  --w-bg: #f4f6f7;
+  --w-surface: #ffffff;
+  --w-text: #2c3e50;
+  --w-primary: #c0392b;
+  --w-link: #c0392b;
+  --w-accent: #92400e;
+  --w-tint: #fdf0ee;
+  --w-danger: #b91c1c;
+  --w-on-primary: #ffffff;
+  --w-line: color-mix(in srgb, #2c3e50 16%, transparent);
+  --w-muted: color-mix(in srgb, #2c3e50 78%, transparent);
 }
 
 /* Layout helpers: equal side gutters, 16 px minimum on phones, no horizontal scroll at 375 px. */
@@ -53,11 +58,12 @@
 }
 
 .welcome :focus-visible {
-  outline: 2px solid var(--w-primary);
+  outline: 2px solid var(--w-link);
   outline-offset: 2px;
 }
 
 /* Touch targets: links and buttons are at least 44 px tall. */
+.welcome .w-brand,
 .welcome .w-link,
 .welcome .w-button,
 .welcome .w-footer-link {
@@ -83,7 +89,7 @@
 
 .welcome .w-brand {
   min-width: 0;
-  color: var(--w-primary);
+  color: var(--w-text);
   font-weight: 700;
   font-size: 15px;
   letter-spacing: 0.02em;
@@ -102,6 +108,16 @@
   color: var(--w-text);
   padding-inline: 10px;
   font-size: 14px;
+}
+
+.welcome .w-link-section {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .welcome .w-link-section {
+    display: inline-flex;
+  }
 }
 
 .welcome .w-button {
@@ -186,8 +202,15 @@
 }
 
 .welcome .w-footer-link {
-  color: var(--w-primary);
+  color: var(--w-link);
   padding-inline: 0;
+}
+
+.welcome .w-footer-privacy {
+  margin: 0;
+  max-width: 60ch;
+  color: var(--w-muted);
+  font-size: 14px;
 }
 
 .welcome .w-footer-hours {

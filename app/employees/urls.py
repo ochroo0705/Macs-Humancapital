@@ -66,6 +66,16 @@ urlpatterns = [
     path("<int:pk>/order/<int:order_id>/cancel/", views.order_cancel, name="order_cancel"),
     path("<int:pk>/order/<int:order_id>/history/", views.order_history, name="order_history"),
     path("<int:pk>/order/<int:order_id>/file/", views.order_file, name="order_file"),
+    path(
+        "<int:pk>/order/<int:order_id>/attachment/<int:attachment_id>/",
+        views.order_attachment,
+        name="order_attachment",
+    ),
+    path(
+        "<int:pk>/order/<int:order_id>/attachment/<int:attachment_id>/delete/",
+        views.order_attachment_delete,
+        name="order_attachment_delete",
+    ),
     path("<int:pk>/order/<int:order_id>/document/", views.order_document, name="order_document"),
     path("<int:pk>/order/<int:order_id>/document/pdf/", views.order_document_pdf, name="order_document_pdf"),
     path("<int:pk>/personal/<str:kind>/list/", views.personal_list, name="personal_list"),

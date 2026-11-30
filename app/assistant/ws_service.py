@@ -40,7 +40,7 @@ from assistant.sqlanswer import (
 from assistant.sqlask import SqlReply, ask_refine_sql_reply, ask_sql_reply
 from assistant.verified import examples_for
 from assistant.ws_chart import chart_spec_from_json, chart_spec_from_reply, chart_spec_to_json
-from assistant.ws_kept import MAX_SHOWN, dropped_columns, dropped_row_limit
+from assistant.ws_kept import MAX_SHOWN, added_null_filters, dropped_columns, dropped_row_limit
 from assistant.ws_labels import view_labels
 from assistant.ws_limits import MAX_TABS, MAX_VERSIONS
 from assistant.ws_run import base_columns, run_count
@@ -185,6 +185,18 @@ DROPPED_ABOUT = "Өмнөх шүүлтүүр ({names}) шинэ хүснэгтэ
 DROPPED_ABOUT_UNNAMED = "Өмнөх шүүлтүүрийн нэг нь шинэ хүснэгтэд хэвээр үлдээгүй байж магадгүй."
 DROPPED_LIMIT = "Өмнөх хүснэгт зөвхөн эхний мөр(үүд)ийг харуулж байсан, одоо бүх мөрийг харуулж байж магадгүй."
 DROPPED_UNDO = " Буруу бол «Буцаах» дарна уу."
+EMPTY_LOST = " Анхаар: {names} хоосон {count} мөр хасагдлаа." + DROPPED_UNDO
+EMPTY_LOST_UNNAMED = " Анхаар: утга нь хоосон {count} мөр хасагдлаа." + DROPPED_UNDO
+ADDED_COLUMNS = " Нэмсэн багана: {names}."
+REMOVED_COLUMNS = " Хассан багана: {names}."
+# The words with which a viewer asks to leave out the rows that have no value; without one, a new «IS NOT NULL» is
+# not wanted (a refinement that only adds a column keeps every row).
+EXCLUDE_WORDS = ("зөвхөн", "хас", "бүртгэлтэй", "хоосон биш", "тэдгээрээс", "only", "exclude", "without")
+NULL_FILTER_REFUSAL = (
+    "The new query added a condition that requires {names} to be filled in (IS NOT NULL). The instruction did not ask "
+    "to leave out the people with no value, so every row of the current query must stay: remove that condition and "
+    "leave the value empty for them."
+)
 # Reasons are English (log and result). Each one that the viewer can be told about has a Mongolian stored line.
 CHANGED_REASON = "The table changed while you were asking."
 TAB_GONE_REASON = "The table was closed while you were asking."
@@ -217,7 +229,7 @@ def refined_line(before: int | None, after: int | None) -> str:
     if before is None:
         return f"{REFINED_TEXT[:-1]}: {after} {ROW_UNIT} байна."
     if before == after:
-        return f"{REFINED_TEXT[:-1]}: {after} {ROW_UNIT} хэвээр байна."
+        return REFINED_TEXT
     return f"{REFINED_TEXT[:-1]}: {before} {ROW_UNIT} байсан, одоо {after} {ROW_UNIT} байна."
 
 
@@ -382,7 +394,11 @@ def _checked_chart(raw: dict[str, Any], columns: tuple[str, ...], keep: str) -> 
 
 
 def _attempts(
-    user: object, governed: Host, ask: Callable[[str], SqlReply], keep: str = ""
+    user: object,
+    governed: Host,
+    ask: Callable[[str], SqlReply],
+    keep: str = "",
+    check: Callable[[str], str] | None = None,
 ) -> tuple[str, str, str, str, str, str]:
     """Ask the model for SQL and validate it with run_question (one row allowed), at most MAX_ATTEMPTS times.
 
@@ -390,7 +406,9 @@ def _attempts(
     labels, group, chart): the labels are the model's column headings as JSON text, group the column the table shows
     its rows under (checked_group), and chart the checked chart JSON (_checked_chart; `keep` is the chart open now).
     All of them are kept only for the attempt that worked ("" else).
-    A provider failure or an empty reply stops at once; only a checker or run refusal is fed back.
+    A provider failure or an empty reply stops at once; only a checker or run refusal is fed back. `check`, when given,
+    takes the checked SQL and returns a refusal text ("" when fine): it is fed back like a refusal, while an attempt is
+    left, and never blocks the last attempt.
     """
     refusal = ""
     for _attempt in range(MAX_ATTEMPTS):
@@ -411,6 +429,10 @@ def _attempts(
             if missed:
                 refusal = missed
                 continue
+            problem = check(outcome.query.sql) if check is not None else ""
+            if problem:
+                refusal = problem
+                continue
         columns = tuple(outcome.result.columns)
         group = checked_group(outcome.query.sql, columns, reply.group_by)
         chart = _checked_chart(reply.chart, columns, keep)
@@ -430,6 +452,47 @@ def _carried_labels(old: str, new: str) -> str:
         return {str(k): str(v) for k, v in value.items()} if isinstance(value, dict) else {}
 
     return json.dumps({**parsed(old), **parsed(new)}, ensure_ascii=False)
+
+
+def _null_filter_check(old_sql: str, text: str) -> Callable[[str], str]:
+    """A check for _attempts: the refined query must not newly require a column to be filled in, unless the viewer's
+    line asks to leave out the rows with no value."""
+    wanted = any(word in text.lower() for word in EXCLUDE_WORDS)
+
+    def check(sql: str) -> str:
+        names = added_null_filters(old_sql, sql)
+        if wanted or not names:
+            return ""
+        return NULL_FILTER_REFUSAL.format(names=", ".join(names))
+
+    return check
+
+
+def column_note(old: tuple[str, ...], new: tuple[str, ...], labels: str) -> str:
+    """«Нэмсэн багана: Нас.» / «Хассан багана: …»: the columns that came or went, by their headings. A column the
+    model gave no heading shows by its name. "" when the columns are the same."""
+    try:
+        heading = {str(k): str(v) for k, v in json.loads(labels or "{}").items()}
+    except (ValueError, AttributeError):
+        heading = {}
+    added = [heading.get(name, name) for name in new if name not in old]
+    removed = [heading.get(name, name) for name in old if name not in new]
+    note = ADDED_COLUMNS.format(names=", ".join(added[:MAX_SHOWN + 2])) if added else ""
+    return note + (REMOVED_COLUMNS.format(names=", ".join(removed[:MAX_SHOWN + 2])) if removed else "")
+
+
+def empty_lost_note(old_sql: str, new_sql: str, before: int | None, after: int | None, labels: dict[str, str]) -> str:
+    """The plain-words note when the refined query newly requires a column to be filled in and rows went: names the
+    column by its label. "" when no such condition was added or no rows went."""
+    if before is None or after is None or after >= before:
+        return ""
+    names = added_null_filters(old_sql, new_sql)
+    if not names:
+        return ""
+    shown = list(dict.fromkeys(labels[name] for name in names if name in labels))
+    if not shown:
+        return EMPTY_LOST_UNNAMED.format(count=before - after)
+    return EMPTY_LOST.format(names=", ".join(f"«{label}»" for label in shown), count=before - after)
 
 
 def refine_tab(
@@ -538,6 +601,7 @@ def _turn(
             chart=current.chart,
         ),
         keep=current.chart,
+        check=_null_filter_check(current.sql, text),
     )
     before = after = None
     if status == "ok":  # counted only for a refinement that worked: a refused one costs no extra run
@@ -549,7 +613,10 @@ def _turn(
         labels = _carried_labels(current.labels, labels)
     note = ""
     if status == "ok":
-        note = dropped_note(current.sql, sql, before, after, _filter_labels(user, governed, current.sql))
+        shown = _filter_labels(user, governed, current.sql)
+        note = dropped_note(current.sql, sql, before, after, shown)
+        note += empty_lost_note(current.sql, sql, before, after, shown)
+        note = _new_columns_note(user, governed, sql, columns, labels) + note
     return _finish(
         tab,
         text,
@@ -564,6 +631,16 @@ def _turn(
         settings=_group_settings(group),
         chart=chart,
     )
+
+
+def _new_columns_note(user: User, governed: Host, sql: str, old: tuple[str, ...], labels: str) -> str:
+    """column_note for the refined SQL's own columns (one row run). "" when they cannot be read. Never raises."""
+    try:
+        base = base_columns(user, sql, host=governed)
+        return column_note(old, base.columns, labels) if base.status == "ok" else ""
+    except Exception as error:
+        logger.warning("workspace columns failed (%s)", type(error).__name__)
+        return ""
 
 
 def _filter_labels(user: User, governed: Host, sql: str) -> dict[str, str]:

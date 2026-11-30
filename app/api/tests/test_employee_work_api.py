@@ -503,3 +503,40 @@ def test_work_soft_fields_carry_their_form_names_that_page_form_has(hr_user: Use
         assert body[key] is not None, key
         assert body[key]["name"] == key
         assert body[key]["name"] in form_names
+
+
+@pytest.mark.parametrize(
+    ("state", "expected"),
+    [
+        (OrderState.PENDING, True),
+        (OrderState.REGISTERED, True),
+        (OrderState.SIGNED, True),
+        (OrderState.CANCELLED, False),
+    ],
+)
+def test_can_upload_is_the_attach_right_and_not_cancelled(
+    hr_user: User, hired: Employee, state: str, expected: bool
+) -> None:
+    event = Event.objects.create(
+        employee=hired, type=EventType.PROMOTION, effective=date(2026, 2, 1), applied_at=timezone.now()
+    )
+    order = HrOrder.objects.create(
+        employee=hired,
+        event=event,
+        order_type=OrderType.POSITION,
+        state=state,
+        number="11",
+        date=date(2026, 2, 1),
+        summary="Хавсралтын тушаал",
+        file="",
+    )
+
+    body = _client(hr_user).get(f"/api/v1/employees/{hired.pk}/work").json()
+    row = next(r for r in body["orders"] if r["order_pk"] == order.pk)
+    assert row["can_upload"] is expected
+
+    viewer = User.objects.create_user("employee_work_upload_plain", password=PASSWORD)
+    link_login(hired, viewer)
+    plain = _client(viewer).get(f"/api/v1/employees/{hired.pk}/work").json()
+    plain_row = next(r for r in plain["orders"] if r["order_pk"] == order.pk)
+    assert plain_row["can_upload"] is False

@@ -118,7 +118,7 @@ function jsonResponse(status: number, body: unknown): Response {
 }
 
 function writeAnswer(overrides: Partial<WriteOut> = {}): WriteOut {
-  return { ok: true, field_errors: {}, form_errors: [], conflicts: {}, loaded: "", si_loaded: "", tab: "", ...overrides };
+  return { ok: true, field_errors: {}, form_errors: [], conflicts: {}, loaded: "", si_loaded: "", tab: "", pending: [], ...overrides };
 }
 
 // Every POST to the family list, with its path and JSON body, in order.

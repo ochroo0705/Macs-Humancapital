@@ -54,6 +54,13 @@ EMULATED: dict[str, EmulatedUnique] = {
         condition_sql="state = 'open'",
         index_name="IHR_CKL_ONE_OPEN",
     ),
+    "one_open_profile_request": EmulatedUnique(
+        name="one_open_profile_request",
+        model_label="employees.ProfileChangeRequest",
+        columns=("employee_id",),
+        condition_sql="status = 'pending'",
+        index_name="IHR_PCR_ONE_OPEN",
+    ),
 }
 
 

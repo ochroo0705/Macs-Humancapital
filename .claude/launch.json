@@ -127,6 +127,33 @@
         "cd web&& set DJANGO_URL=http://127.0.0.1:8002&& npm run dev -- --host 127.0.0.1 --port 5174"
       ],
       "port": 5174
+    },
+    {
+      "name": "web-5174-django8003",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "cd web&& set DJANGO_URL=http://127.0.0.1:8003&& npm run dev -- --host 127.0.0.1 --port 5174"
+      ],
+      "port": 5174
+    },
+    {
+      "name": "owner-check-8061",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "set DJANGO_DB_NAME=info_hr_owner_check&& set DJANGO_DEBUG=true&& set PYTHONIOENCODING=utf-8&& .venv\\Scripts\\python app\\manage.py runserver 8061 --noreload"
+      ],
+      "port": 8061
+    },
+    {
+      "name": "owner-check-web-5175",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "cd web&& set DJANGO_URL=http://127.0.0.1:8061&& npm run dev -- --host 127.0.0.1 --port 5175"
+      ],
+      "port": 5175
     }
   ]
 }

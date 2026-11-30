@@ -27,6 +27,7 @@ class User(AbstractUser):
             ("export_lists", "Жагсаалтыг Excel рүү гаргах"),
             ("view_audit", "Үйл ажиллагааны бүртгэл харах"),
             ("sign_orders", "Тушаалд дэлгэц дээр гарын үсэг зурах"),
+            ("attach_order_files", "Тушаалд файл хавсаргах"),
         ]
 
     def has_perm(self, perm: str, obj: object = None) -> bool:

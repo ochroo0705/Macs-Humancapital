@@ -5,6 +5,7 @@ from typing import Any
 
 import pytest
 from accounts.models import User
+from django.contrib.auth.models import Permission
 from django.test import Client
 from macs.models import Command, Employee
 
@@ -95,13 +96,18 @@ def test_detail_pop_up_shows_the_facts_and_the_actions(hr: Client, three: Employ
 
 
 def test_detail_pop_up_of_a_signed_or_cancelled_order_has_no_edit(hr: Client, three: Employee) -> None:
+    # Attaching a file is allowed in every state but cancelled (it never signs or locks), so for a user with the
+    # attach switch a signed order offers «Файл хавсаргах» but no edit; a cancelled order offers neither.
+    user = User.objects.get(username="hr1")
+    for codename, app_label in (("attach_order_files", "accounts"), ("manage_employees", "macs")):
+        user.user_permissions.add(Permission.objects.get(codename=codename, content_type__app_label=app_label))
     order = HrOrder.objects.get(number="181")
     HrOrder.objects.filter(pk=order.pk).update(state=OrderState.SIGNED)
     body = hr.get(f"/employees/{three.pk}/order/{order.pk}/detail/").content.decode()
-    assert "Засах" not in body and "Файл хавсаргах" not in body and "Word татах" in body
+    assert "Засах" not in body and "Файл хавсаргах" in body and "Word татах" in body
     HrOrder.objects.filter(pk=order.pk).update(state=OrderState.CANCELLED)
     body = hr.get(f"/employees/{three.pk}/order/{order.pk}/detail/").content.decode()
-    assert "Word татах" not in body
+    assert "Word татах" not in body and "Файл хавсаргах" not in body
 
 
 def test_detail_pop_up_links_cancelled_and_cancelling_orders(hr: Client, three: Employee) -> None:

@@ -24,6 +24,7 @@ marked safe. Rows are drawn 100 at a time.{% endcomment %}
 
   {% if controls %}
   <p data-ws-total class="text-slate-600">{% if total is None %}Нийт: —{% else %}Нийт {{ total }} {{ unit }}{% endif %}</p>
+  {% if conditions %}<p data-ws-conditions class="text-xs text-slate-500"><span class="sr-only">Хүснэгтийн нөхцөл: </span>{% for line in conditions %}{% if not forloop.first %} · {% endif %}{{ line }}{% endfor %}</p>{% endif %}
 
   <div class="flex flex-wrap items-end gap-x-4 gap-y-3">
     <div class="flex flex-col gap-1">
@@ -158,7 +159,7 @@ marked safe. Rows are drawn 100 at a time.{% endcomment %}
       </thead>
       {% if sections %}
       {% for section in sections %}
-      <tbody data-ws-group="{{ section.title }}">
+      <tbody data-ws-group="{{ section.title }}"{% if section.empty %} data-ws-group-empty{% endif %}>
         <tr class="ws-group-row">
           <th scope="rowgroup" colspan="{{ headers|length|add:1 }}">
             <button type="button" data-ws-group-toggle aria-expanded="true" class="inline-flex items-center gap-2 text-left"><span aria-hidden="true" class="ws-group-caret">▾</span><span>{{ section.title }}</span>{% if section.count is not None %}<span class="font-normal text-slate-500">{{ section.count }} мөр</span>{% endif %}</button>

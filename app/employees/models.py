@@ -19,6 +19,7 @@ from macs.models import PresentRow as PresentRow
 from employees import history_range
 from employees.exact_money import ExactMoneyField
 from employees.history_range import Span
+from employees.self_edit import APPROVAL_DEFAULT
 from employees.validators import normalize_register_no as normalize_register_no
 from employees.validators import validate_register_no as validate_register_no
 
@@ -355,6 +356,31 @@ class HrOrder(models.Model):
 
     def __str__(self) -> str:
         return f"{self.employee_id} {self.get_order_type_display()} {self.number}"
+
+
+class OrderAttachment(models.Model):
+    """An extra file attached to an HR order (тушаалын хавсралт). The order's own `file` stays the signed copy."""
+
+    order = models.ForeignKey(HrOrder, on_delete=models.CASCADE, related_name="attachments", verbose_name="Тушаал")
+    file = models.FileField("Хавсралтын файл", storage=order_storage, upload_to="%Y/attachments/")
+    original_name = models.CharField("Файлын нэр", max_length=200)
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+        verbose_name="Хавсаргасан хэрэглэгч",
+    )
+    uploaded_at = models.DateTimeField("Хавсаргасан огноо", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Тушаалын хавсралт"
+        verbose_name_plural = "Тушаалын хавсралтууд"
+        ordering = ["uploaded_at", "pk"]
+
+    def __str__(self) -> str:
+        return self.original_name
 
 
 class SavedSignature(models.Model):
@@ -775,6 +801,11 @@ class DailySync(models.Model):
         return f"Last daily sync: {self.day}"
 
 
+def default_approval_fields() -> list[str]:
+    """The approval list of a fresh install: the spec's approval defaults, sorted so the stored value is stable."""
+    return sorted(APPROVAL_DEFAULT)
+
+
 # Letterhead presets (the company settings page). The logo width in mm per size; the height follows the picture.
 LETTERHEAD_LOGO_MM = {"small": 20, "medium": 30, "large": 45}
 LETTERHEAD_LOGO_PLACES = [
@@ -870,6 +901,9 @@ class CompanySettings(models.Model):
         default=True,
         help_text="Тайлангийн хүснэгтээс хэлтэс, албан тушаал, удирдлага, цалинг засвараар (шалтгаантай) өөрчлөх.",
     )
+    # Own-info edit (spec own-info-edit): the eligible personal fields listed here wait for an HR approval; the other
+    # eligible fields are saved at once. Read through self_edit.approval_fields(), which keeps only ELIGIBLE names.
+    self_edit_approval_fields = models.JSONField("Баталгаажуулалт шаардах талбарууд", default=default_approval_fields)
 
     # Letterhead (бланк) at the top of HR order PDFs. The logo is stored beside the order files; the text lines and
     # the presets are drawn by the PDF renderer, not kept in the .docx templates.
@@ -946,6 +980,56 @@ STAFF_IMPORT_DATE_FORMATS = [
     ("slash", "ОО/СС/ӨӨ (2026/01/31)"),
     ("dmy", "ӨӨ.СС.ОО (31.01.2026)"),
 ]
+
+
+class ProfileChangeRequest(models.Model):
+    """An employee's change to personal fields that HR must approve (spec own-info-edit). The values are keyed by the
+    form's field names. At most one request per employee is open (pending); the others are kept as history."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Хүлээгдэж буй"
+        APPROVED = "approved", "Батлагдсан"
+        REJECTED = "rejected", "Татгалзсан"
+        WITHDRAWN = "withdrawn", "Цуцалсан"
+
+    employee = models.ForeignKey(
+        "macs.Employee",
+        verbose_name="Ажилтан",
+        on_delete=models.PROTECT,
+        related_name="profile_requests",
+    )
+    requester = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="Хүсэлт гаргасан хэрэглэгч",
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    values = models.JSONField("Шинэ утгууд", default=dict, db_column="new_values")  # "values" is a Firebird word
+    status = models.CharField("Төлөв", max_length=10, choices=Status.choices, default=Status.PENDING)
+    created_at = models.DateTimeField("Үүсгэсэн огноо", auto_now_add=True)
+    updated_at = models.DateTimeField("Шинэчилсэн огноо", auto_now=True)
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="Шийдвэрлсэн хэрэглэгч",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    decided_at = models.DateTimeField("Шийдвэрлсэн огноо", null=True, blank=True)
+    note = models.CharField("Тэмдэглэл", max_length=200, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["employee"],
+                condition=models.Q(status="pending"),
+                name="one_open_profile_request",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"Profile change request {self.pk} ({self.get_status_display()})"
 
 
 class StaffImportSettings(models.Model):

@@ -89,7 +89,7 @@ interface TriggerVars {
   once?: boolean;
   onEnter?: () => void;
   onUpdate?: (self: { progress: number }) => void;
-  snap?: { snapTo?: number | number[] };
+  snap?: { snapTo?: number | number[] | ((value: number) => number) };
 }
 
 // The scrubbed trigger: the one that carries onUpdate (the entrance trigger has onEnter instead).
@@ -101,7 +101,7 @@ function triggerVars(create: { mock: { calls: unknown[][] } }): TriggerVars[] {
   return create.mock.calls.map(([vars]) => vars as TriggerVars);
 }
 
-// Every timeline the component built, in creation order: the scrubbed one first, then the four step timelines.
+// Every timeline the component built, in creation order: the scrubbed one first, then the three step timelines.
 function timelinesCreated(timeline: { mock: { results: { value: unknown }[] } }): gsap.core.Timeline[] {
   return timeline.mock.results.map((result) => result.value as gsap.core.Timeline);
 }
@@ -145,13 +145,12 @@ describe("Showcase (static path)", () => {
     expect(section?.getAttribute("data-tone")).toBe("dark");
   });
 
-  it("renders four articles in the order orders, leave, today, assistant", () => {
+  it("renders three articles in the order leave, today, assistant", () => {
     stubMatchMedia([REDUCE]);
     const { container } = render(<Showcase />);
 
     const articles = Array.from(container.querySelectorAll("article"));
     expect(articles.map((article) => article.getAttribute("data-step"))).toEqual([
-      "orders",
       "leave",
       "today",
       "assistant",
@@ -164,7 +163,7 @@ describe("Showcase (static path)", () => {
 
     const articles = Array.from(container.querySelectorAll("article"));
     expect(articles).toHaveLength(copy.showcase.steps.length);
-    const keys = ["orders", "leave", "today", "assistant"];
+    const keys = ["leave", "today", "assistant"];
     articles.forEach((article, index) => {
       expect(article.getAttribute("data-step")).toBe(keys[index]);
       expect(article.querySelector("h2")?.textContent).toBe(copy.showcase.steps[index].title);
@@ -251,14 +250,14 @@ describe("Showcase (pinned path, 768px and up with a tall viewport)", () => {
     expect(document.querySelector("#showcase")?.classList.contains("w-showcase--pinned")).toBe(true);
   });
 
-  it("builds a timeline of exactly four units, one per step", () => {
+  it("builds a timeline of exactly three units, one per step", () => {
     stubMatchMedia(PINNED_CLAUSES);
     const timeline = vi.spyOn(gsap, "timeline");
     render(<Showcase />);
 
     const built = timeline.mock.results[0]?.value as gsap.core.Timeline | undefined;
     expect(built).toBeDefined();
-    expect(built?.duration()).toBe(4);
+    expect(built?.duration()).toBe(3);
   });
 
   it("does not pin when the viewport is shorter than 640px", () => {
@@ -416,22 +415,47 @@ describe("Showcase (pinned choreography)", () => {
     render(<Showcase />);
 
     const pin = scrubbedVars(create);
-    expect(pin?.snap).toEqual(expect.objectContaining({ snapTo: [0, 0.125, 0.375, 0.625, 0.875, 1] }));
+    const snapTo = pin?.snap?.snapTo as (value: number) => number;
+    expect(snapTo(0.01)).toBe(0);
+    expect(snapTo(0.2)).toBeCloseTo(1 / 6, 10);
+    expect(snapTo(0.4)).toBeCloseTo(0.5, 10);
+    expect(snapTo(0.7)).toBeCloseTo(5 / 6, 10);
+    expect(snapTo(0.99)).toBe(1);
   });
 
-  it("builds a scrubbed timeline of exactly four units whose tweens animate only opacity and y on the articles", () => {
+  it("turns the snap off while the scrollbar is held, and glides to a resting point on release", () => {
+    stubMatchMedia(PINNED_CLAUSES);
+    const create = vi.spyOn(ScrollTrigger, "create");
+    render(<Showcase />);
+
+    const snapTo = scrubbedVars(create)?.snap?.snapTo as (value: number) => number;
+    // clientX at or past the content width is the scrollbar.
+    window.dispatchEvent(new MouseEvent("mousedown", { clientX: document.documentElement.clientWidth + 5 }));
+    expect(snapTo(0.2)).toBe(0.2);
+    window.dispatchEvent(new MouseEvent("mouseup"));
+    expect(snapTo(0.2)).toBeCloseTo(1 / 6, 10);
+  });
+
+  it("builds a scrubbed timeline of exactly three units whose tweens animate only opacity and y on the articles", () => {
     stubMatchMedia(PINNED_CLAUSES);
     const timeline = vi.spyOn(gsap, "timeline");
     const { container } = render(<Showcase />);
 
     const articles = Array.from(container.querySelectorAll<HTMLElement>("article"));
     const [main] = timelinesCreated(timeline);
-    expect(main.duration()).toBe(4);
+    expect(main.duration()).toBe(3);
     const tweens = main.getChildren(false, true, false) as gsap.core.Tween[];
     expect(tweens.length).toBeGreaterThan(0);
     for (const tween of tweens) {
-      for (const target of tween.targets()) {
-        expect(articles).toContain(target);
+      for (const target of tween.targets() as HTMLElement[]) {
+        // The drift tweens move each step's mock and caption (y only); every other tween is on an article.
+        const isDrift = target.matches(".w-showcase-mock, .w-showcase-caption");
+        if (isDrift) {
+          expect(Object.keys(tween.vars)).toContain("y");
+          expect(Object.keys(tween.vars)).not.toContain("opacity");
+        } else {
+          expect(articles).toContain(target);
+        }
       }
       const vars = tween.vars as Record<string, unknown>;
       const startAt = (vars.startAt ?? {}) as Record<string, unknown>;
@@ -451,9 +475,9 @@ describe("Showcase (pinned choreography)", () => {
   }
 
   const SAMPLES = Array.from({ length: 101 }, (_, i) => i / 100);
-  const RESTS = [0, 0.125, 0.375, 0.625, 0.875, 1];
+  const RESTS = [0, 1 / 6, 0.5, 5 / 6, 1];
 
-  it("shows at most one article above 0.15 opacity at each of 101 sampled positions", () => {
+  it("shows at most two articles above 0.15 opacity (a crossfade) at each of 101 sampled positions", () => {
     stubMatchMedia(PINNED_CLAUSES);
     const timeline = vi.spyOn(gsap, "timeline");
     const { container } = render(<Showcase />);
@@ -462,11 +486,11 @@ describe("Showcase (pinned choreography)", () => {
     const [main] = timelinesCreated(timeline);
     for (const { p, opacities } of sampledOpacities(main, articles, SAMPLES)) {
       const above = opacities.filter((opacity) => opacity > 0.15).length;
-      expect(above, `articles above 0.15 at progress ${p}`).toBeLessThanOrEqual(1);
+      expect(above, `articles above 0.15 at progress ${p}`).toBeLessThanOrEqual(2);
     }
   });
 
-  it("keeps the empty stage to at most 8% of the sampled positions (no article above 0.15)", () => {
+  it("never shows an empty stage: some article is above 0.15 at (almost) every sampled position", () => {
     stubMatchMedia(PINNED_CLAUSES);
     const timeline = vi.spyOn(gsap, "timeline");
     const { container } = render(<Showcase />);
@@ -476,7 +500,7 @@ describe("Showcase (pinned choreography)", () => {
     const empty = sampledOpacities(main, articles, SAMPLES).filter(({ opacities }) =>
       opacities.every((opacity) => opacity <= 0.15),
     );
-    expect(empty.length / SAMPLES.length).toBeLessThanOrEqual(0.08);
+    expect(empty.length / SAMPLES.length).toBeLessThanOrEqual(0.02);
   });
 
   it("shows exactly one full step at each resting point, and the others at or below 0.1", () => {
@@ -511,7 +535,7 @@ describe("Showcase (pinned choreography)", () => {
     }
   });
 
-  it("plays the orders timeline once when the showcase first reaches the viewport", () => {
+  it("plays the first step's timeline once when the showcase first reaches the viewport", () => {
     stubMatchMedia(PINNED_CLAUSES);
     const timeline = vi.spyOn(gsap, "timeline");
     const create = vi.spyOn(ScrollTrigger, "create");
@@ -519,13 +543,13 @@ describe("Showcase (pinned choreography)", () => {
 
     const entry = triggerVars(create).find((vars) => typeof vars.onEnter === "function");
     expect(entry?.once).toBe(true);
-    const [, orders] = timelinesCreated(timeline);
+    const [, first] = timelinesCreated(timeline);
     // jsdom puts the section at the top of the page, so the entrance may already have fired on creation. Start from rest.
-    orders.pause(0);
+    first.pause(0);
 
     entry?.onEnter?.();
 
-    expect(orders.paused()).toBe(false);
+    expect(first.paused()).toBe(false);
   });
 
   it("moves the active step at each boundary: aria-hidden, the dot, and the new step's timeline", () => {
@@ -539,12 +563,11 @@ describe("Showcase (pinned choreography)", () => {
     const [, ...minis] = timelinesCreated(timeline);
     const pin = scrubbedVars(create);
 
-    pin?.onUpdate?.({ progress: 0.4 });
+    pin?.onUpdate?.({ progress: 0.5 });
 
     expect(articles[1].hasAttribute("aria-hidden")).toBe(false);
     expect(articles[0].getAttribute("aria-hidden")).toBe("true");
     expect(articles[2].getAttribute("aria-hidden")).toBe("true");
-    expect(articles[3].getAttribute("aria-hidden")).toBe("true");
     expect(dots[1].classList.contains("is-active")).toBe(true);
     expect(dots[0].classList.contains("is-active")).toBe(false);
     expect(minis[1].paused()).toBe(false);
@@ -553,10 +576,10 @@ describe("Showcase (pinned choreography)", () => {
 
     pin?.onUpdate?.({ progress: 0.9 });
 
-    expect(articles[3].hasAttribute("aria-hidden")).toBe(false);
+    expect(articles[2].hasAttribute("aria-hidden")).toBe(false);
     expect(articles[1].getAttribute("aria-hidden")).toBe("true");
-    expect(dots[3].classList.contains("is-active")).toBe(true);
-    expect(minis[3].paused()).toBe(false);
+    expect(dots[2].classList.contains("is-active")).toBe(true);
+    expect(minis[2].paused()).toBe(false);
     expect(minis[1].paused()).toBe(true);
     expect(minis[1].progress()).toBe(0);
   });
@@ -567,7 +590,7 @@ describe("Showcase (pinned choreography)", () => {
     const dots = Array.from(container.querySelectorAll<HTMLButtonElement>("button.w-showcase-dot"));
     const scrollTo = vi.mocked(window.scrollTo);
 
-    expect(dots).toHaveLength(4);
+    expect(dots).toHaveLength(3);
     expect(dots.map((dot) => dot.getAttribute("aria-label"))).toEqual(copy.showcase.steps.map((step) => step.title));
     expect(dots[0].getAttribute("aria-current")).toBe("step");
 
@@ -579,7 +602,7 @@ describe("Showcase (pinned choreography)", () => {
 });
 
 describe("Showcase (active step changes at the crossfade midpoints)", () => {
-  it("changes the active step exactly at progress 0.25, 0.5 and 0.75", () => {
+  it("changes the active step exactly at progress 1/3 and 2/3", () => {
     stubMatchMedia(PINNED_CLAUSES);
     const timeline = vi.spyOn(gsap, "timeline");
     const create = vi.spyOn(ScrollTrigger, "create");
@@ -593,12 +616,11 @@ describe("Showcase (active step changes at the crossfade midpoints)", () => {
 
     // Each pair is progress just below and at the boundary, with the step expected at that progress.
     const cases: Array<[number, number]> = [
-      [0.2499, 0],
-      [0.25, 1],
-      [0.4999, 1],
-      [0.5, 2],
-      [0.7499, 2],
-      [0.75, 3],
+      [0.3333, 0],
+      [1 / 3, 1],
+      [0.6666, 1],
+      [2 / 3, 2],
+      [0.99, 2],
     ];
     for (const [progress, expected] of cases) {
       pin?.onUpdate?.({ progress });

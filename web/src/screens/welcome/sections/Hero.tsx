@@ -40,31 +40,46 @@ export function Hero() {
         return;
       }
       const select = (selector: string) => Array.from(root.querySelectorAll<HTMLElement>(selector));
-      const eyebrow = select(".w-hero-eyebrow");
       const words = select(".w-hero-word");
       const intro = select(".w-hero-lead, .w-hero-cta");
       const frame = select(".w-hero-frame");
       const rows = select('[data-anim="order-row"]');
       const preview = select('[data-anim="order-preview"]');
-      const hidden = [...eyebrow, ...words, ...intro, ...frame, ...rows, ...preview];
+      const chipPending = select('[data-anim="order-chip-pending"]');
+      const chipApproved = select('[data-anim="order-chip-approved"]');
+      const seal = select('[data-anim="order-seal"]');
+      const hidden = [...words, ...intro, ...frame, ...rows, ...preview, ...chipPending, ...chipApproved, ...seal];
 
       try {
         registerGsap();
         // Initial states are set from JavaScript, so a page without scripts still shows everything.
-        gsap.set(eyebrow, { y: 16, opacity: 0 });
         gsap.set(words, { yPercent: 100 });
         gsap.set(intro, { y: 16, opacity: 0 });
         gsap.set(frame, { y: 80, opacity: 0 });
         gsap.set(rows, { x: -12, opacity: 0 });
         gsap.set(preview, { scaleY: 0.4, opacity: 0, transformOrigin: "50% 0%" });
+        // The live scene starts from "waiting for approval": the amber chip shows and the seal is not stamped yet.
+        const showPending = () => {
+          gsap.set(chipPending, { opacity: 1, y: 0 });
+          gsap.set(chipApproved, { opacity: 0, y: 6 });
+          gsap.set(seal, { opacity: 0, scale: 1.9, rotate: -14 });
+        };
+        showPending();
 
         const tl = gsap.timeline({ defaults: { ease: EASE } });
-        tl.to(eyebrow, { y: 0, opacity: 1, duration: 0.5 }, 0)
-          .to(words, { yPercent: 0, duration: 0.8, stagger: 0.06 }, 0.1)
+        tl.to(words, { yPercent: 0, duration: 0.8, stagger: 0.06 }, 0.1)
           .to(frame, { y: 0, opacity: 1, duration: 0.8 }, 0.45)
           .to(intro, { y: 0, opacity: 1, duration: 0.5, stagger: 0.08 }, 0.7)
           .to(rows, { x: 0, opacity: 1, duration: 0.35, stagger: 0.08 }, 0.8)
           .to(preview, { scaleY: 1, opacity: 1, duration: 0.4 }, 1.2);
+
+        // Live scene, three plays and then it rests on the approved state: the order is approved, its chip turns
+        // green and the seal is stamped on the sheet. Every play ends in the same resting state as the static markup.
+        gsap
+          .timeline({ delay: 2.2, repeat: 2, repeatDelay: 1.6, defaults: { ease: EASE }, onRepeat: showPending })
+          .to(chipPending, { opacity: 0, y: -6, duration: 0.3 }, 0.6)
+          .to(chipApproved, { opacity: 1, y: 0, duration: 0.3 }, 0.7)
+          .to(seal, { opacity: 1, scale: 1, rotate: 0, duration: 0.5, ease: "back.out(2.4)" }, 0.9);
       } catch {
         // If GSAP fails, drop the hidden states it may have set and leave the page static and visible.
         try {
@@ -86,7 +101,6 @@ export function Hero() {
     <section id="hero" data-tone="dark" className="w-hero" ref={sectionRef}>
       <div className="w-container w-hero-inner">
         <div className="w-hero-text">
-          <p className="w-hero-eyebrow">{copy.hero.eyebrow}</p>
           <h1 className="w-hero-title">
             <TitleLine text={TITLE_LINES[0]} /> <TitleLine text={TITLE_LINES[1]} />
           </h1>

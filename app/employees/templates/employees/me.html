@@ -38,6 +38,7 @@
   {% if can_request %}
   <button hx-get="{% url 'leave:request_new' %}" hx-target="body" hx-swap="beforeend" class="mt-4 w-full rounded-lg bg-violet-600 px-4 py-3 text-base text-white hover:bg-violet-700">Чөлөө хүсэх</button>
   {% endif %}
+  <p class="mt-3 text-center"><a href="/employees/{{ employee.pk }}/#personal" class="text-sm text-violet-700 hover:underline">Мэдээллээ засах</a></p>
 </section>
 
 {% if queue %}

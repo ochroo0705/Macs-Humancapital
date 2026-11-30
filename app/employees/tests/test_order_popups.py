@@ -104,34 +104,35 @@ def test_submit_edit_number_clash_error_on_number_field(hired: Employee, hr_user
     assert hire_order(hired).number == "1"
 
 
-def test_upload_valid_pdf_attaches(hired: Employee, hr_user: User) -> None:
+def test_upload_valid_pdf_attaches_without_signing(hired: Employee, hr_user: User) -> None:
     order = hire_order(hired)
-    ok, _popup = order_popups.submit_upload(hr_user, order, SimpleUploadedFile("a.pdf", PDF))
+    ok, _popup = order_popups.submit_upload(hr_user, order, [SimpleUploadedFile("a.pdf", PDF)])
     order.refresh_from_db()
     assert ok is True
-    assert order.state == OrderState.SIGNED and order.file
-    assert order.file.open("rb").read().startswith(b"%PDF-")
+    assert order.state == OrderState.REGISTERED and not order.file  # attaching does not sign
+    assert order.attachments.count() == 1
 
 
 def test_upload_popup_has_its_title(hired: Employee, hr_user: User) -> None:
     popup = order_popups.upload_popup(hr_user, hire_order(hired))
-    assert popup.title == "Гарын үсэгтэй файл хавсаргах" and popup.hint == ""
+    assert popup.title == "Файл хавсаргах" and popup.hint == ""
 
 
 def test_upload_wrong_type_refused_with_form_message(hired: Employee, hr_user: User) -> None:
     order = hire_order(hired)
-    ok, popup = order_popups.submit_upload(hr_user, order, SimpleUploadedFile("a.txt", b"hello text"))
+    ok, popup = order_popups.submit_upload(hr_user, order, [SimpleUploadedFile("a.txt", b"hello text")])
     order.refresh_from_db()
     assert ok is False
-    assert popup.form.errors["file"] == ["Зөвхөн PDF, JPG эсвэл PNG файл оруулна уу."]
+    assert popup.form.errors["files"] == ["Зөвхөн PDF, JPG эсвэл PNG файл оруулна уу."]
     assert order.state == OrderState.REGISTERED and not order.file
+    assert order.attachments.count() == 0
 
 
 def test_upload_needs_manage_right(hired: Employee, plain_user: User) -> None:
     with pytest.raises(PermissionDenied):
         order_popups.upload_popup(plain_user, hire_order(hired))
     with pytest.raises(PermissionDenied):
-        order_popups.submit_upload(plain_user, hire_order(hired), SimpleUploadedFile("a.pdf", PDF))
+        order_popups.submit_upload(plain_user, hire_order(hired), [SimpleUploadedFile("a.pdf", PDF)])
 
 
 def test_history_entries_order_and_by_fallback(hired: Employee, hr_user: User) -> None:

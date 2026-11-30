@@ -873,7 +873,7 @@ def order_upload(request: HttpRequest, pk: int, order_id: int) -> HttpResponse:
     employee, order = _order_for(request, pk, order_id)
     user = _user(request)
     if request.method == "POST" and (request.POST or request.FILES):  # an empty POST shows the unbound form, as before
-        ok, popup = order_popups.submit_upload(user, order, request.FILES.get("file"))
+        ok, popup = order_popups.submit_upload(user, order, request.FILES.getlist("files"))
         if ok:
             return _done(employee)
     else:
@@ -1066,6 +1066,36 @@ def order_file(request: HttpRequest, pk: int, order_id: int) -> HttpResponse:
     payload = order_files.scan_payload(_user(request), order)  # hire and rehire scans need macs.view_salary (OQ-080)
     record_export(request, "download_order", "Гарын үсэгтэй файл: " + order_files.order_label(order, employee))
     return order_files.file_response(payload)
+
+
+@login_required
+def order_attachment(request: HttpRequest, pk: int, order_id: int, attachment_id: int) -> HttpResponse:
+    """One extra file of the order, inline. Hire and rehire orders need macs.view_salary (the scan rule)."""
+    employee, order = _order_for(request, pk, order_id)
+    attachment = get_object_or_404(order.attachments, pk=attachment_id)
+    payload = order_files.attachment_payload(_user(request), order, attachment)
+    record_export(request, "download_order", "Хавсралт: " + order_files.order_label(order, employee))
+    return order_files.file_response(payload)
+
+
+@login_required
+@require_POST
+def order_attachment_delete(request: HttpRequest, pk: int, order_id: int, attachment_id: int) -> HttpResponse:
+    """Remove one extra file of the order (the attach switch). A refusal answers 409 with the message as text."""
+    employee, order = _order_for(request, pk, order_id)
+    attachment = get_object_or_404(order.attachments, pk=attachment_id)
+    errors = order_popups.delete_attachment(_user(request), order, attachment)
+    if errors:
+        return HttpResponse(" ".join(errors), status=409, content_type="text/plain; charset=utf-8")
+    if request.headers.get("HX-Request"):
+        return _done(employee)
+    # A plain form POST (the in-app confirm, then a normal submit): back to the page the user came from.
+    referer = request.headers.get("Referer", "")
+    if referer and url_has_allowed_host_and_scheme(
+        referer, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        return HttpResponseRedirect(referer, status=303)
+    return HttpResponseRedirect(reverse("employees:detail", args=[employee.pk]), status=303)
 
 
 def _register_context(request: HttpRequest, *, batched: bool = False) -> dict[str, Any]:

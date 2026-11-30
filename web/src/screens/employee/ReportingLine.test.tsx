@@ -347,19 +347,28 @@ describe("ReportingLine", () => {
     expect(urls[urls.length - 1].searchParams.get("day")).toBe("2026-03-01");
   });
 
-  it("clearing the day box asks again without a day parameter", async () => {
-    stubLine(line([DIRECT]));
+  it("clearing the day box shows the cached chain again and sends no request without a day", async () => {
+    // The day 2026-03-01 gets another chain, so the test can tell which answer is on screen.
+    const OTHER = person({ pk: 9, full_name: "Х. Сарнай", given_initial: "ХС" });
+    fetchMock.mockReset();
+    fetchMock.mockImplementation(async (input: unknown) => {
+      const url = new URL((input as Request).url);
+      const payload = url.searchParams.get("day") === "2026-03-01" ? line([OTHER]) : line([DIRECT]);
+      return new Response(JSON.stringify(payload), { status: 200, headers: { "Content-Type": "application/json" } });
+    });
     renderWithClient(<ReportingLine pk={7} />);
     await screen.findByText("О. Мөнх");
 
     const box = screen.getByRole("textbox", { name: RL_TEXT.date });
     fireEvent.change(box, { target: { value: "2026-03-01" } });
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
-    fireEvent.change(box, { target: { value: "" } });
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+    await screen.findByText("Х. Сарнай");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
 
-    const last = new URL((fetchMock.mock.calls[2][0] as Request).url);
-    expect(last.searchParams.has("day")).toBe(false);
+    // "" is still fresh (staleTime 30 s), so the original chain comes from the cache.
+    fireEvent.change(box, { target: { value: "" } });
+    await screen.findByText("О. Мөнх");
+    expect(screen.queryByText("Х. Сарнай")).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it("changing the day closes an open card", async () => {

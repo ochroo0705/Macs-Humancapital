@@ -3,8 +3,11 @@
 - GET /api/v1/employees/{pk}/orders/{order_id}/edit: the edit pop-up (number, date, summary, issued by).
 - POST /api/v1/employees/{pk}/orders/{order_id}/edit (JSON `values`): saves the edit. A refusal answers 200 with ok
   false and writes nothing; on success the MACS number-clash note is kept for the next employee page.
-- GET /api/v1/employees/{pk}/orders/{order_id}/upload: the upload pop-up (one file box, multipart).
-- POST /api/v1/employees/{pk}/orders/{order_id}/upload (multipart `file`): attaches the signed scan.
+- GET /api/v1/employees/{pk}/orders/{order_id}/upload: the upload pop-up (a files box, multipart).
+- POST /api/v1/employees/{pk}/orders/{order_id}/upload (multipart `files`, one or more): attaches the files; the order's
+  state does not change.
+- POST /api/v1/employees/{pk}/orders/{order_id}/attachments/{attachment_id}/delete: removes one extra file (needs the
+  attach switch; the order's state does not change). The file itself is served by api.order_files.
 - GET/POST /api/v1/employees/{pk}/orders/{order_id}/cancel: the cancel pop-up (reason) of a registered order with no
   change behind it; a refusal answers 200 with ok false.
 - GET/POST /api/v1/employees/{pk}/orders/{order_id}/sign: the signing pop-up (title, saved signature flag) and the
@@ -21,7 +24,7 @@ from typing import Any
 
 from django.http import HttpRequest
 from django.utils import timezone
-from employees.models import Employee, HrOrder, OrderState
+from employees.models import Employee, HrOrder, OrderAttachment, OrderState
 from employees.services import order_detail_page, order_popups, order_signing
 from employees.services.order_popups import OrderPopup
 from employees.views import _remember_warning
@@ -123,6 +126,13 @@ class OrderDetailActionsOut(Schema):
     sign: bool
 
 
+class OrderDetailAttachmentOut(Schema):
+    name: str  # the file's name as uploaded
+    meta: str  # "<uploader's full name or «—»> · <Y-m-d H:i local time>"
+    url: str  # the file's API path (inline)
+    delete_url: str  # the delete route's API path; "" without the attach switch
+
+
 class OrderDetailOut(Schema):
     title: str
     employee_pk: int
@@ -135,6 +145,7 @@ class OrderDetailOut(Schema):
     state_chip: ChipOut
     order_rows: list[OrderDetailRowOut]  # Төрөл, Огноо, Агуулга, Гаргасан (before and after are "")
     scan: OrderDetailScanOut
+    attachments: list[OrderDetailAttachmentOut]  # the extra files, oldest first; [] when the scan is not openable
     signing: OrderDetailSigningOut | None
     cancel_rows: list[OrderDetailLinkRowOut]
     entries: list[OrderHistoryEntryOut]  # newest first
@@ -147,6 +158,14 @@ def _order_of(employee: Employee, order_id: int) -> HrOrder:
     if order is None:
         raise HttpError(404, NOT_FOUND)
     return order
+
+
+def _attachment_of(order: HrOrder, attachment_id: int) -> OrderAttachment:
+    """The extra file of this order, else 404 (another order's file is not found either)."""
+    attachment = order.attachments.filter(pk=attachment_id).first()
+    if attachment is None:
+        raise HttpError(404, NOT_FOUND)
+    return attachment
 
 
 def _result_out(popup: OrderPopup, ok: bool) -> dict[str, Any]:
@@ -182,7 +201,7 @@ def order_edit_submit(request: HttpRequest, pk: int, order_id: int, payload: Ord
 
 @orders_router.get("/{pk}/orders/{order_id}/upload", auth=django_auth, response=HrPopupOut)
 def order_upload_form(request: HttpRequest, pk: int, order_id: int) -> dict[str, Any]:
-    """The upload pop-up: one file box (multipart). 403 without the manage right."""
+    """The upload pop-up: a files box (multipart). 403 without the attach right; 404 for a cancelled order."""
     user = request_user(request)
     employee = _scoped_employee(user, pk)
     order = _order_of(employee, order_id)
@@ -193,16 +212,37 @@ def order_upload_form(request: HttpRequest, pk: int, order_id: int) -> dict[str,
 
 @orders_router.post("/{pk}/orders/{order_id}/upload", auth=django_auth, response=HrPopupResultOut)
 def order_upload_submit(
-    request: HttpRequest, pk: int, order_id: int, file: File[UploadedFile | None] = None
+    request: HttpRequest, pk: int, order_id: int, files: File[list[UploadedFile] | None] = None
 ) -> dict[str, Any]:
-    """Attach the signed scan. A missing, wrong or too big file, or an order that is not registered, answers 200 with
-    ok false and the message on the form; nothing is attached then. Uploads keep no MACS note."""
+    """Attach one or more files (any state except cancelled; the state does not change). A missing, wrong or too big
+    file answers 200 with ok false and the message on the form, and nothing is attached then. 404 for a cancelled
+    order. Uploads keep no MACS note."""
     user = request_user(request)
     employee = _scoped_employee(user, pk)
     order = _order_of(employee, order_id)
     with service_errors():
-        ok, popup = order_popups.submit_upload(user, order, file)
+        ok, popup = order_popups.submit_upload(user, order, list(files or []))
     return _result_out(popup, ok)
+
+
+class OrderAttachmentDeleteOut(Schema):
+    ok: bool
+    errors: list[str]  # the messages to show; [] when the file is removed
+
+
+@orders_router.post(
+    "/{pk}/orders/{order_id}/attachments/{attachment_id}/delete", auth=django_auth, response=OrderAttachmentDeleteOut
+)
+def order_attachment_delete_submit(request: HttpRequest, pk: int, order_id: int, attachment_id: int) -> dict[str, Any]:
+    """Remove one extra file of the order. 403 without the attach switch (or the manage right); 404 for a file of
+    another order or a missing id, and for a cancelled order. The order's state does not change."""
+    user = request_user(request)
+    employee = _scoped_employee(user, pk)
+    order = _order_of(employee, order_id)
+    attachment = _attachment_of(order, attachment_id)
+    with service_errors():
+        errors = order_popups.delete_attachment(user, order, attachment)
+    return {"ok": not errors, "errors": errors}
 
 
 @orders_router.get("/{pk}/orders/{order_id}/cancel", auth=django_auth, response=HrPopupOut)
@@ -352,6 +392,23 @@ def _scan(context: dict[str, Any], employee: Employee, order: HrOrder) -> dict[s
     return {"note": NO_SCAN, "url": ""}
 
 
+def _attachment(
+    context: dict[str, Any], employee: Employee, order: HrOrder, attachment: OrderAttachment
+) -> dict[str, str]:
+    """One extra file: its name, who attached it and when (the template's wording), its file path and, with the
+    attach switch, its delete path."""
+    uploader = attachment.uploaded_by
+    who = (uploader.get_full_name() or uploader.username) if uploader is not None else "—"
+    when = timezone.localtime(attachment.uploaded_at).strftime("%Y-%m-%d %H:%M")
+    tail = f"attachments/{attachment.pk}"
+    return {
+        "name": attachment.original_name,
+        "meta": f"{who} · {when}",
+        "url": _api_path(employee, order, tail),
+        "delete_url": _api_path(employee, order, f"{tail}/delete") if context["can_attach"] else "",
+    }
+
+
 def _cancel_rows(context: dict[str, Any], employee: Employee, order: HrOrder) -> list[dict[str, Any]]:
     """«Цуцалсан» (this order was cancelled, by which order) and «Цуцалсан тушаал» (the orders this one cancelled)."""
     rows: list[dict[str, Any]] = []
@@ -404,7 +461,7 @@ def _actions(context: dict[str, Any], employee: Employee, order: HrOrder) -> dic
     return {
         "word_url": _api_path(employee, order, "document") if documents else "",
         "pdf_url": _api_path(employee, order, "document/pdf") if documents else "",
-        "upload": can_manage and registered,
+        "upload": context["can_attach"],
         "edit": context["editable"],
         "cancel_event_id": order.event_id if cancel_change else None,
         "cancel_order": can_manage and registered and not order.event_id and not cancel_change,
@@ -453,6 +510,7 @@ def detail_out(context: dict[str, Any]) -> dict[str, Any]:
             _row("Гаргасан", value=order.issued_by or "—"),
         ],
         "scan": _scan(context, employee, order),
+        "attachments": [_attachment(context, employee, order, a) for a in context["attachments"]],
         "signing": signing_out,
         "cancel_rows": _cancel_rows(context, employee, order),
         "entries": order_popups.history_entries(order),

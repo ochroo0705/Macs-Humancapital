@@ -15,11 +15,12 @@ from accounts import roles
 from accounts.models import User
 from django.contrib.auth.models import Group
 from django.core.files.base import ContentFile
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
-from employees.models import Employee, HrOrder, OrderSigning, OrderState
-from employees.services import history, macs_writes, order_docs, order_signing
+from employees.models import Employee, HrOrder, OrderAttachment, OrderSigning, OrderState
+from employees.services import history, macs_writes, order_docs, order_signing, orders
 from employees.services.order_files import order_label
 from employees.tests.conftest import hire_values
 from PIL import Image
@@ -324,3 +325,50 @@ def test_file_routes_json_is_valid_for_error_bodies(hired: Employee, hr_user: Us
     response = _client(hr_user).get(f"/api/v1/employees/{hired.pk}/orders/999999/document")
     assert response.status_code == 404
     assert json.loads(response.content) == {"field_errors": {}, "form_errors": [NOT_FOUND]}
+
+
+def _attached(order: HrOrder, by: User, name: str = "annex.pdf") -> OrderAttachment:
+    return orders.add_attachment(order, SimpleUploadedFile(name, PDF, content_type="application/pdf"), by=by)
+
+
+def test_attachment_download_serves_file_and_logs_export(
+    hired: Employee, hr_user: User, accountant: User, order_root: Path, exports: list
+) -> None:
+    order = _hire_order(hired)
+    attachment = _attached(order, hr_user)
+
+    response = _client(accountant).get(_url(hired, order, f"attachments/{attachment.pk}"))
+
+    assert response.status_code == 200, response.content
+    assert _body(response) == PDF
+    assert response["Content-Type"] == "application/pdf"
+    assert response["Content-Disposition"].startswith("inline") and "annex.pdf" in response["Content-Disposition"]
+    assert response["Cache-Control"] == "private, no-store"
+    assert exports == [("download_order", "Хавсралт: " + order_label(order, hired))]
+
+
+def test_attachment_403_hire_without_salary_right(
+    hired: Employee, hr_user: User, order_root: Path, exports: list
+) -> None:
+    order = _hire_order(hired)
+    attachment = _attached(order, hr_user)  # HR may attach but not see the salary of a hire order
+
+    response = _client(hr_user).get(_url(hired, order, f"attachments/{attachment.pk}"))
+
+    assert response.status_code == 403
+    assert response.json() == {"field_errors": {}, "form_errors": [FORBIDDEN], "code": "forbidden"}
+    assert exports == []
+
+
+def test_attachment_404_foreign_order_and_missing_id(
+    hired: Employee, other: Employee, accountant: User, hr_user: User, order_root: Path
+) -> None:
+    own_order = _hire_order(hired)
+    foreign = _attached(_hire_order(other), hr_user, name="other.pdf")
+    client = _client(accountant)
+
+    foreign_response = client.get(_url(hired, own_order, f"attachments/{foreign.pk}"))
+    missing_response = client.get(_url(hired, own_order, "attachments/999999"))
+
+    assert foreign_response.status_code == 404 and foreign_response.json()["form_errors"] == [NOT_FOUND]
+    assert missing_response.status_code == 404

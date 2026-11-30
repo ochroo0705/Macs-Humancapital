@@ -170,7 +170,7 @@ EXPECTED: dict[str, Rule] = {
     "employees:event": AnyOf(("macs.manage_employees", "macs.manage_salary")),  # type decides (can_record_event)
     "employees:event_cancel": AnyOf(("macs.manage_employees", "macs.manage_salary")),  # can_cancel decides
     "employees:order_edit": ("macs.manage_employees",),
-    "employees:order_upload": ("macs.manage_employees",),
+    "employees:order_upload": ("accounts.attach_order_files", "macs.manage_employees"),  # _check_attach: the switch
     # On-screen signing (order-signing board): the switch is checked in the view (access.can_sign_orders) after the
     # visible-employee lookup; the service checks the state and the salary rule. The guard's order is a hire order,
     # which shows a salary, so signing it also needs view_salary (access.signing_needs_salary_right).
@@ -184,6 +184,10 @@ EXPECTED: dict[str, Rule] = {
     # OQ-080: the signed scan of a hire or rehire order shows the salary, so it needs macs.view_salary; other orders
     # need only a visible employee (access.can_open_order_scan, checked after _order_for).
     "employees:order_file": Conditional(object_right="macs.view_salary"),
+    # Extra files of an order (OrderAttachment): the file is a hire's salary scan like the signed one (OQ-080); the
+    # delete needs the attach switch and the manage right (access.can_attach_order_files).
+    "employees:order_attachment": Conditional(object_right="macs.view_salary"),
+    "employees:order_attachment_delete": ("accounts.attach_order_files", "macs.manage_employees"),
     "employees:order_document": ("macs.manage_employees",),
     "employees:order_document_pdf": ("macs.manage_employees",),
     "employees:orders_print_selected": ("macs.manage_employees",),
@@ -397,6 +401,7 @@ class Scenario:
     salary_record: int  # `pending`'s hire salary row (correct_salary)
     view: int  # a saved report view written by `actor` (view_edit, view_delete)
     invitation: int  # an open employee self-form invitation (selfform_show, selfform_revoke, selfform_extend)
+    attachment: int  # an extra file attached to `signed`'s order (order_attachment, order_attachment_delete)
 
 
 def _walk(patterns: list[Any], prefix: str, namespace: str) -> list[tuple[str | None, str, str]]:
@@ -411,7 +416,7 @@ def _walk(patterns: list[Any], prefix: str, namespace: str) -> list[tuple[str | 
             child = f"{namespace}{p.namespace}:" if p.namespace else namespace
             found.extend(_walk(p.url_patterns, route, child))
         elif isinstance(p, URLPattern):
-            callback = p.callback
+            callback = getattr(p.callback, "func", p.callback)  # ninja's own routes are functools.partial objects
             dotted = f"{callback.__module__}.{callback.__qualname__}"
             found.append((f"{namespace}{p.name}" if p.name else None, route, dotted))
     return found
@@ -459,11 +464,15 @@ def _ids(name: str, s: Scenario, view_pk: int = 0) -> dict[str, int]:
         return {}
     subject = {
         "employees:order_file": s.signed,
+        "employees:order_attachment": s.signed,
+        "employees:order_attachment_delete": s.signed,
         "employees:order_cancel": s.registered,
         "employees:order_sign": s.registered,
         "employees:set_salary": s.no_salary,
     }.get(name, s.pending)
     ids = {"pk": subject.employee.pk, "order_id": subject.order, "event_id": s.event}
+    if name.startswith("employees:order_attachment"):
+        ids["attachment_id"] = s.attachment
     if name == "employees:correct_job":
         ids["record_id"] = s.job_record
     if name == "employees:correct_salary":
@@ -603,6 +612,9 @@ def scenario(db: None) -> Scenario:
         salary_record=_first_pk(pending.employee.salary_records.all()),
         view=view.pk,
         invitation=create_invitation(label="Guard", branch=None, hours=24, by=actor).pk,
+        attachment=orders.add_attachment(
+            signed_order, SimpleUploadedFile("annex.pdf", SCAN, "application/pdf"), by=actor
+        ).pk,
     )
 
 

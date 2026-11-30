@@ -10,6 +10,7 @@ from urllib.parse import urlencode
 from accounts.models import User
 from django.db.models import Q
 from django.urls import reverse
+from django.utils import timezone
 from lists.models import DEATH, MeaningfulEntry
 from macs.models import ContactRow
 
@@ -21,6 +22,7 @@ from employees.models import (
     Event,
     EventQuerySet,
     EventType,
+    ProfileChangeRequest,
     ext_of,
 )
 from employees.services import events, setup
@@ -34,7 +36,8 @@ OVERDUE, DUE, MISSING = 0, 1, 2  # urgency: shown in this order, dated ones by d
 
 
 # Where a missing-data item is fixed: the salary tab holds the bank, the personal tab's first group the contacts.
-ANCHORS = {"bank": "#salary", "emergency": "#personal-basic"}
+# A pending profile change is decided on the personal tab.
+ANCHORS = {"bank": "#salary", "emergency": "#personal-basic", "profile_request": "#personal"}
 
 
 @dataclass
@@ -45,6 +48,7 @@ class Attention:
     urgency: int = MISSING
     due: date | None = None
     url: str = ""  # where a system item links to; employee is None for those
+    ref: str = ""  # tells apart items of one kind and employee with the same text (a request's pk); "" for the rest
 
     @property
     def anchor(self) -> str:
@@ -54,7 +58,9 @@ class Attention:
     @property
     def key(self) -> str:
         """Identity for "Мэдлээ": the text carries the date and the overdue wording."""
-        return f"{self.kind}:{self.employee.pk if self.employee else 0}:{self.text}"[:300]
+        pk = self.employee.pk if self.employee else 0
+        middle = f":{self.ref}" if self.ref else ""
+        return f"{self.kind}:{pk}{middle}:{self.text}"[:300]
 
 
 def _fmt(d: date) -> str:
@@ -243,6 +249,26 @@ def _tasks_waiting(user: User, today: date) -> list[Attention]:
     ]
 
 
+def _profile_requests(user: User) -> list[Attention]:
+    """HR (manage right) sees each open profile-change request of an employee in their scope, one line each."""
+    if not access.can_manage(user):
+        return []
+    requests = ProfileChangeRequest.objects.filter(
+        status=ProfileChangeRequest.Status.PENDING, employee__in=access.visible_employees(user)
+    ).select_related("employee")
+    return [
+        Attention(
+            req.employee,
+            "хувийн мэдээллийн өөрчлөлтийн хүсэлт",
+            "profile_request",
+            DUE,
+            timezone.localtime(req.created_at).date(),
+            ref=str(req.pk),
+        )
+        for req in requests
+    ]
+
+
 def items(user: User, rows: list[Row], today: date) -> list[Attention]:
     can_manage = access.can_manage(user)
     can_salary = access.can_view_salary(user)
@@ -252,6 +278,7 @@ def items(user: User, rows: list[Row], today: date) -> list[Attention]:
         + _approval_role_removed(user)
         + _leave_requests_waiting(user, today)
         + _tasks_waiting(user, today)
+        + _profile_requests(user)
     )
     from leave import access as leave_access  # local import: leave depends on employees, not the reverse
     from leave.services import entitlement as leave_entitlement
@@ -393,6 +420,7 @@ GROUP_LABELS: dict[tuple[str, int], str] = {
     ("lists_death", MISSING): "Жагсаалтын утга дутуу",
     ("leave_requests", DUE): "Чөлөөний хүсэлт батлах",
     ("checklist_tasks", DUE): "Даалгавар таныг хүлээж байна",
+    ("profile_request", DUE): "Хувийн мэдээллийн өөрчлөлтийн хүсэлт",
 }
 
 

@@ -154,7 +154,7 @@ def test_drop_sql_removes_the_index(open_table: Any) -> None:
 
 
 def test_emulated_names_and_index_names_fit_firebird() -> None:
-    assert set(EMULATED) == {"checklist_tpl_one_default", "checklist_one_open_emp_kind"}
+    assert set(EMULATED) == {"checklist_tpl_one_default", "checklist_one_open_emp_kind", "one_open_profile_request"}
     for name, spec in EMULATED.items():
         assert spec.name == name
         assert len(spec.index_name) <= 31

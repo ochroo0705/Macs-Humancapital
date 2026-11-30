@@ -31,7 +31,10 @@ export function WorkSection({ pk, setup }: { pk: number; setup: EmployeeHeadOut[
         <>
           <SetupCard setup={setup} pk={pk} />
           <WorkFacts work={work} />
-          <ReportingLine key={pk} pk={pk} />
+          {/* The rail shows the reporting line from lg up; this copy is for smaller screens. */}
+          <div className="lg:hidden">
+            <ReportingLine key={pk} pk={pk} />
+          </div>
           <WorkJobs work={work} pk={pk} />
           <WorkOrders work={work} pk={pk} warning={warning} />
           <LeaveBlock work={work} pk={pk} />

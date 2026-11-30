@@ -117,7 +117,7 @@ def test_dropped_first_n_is_noted_when_the_result_grew() -> None:
 def test_refined_line_is_plain_words() -> None:
     from assistant.ws_service import refined_line
 
-    assert refined_line(1, 1) == "Хүснэгтийг шинэчиллээ: 1 мөр хэвээр байна."
+    assert refined_line(1, 1) == "Хүснэгтийг шинэчиллээ."
     assert refined_line(98, 12) == "Хүснэгтийг шинэчиллээ: 98 мөр байсан, одоо 12 мөр байна."
     assert "→" not in refined_line(3, 5)
 
@@ -198,3 +198,37 @@ def test_nulls_last_leaves_other_queries_alone() -> None:
     again = nulls_last_under_first("SELECT FIRST 1 A FROM T ORDER BY B NULLS LAST")
     assert again.upper().count("NULLS LAST") == 1  # already last: not doubled
 
+
+
+def test_added_null_filter_is_named_and_an_old_one_is_not() -> None:
+    from assistant.ws_kept import added_null_filters
+
+    old = "SELECT A FROM GOV_EMPLOYEES WHERE WORKING = 1"
+    assert added_null_filters(old, old + " AND NOT BIRTH_DATE IS NULL") == ["BIRTH_DATE"]
+    assert added_null_filters(old, old + " AND BIRTH_DATE IS NOT NULL") == ["BIRTH_DATE"]
+    assert added_null_filters(old + " AND BIRTH_DATE IS NOT NULL", old + " AND BIRTH_DATE IS NOT NULL") == []
+    assert added_null_filters(old, "not sql at all (") == []
+    assert added_null_filters(old, "SELECT A FROM GOV_EMPLOYEES") == []
+
+
+def test_empty_lost_note_names_the_column_and_the_count() -> None:
+    from assistant.ws_service import empty_lost_note
+
+    old = "SELECT A FROM GOV_EMPLOYEES WHERE WORKING = 1"
+    new = old + " AND NOT BIRTH_DATE IS NULL"
+    note = empty_lost_note(old, new, 100, 90, {"BIRTH_DATE": "Төрсөн огноо"})
+    assert "«Төрсөн огноо»" in note and "10 мөр" in note and "Буцаах" in note
+    assert "BIRTH_DATE" not in note and "SELECT" not in note
+    assert "10 мөр" in empty_lost_note(old, new, 100, 90, {})
+    assert empty_lost_note(old, new, 100, 100, {}) == ""
+    assert empty_lost_note(old, old, 100, 90, {}) == ""
+
+
+def test_column_note_names_added_and_removed_columns_by_heading() -> None:
+    from assistant.ws_service import column_note
+
+    labels = '{"AGE": "Нас"}'
+    assert column_note(("A", "B"), ("A", "B", "AGE"), labels) == " Нэмсэн багана: Нас."
+    assert column_note(("A", "B"), ("A",), labels) == " Хассан багана: B."
+    assert column_note(("A", "B"), ("A", "B"), labels) == ""
+    assert column_note(("A",), ("A", "X"), "not json") == " Нэмсэн багана: X."

@@ -717,9 +717,39 @@ table[data-grid] td.is-popped > form.cell-pop :is(select, input[type="text"], in
 
 /* Grouped workspace table: one heading row per group (the group value, its row count), folding its rows. */
 #ws-table-pane tr.ws-group-row th { background: var(--color-slate-100); padding: .5rem .75rem; font-weight: 600; text-align: left; color: var(--color-slate-800); }
+/* The group of people with no value: muted, so it reads as «no data» and not as one more value. */
+#ws-table-pane tbody[data-ws-group-empty] tr.ws-group-row th { color: var(--color-slate-500); font-style: italic; font-weight: 500; }
 #ws-table-pane tr.ws-group-row button[aria-expanded="false"] .ws-group-caret { display: inline-block; transform: rotate(-90deg); }
 /* The pane is only a programmatic focus target (workspace.js keeps the place after a swap); it sits inside the tab card, where its ring crossed the title row. Real controls inside keep theirs. */
 #ws-table-pane:focus-visible { outline: none; }
 /* While the «Үйлдэл ▾» menu is open the table ignores the mouse: a column header's native title tooltip drew over the menu's «Хүснэгтийг хаах». A click outside still closes the menu (document handler in workspace.js). The «Багана сонгох» menu lives inside the pane, so it is not affected. */
 body:has(details[data-ws-menu][open]) #ws-table-pane { pointer-events: none; }
 #ws-table-pane tbody[data-ws-group] tr:not(.ws-group-row) td:nth-child(2) { padding-left: 1.75rem; }
+
+/* Chat dock of the workspace (dock.js): a grip to drag it by, edge and corner handles to resize it, and a short settle
+   motion on release. The grip and handles are drawn by dock.js (htmx swaps the pane's children, so they are re-added);
+   below 640 px the dock is a full-width bar and none of them show. */
+#ws-chat-pane { transition: box-shadow var(--dur-in) var(--ease-out), scale var(--dur-in) var(--ease-out); }
+#ws-chat-pane .ws-dock-grip { position: absolute; z-index: 2; top: 0; left: 15%; right: 15%; height: 22px; display: flex; align-items: center; justify-content: center; cursor: grab; touch-action: none; border: 0; background: transparent; padding: 0; }
+#ws-chat-pane .ws-dock-grip > span { display: block; width: 56px; height: 5px; border-radius: 9999px; background: var(--color-slate-300); transition: background-color var(--dur-hover) var(--ease-out), width var(--dur-hover) var(--ease-out); }
+#ws-chat-pane .ws-dock-grip:hover > span, #ws-chat-pane .ws-dock-grip:focus-visible > span { background: var(--color-slate-500); width: 72px; }
+#ws-chat-pane .ws-dock-grip:focus-visible { outline: 2px solid var(--color-violet-500); outline-offset: -2px; border-radius: 6px; }
+#ws-chat-pane .ws-dock-handle { position: absolute; z-index: 2; touch-action: none; }
+#ws-chat-pane .ws-dock-handle-n { top: 0; left: 12px; right: 12px; height: 6px; cursor: ns-resize; }
+#ws-chat-pane .ws-dock-handle-w { top: 12px; bottom: 12px; left: 0; width: 6px; cursor: ew-resize; }
+#ws-chat-pane .ws-dock-handle-e { top: 12px; bottom: 12px; right: 0; width: 6px; cursor: ew-resize; }
+#ws-chat-pane .ws-dock-handle-nw { top: 0; left: 0; width: 14px; height: 14px; cursor: nwse-resize; }
+#ws-chat-pane .ws-dock-handle-ne { top: 0; right: 0; width: 14px; height: 14px; cursor: nesw-resize; }
+@media (max-width: 639px) { #ws-chat-pane .ws-dock-grip, #ws-chat-pane .ws-dock-handle { display: none; } }
+/* A dock the viewer has sized fills its own height: the log takes the room, no 70vh cap. */
+#ws-chat-pane[data-sized] { max-height: none; }
+#ws-chat-pane[data-sized] > div:not(.ws-dock-handle) { flex: 1 1 auto; min-height: 0; }
+#ws-chat-pane[data-sized] #ws-chat-log { max-height: none; flex: 1 1 auto; }
+/* Lifted while it is dragged, then it settles: left, top and size ease to their resting place (snap, clamp, reset). */
+#ws-chat-pane[data-dragging] { transition: none; scale: 1.012; box-shadow: 0 28px 56px -14px rgb(15 23 42 / .38); user-select: none; }
+#ws-chat-pane[data-dragging] .ws-dock-grip { cursor: grabbing; }
+#ws-chat-pane[data-settling] { transition: left 240ms var(--ease-out), top 240ms var(--ease-out), width 240ms var(--ease-out), height 240ms var(--ease-out), box-shadow var(--dur-in) var(--ease-out), scale var(--dur-in) var(--ease-out); }
+@media (prefers-reduced-motion: reduce) {
+  #ws-chat-pane, #ws-chat-pane[data-settling], #ws-chat-pane[data-dragging] { transition: none; }
+  #ws-chat-pane[data-dragging] { scale: none; }
+}

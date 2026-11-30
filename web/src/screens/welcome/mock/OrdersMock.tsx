@@ -19,18 +19,37 @@ export function OrdersMock() {
             <span>{ordersMockLabels.head.no}</span>
             <span>{ordersMockLabels.head.person}</span>
             <span>{ordersMockLabels.head.type}</span>
+            <span>{ordersMockLabels.head.status}</span>
           </div>
-          {orderRows.map((row) => (
-            <div
-              key={row.no}
-              data-anim="order-row"
-              className={row.no === selected.no ? "mock-orders-row mock-orders-row--selected" : "mock-orders-row"}
-            >
-              <span>{row.no}</span>
-              <span>{row.person}</span>
-              <span>{row.type}</span>
-            </div>
-          ))}
+          {orderRows.map((row) => {
+            const isSelected = row.no === selected.no;
+            return (
+              <div
+                key={row.no}
+                data-anim="order-row"
+                className={isSelected ? "mock-orders-row mock-orders-row--selected" : "mock-orders-row"}
+              >
+                <span>{row.no}</span>
+                <span>{row.person}</span>
+                <span>{row.type}</span>
+                {/* The selected row holds two chips in one cell. The approved one is the resting state; the hero's
+                    live scene shows the pending one first and swaps it for the approved one. */}
+                <span className="mock-chip-cell">
+                  <span
+                    className={`mock-chip mock-chip--${row.status}`}
+                    data-anim={isSelected ? "order-chip-approved" : undefined}
+                  >
+                    {ordersMockLabels[row.status]}
+                  </span>
+                  {isSelected ? (
+                    <span className="mock-chip mock-chip--pending mock-chip--ghost" data-anim="order-chip-pending">
+                      {ordersMockLabels.pending}
+                    </span>
+                  ) : null}
+                </span>
+              </div>
+            );
+          })}
         </div>
 
         <aside className="mock-orders-preview" data-anim="order-preview" aria-hidden="true">
@@ -44,7 +63,9 @@ export function OrdersMock() {
             <span className="mock-orders-line" />
             <span className="mock-orders-line mock-orders-line--short" />
             <span className="mock-orders-line" />
-            <span className="mock-orders-seal" />
+            <span className="mock-orders-seal" data-anim="order-seal">
+              ✓
+            </span>
           </div>
         </aside>
       </div>

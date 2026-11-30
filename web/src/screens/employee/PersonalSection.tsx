@@ -7,7 +7,7 @@ import { PersonalGroup } from "./PersonalGroup";
 import { PersonalList } from "./PersonalList";
 import { Soft, type SoftKind } from "./Soft";
 import { isUnsaved, useUnsavedRevision } from "../../lib/unsaved";
-import { useSectionEdit, type PersonalSectionOut } from "./sectionEdit";
+import { useSectionEdit, type PersonalFieldOut, type PersonalSectionOut } from "./sectionEdit";
 
 // Port of `employees/_tab_personal.html`: five topic groups, each a collapsible <details> with its chips, and inside
 // them the four field sections and the personal lists, placed as the template places them. The placement uses the
@@ -51,11 +51,20 @@ function ReadRows({ rows }: { rows: Row[] }) {
 // refused, even when the section was already dirty and the registry does not change.
 const OpenGroupContext = createContext<(key: string) => void>(() => undefined);
 
+// What a never-tier field shows in place of an input: its stored value, «—» muted when empty.
+function storedDisplay(field: PersonalFieldOut): string {
+  if (field.kind === "checkbox") return field.checked ? "Тийм" : "Үгүй";
+  if (field.kind === "select") return field.choice || field.value;
+  return field.value;
+}
+
 // The soft boxes of a field section for a manager (`_on_spot_fields.html`). Each box is bound to the section's edit state
 // (sectionEdit.ts): a typed change shows the save strip and the violet edge; «Болих» drops the edits; «Хадгалах» posts the
 // changed names with the section's snapshot. A refused save keeps the edits, shows the errors and keeps the strip.
-function OnSpotFields({ section, pk }: { section: PersonalSectionOut; pk: number }) {
-  const edit = useSectionEdit(pk, section);
+// A never-tier field is a read row (no input). An approval field says «HR баталгаажуулна» under its box; a field the server
+// holds as a request says «Хүлээгдэж байна» instead (pending wins).
+function OnSpotFields({ section, pk, pendingNames }: { section: PersonalSectionOut; pk: number; pendingNames: string[] }) {
+  const edit = useSectionEdit(pk, section, pendingNames);
   const formRef = useRef<HTMLFormElement>(null);
   const formId = `sec-${section.name}-form`;
 
@@ -92,8 +101,18 @@ function OnSpotFields({ section, pk }: { section: PersonalSectionOut; pk: number
         ) : null}
         <dl className="grid grid-cols-1 gap-x-8 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
           {section.fields.map((field) => {
+            if (field.tier === "never") {
+              const display = storedDisplay(field);
+              return (
+                <div key={field.name}>
+                  <dt className="text-xs text-slate-500">{field.label}</dt>
+                  <dd>{display === "" ? <span className="text-slate-300">—</span> : display}</dd>
+                </div>
+              );
+            }
             const error = edit.errors[field.name];
             const edited = field.name in edit.edits;
+            const requested = pendingNames.includes(field.name);
             return (
               <div key={field.name}>
                 <dt className="text-xs text-slate-500">
@@ -117,6 +136,11 @@ function OnSpotFields({ section, pk }: { section: PersonalSectionOut; pk: number
                     choices={field.choices}
                     add={field.add}
                   />
+                  {requested ? (
+                    <p className="mt-1 text-xs text-slate-500">Хүлээгдэж байна</p>
+                  ) : field.tier === "approval" ? (
+                    <p className="mt-1 text-xs text-slate-500">HR баталгаажуулна</p>
+                  ) : null}
                   {error?.conflict ? (
                     <ClashChoice
                       name={field.name}
@@ -130,6 +154,11 @@ function OnSpotFields({ section, pk }: { section: PersonalSectionOut; pk: number
             );
           })}
         </dl>
+        {edit.requested ? (
+          <p role="status" className="mt-3 text-sm text-slate-600">
+            Хүсэлт HR-д илгээгдлээ
+          </p>
+        ) : null}
         <div
           data-strip=""
           hidden={!edit.dirty}
@@ -160,11 +189,25 @@ function OnSpotFields({ section, pk }: { section: PersonalSectionOut; pk: number
 
 // A field section (`_section_<name>.html`): its wrapper, its title, its soft boxes or read rows, then the lists that
 // sit inside it.
-function FieldSection({ section, nested, pk }: { section: Section; nested: List[]; pk: number }) {
+function FieldSection({
+  section,
+  nested,
+  pk,
+  pendingNames,
+}: {
+  section: Section;
+  nested: List[];
+  pk: number;
+  pendingNames: string[];
+}) {
   return (
     <section id={`sec-${section.name}`} className="scroll-mt-20 pt-7">
       <h3 className="sec-title">{section.title}</h3>
-      {section.editable ? <OnSpotFields section={section} pk={pk} /> : <ReadRows rows={section.rows} />}
+      {section.editable ? (
+        <OnSpotFields section={section} pk={pk} pendingNames={pendingNames} />
+      ) : (
+        <ReadRows rows={section.rows} />
+      )}
       {nested.map((list) => {
         const wrapper = NESTED_WRAPPER[list.kind];
         const body = <PersonalList list={list} pk={pk} editable={list.editable} />;
@@ -197,11 +240,13 @@ function GroupBody({
   sections,
   lists,
   pk,
+  pendingNames,
 }: {
   groupKey: string;
   sections: Section[];
   lists: List[];
   pk: number;
+  pendingNames: string[];
 }): ReactNode {
   return (
     <>
@@ -213,6 +258,7 @@ function GroupBody({
             section={section}
             nested={lists.filter((list) => list.parent === section.name)}
             pk={pk}
+            pendingNames={pendingNames}
           />
         ))}
       {lists
@@ -337,7 +383,13 @@ function PersonalBody({ pk, data, openGroup }: { pk: number; data: PersonalOut; 
             onToggle={() => setOpen((current) => ({ ...current, [group.key]: !current[group.key] }))}
           >
             <OpenGroupContext.Provider value={openGroupKey}>
-              <GroupBody groupKey={group.key} sections={data.sections} lists={data.lists} pk={pk} />
+              <GroupBody
+                groupKey={group.key}
+                sections={data.sections}
+                lists={data.lists}
+                pk={pk}
+                pendingNames={data.pending.names}
+              />
             </OpenGroupContext.Provider>
           </PersonalGroup>
         ))}

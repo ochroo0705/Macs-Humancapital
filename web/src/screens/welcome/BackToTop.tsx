@@ -11,7 +11,13 @@ export function BackToTop() {
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    const update = () => setVisible(window.scrollY > SHOW_AFTER);
+    // Hidden while the demo form is on screen: on a phone the button would sit over the form fields.
+    const update = () => {
+      const demo = document.getElementById("demo");
+      const rect = demo?.getBoundingClientRect();
+      const overForm = !!rect && rect.top < window.innerHeight && rect.bottom > 0;
+      setVisible(window.scrollY > SHOW_AFTER && !overForm);
+    };
     update();
     window.addEventListener("scroll", update, { passive: true });
     return () => window.removeEventListener("scroll", update);

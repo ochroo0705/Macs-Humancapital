@@ -1,6 +1,7 @@
 import type { EmployeeHeadOut } from "../../api/employee";
 import { AppLink } from "../../lib/AppLink";
 import { photoSrc } from "../../lib/photo";
+import { ReportingLine } from "./ReportingLine";
 import {
   DepartmentIcon,
   HireDateIcon,
@@ -137,6 +138,9 @@ export function Rail({ head, active }: { head: EmployeeHead; active?: string }) 
           Хувийн
         </AppLink>
       )}
+      <div className="mt-4 px-1">
+        <ReportingLine key={head.pk} pk={head.pk} />
+      </div>
     </aside>
   );
 }

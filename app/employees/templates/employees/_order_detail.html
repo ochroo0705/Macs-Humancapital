@@ -29,6 +29,14 @@
       <dt class="text-slate-500">Гаргасан</dt><dd>{{ order.issued_by|default:"—" }}</dd>
       <dt class="text-slate-500">Гарын үсэгтэй файл</dt>
       <dd>{% if not can_open_scan %}<span class="text-slate-400">Зөвхөн цалингийн эрхтэй хэрэглэгч харна</span>{% elif order.file %}<a href="{% url 'employees:order_file' employee.pk order.pk %}" target="_blank" rel="noopener" class="text-violet-700 hover:underline">Файл харах</a>{% else %}<span class="text-slate-400">хавсаргаагүй</span>{% endif %}</dd>
+      {% if can_open_scan %}
+      <dt class="text-slate-500">Хавсралтууд</dt>
+      <dd>{% for a in attachments %}<div class="flex flex-wrap items-center gap-x-3 gap-y-1 py-0.5">
+          <a href="{% url 'employees:order_attachment' employee.pk order.pk a.pk %}" target="_blank" rel="noopener" class="text-violet-700 hover:underline">{{ a.original_name }}</a>
+          <span class="text-xs text-slate-500">{% if a.uploaded_by %}{{ a.uploaded_by.get_full_name|default:a.uploaded_by.username }}{% else %}—{% endif %} · {{ a.uploaded_at|date:"Y-m-d H:i" }}</span>
+          {% if can_attach %}<form method="post" action="{% url 'employees:order_attachment_delete' employee.pk order.pk a.pk %}" data-confirm="«{{ a.original_name }}» хавсралтыг устгах уу?" data-confirm-ok="Устгах" class="inline">{% csrf_token %}<button type="submit" class="rounded px-2 py-1 text-red-600 hover:bg-red-50">Устгах</button></form>{% endif %}
+        </div>{% empty %}<span class="text-slate-400">хавсаргаагүй</span>{% endfor %}</dd>
+      {% endif %}
       {% if signing %}
       <dt class="text-slate-500">Гарын үсэг зурсан</dt>
       <dd>{{ signing.signer_name }} · {{ signing.signed_at|date:"Y-m-d H:i" }} · {{ signing.get_method_display }}
@@ -60,7 +68,7 @@
         {% if can_manage and order.state != 'cancelled' %}
         <a href="{% url 'employees:order_document' employee.pk order.pk %}" title="Word татах" aria-label="Word татах" class="{{ ib }} text-sky-700">{% include "reports/_tool_icon.html" with kind="word" cls="h-5 w-5" %}</a>
         <a href="{% url 'employees:order_document_pdf' employee.pk order.pk %}" title="PDF татах" aria-label="PDF татах" class="{{ ib }} text-red-700">{% include "reports/_tool_icon.html" with kind="pdf" cls="h-5 w-5" %}</a>{% endif %}
-        {% if can_manage and order.state == 'registered' %}<button type="button" hx-get="{% url 'employees:order_upload' employee.pk order.pk %}" hx-target="body" hx-swap="beforeend" title="Файл хавсаргах" aria-label="Файл хавсаргах" class="{{ ib }} text-slate-700">{% include "reports/_tool_icon.html" with kind="attach" cls="h-5 w-5" %}</button>{% endif %}
+        {% if can_attach %}<button type="button" hx-get="{% url 'employees:order_upload' employee.pk order.pk %}" hx-target="body" hx-swap="beforeend" title="Файл хавсаргах" aria-label="Файл хавсаргах" class="{{ ib }} text-slate-700">{% include "reports/_tool_icon.html" with kind="attach" cls="h-5 w-5" %}</button>{% endif %}
         {% if editable %}<button type="button" hx-get="{% url 'employees:order_edit' employee.pk order.pk %}" hx-target="body" hx-swap="beforeend" title="Засах" aria-label="Засах" class="{{ ib }} text-slate-700">{% include "reports/_tool_icon.html" with kind="edit" cls="h-5 w-5" %}</button>{% endif %}
         {% if cancel_change %}<button type="button" hx-get="{% url 'employees:event_cancel' employee.pk order.event_id %}" hx-target="#modal" hx-on::after-request="this.closest('div.fixed').remove()" title="Цуцлах" aria-label="Цуцлах" class="{{ ib }} ml-3 text-red-700">{% include "reports/_tool_icon.html" with kind="ban" cls="h-5 w-5" %}</button>
         {% elif can_manage and order.state == 'registered' and not order.event_id %}<button type="button" hx-get="{% url 'employees:order_cancel' employee.pk order.pk %}" hx-target="body" hx-swap="beforeend" title="Тушаал цуцлах" aria-label="Тушаал цуцлах" class="{{ ib }} ml-3 text-red-700">{% include "reports/_tool_icon.html" with kind="ban" cls="h-5 w-5" %}</button>{% endif %}

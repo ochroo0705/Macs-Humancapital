@@ -34,6 +34,7 @@ SEEDED_CODENAMES = [
     "export_lists",
     "view_audit",
     "sign_orders",
+    "attach_order_files",
     "manage_lists",
     "view_leave",
     "record_leave",

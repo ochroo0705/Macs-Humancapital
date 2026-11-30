@@ -214,8 +214,10 @@ describe("EmployeePage", () => {
     await act(async () => {
       await client.refetchQueries({ queryKey: ["employee", 7], exact: true });
     });
-    // Five requests before the refetch (the header, the Work, Salary, Personal tabs and the reporting line), one more for the header.
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(6));
+    // Five requests before the refetch (the header, the Work, Salary, Personal tabs and the reporting line, which the
+    // rail and the Work tab share), one more for the header. The Personal tab also asks the profile-request GET (the
+    // waiting owner change), which makes seven.
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(7));
     expect(screen.getByText("bat.bold")).toBeTruthy();
   });
 

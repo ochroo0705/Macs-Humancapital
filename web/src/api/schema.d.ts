@@ -553,6 +553,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/employees/{pk}/orders/{order_id}/attachments/{attachment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Order Attachment Download
+         * @description One extra file of the order. Hire and rehire orders need the salary right (403 without it); another order's
+         *     file or a missing id is 404.
+         */
+        get: operations["api_order_files_order_attachment_download"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/employees/{pk}/orders/{order_id}/attachments/{attachment_id}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Order Attachment Delete Submit
+         * @description Remove one extra file of the order. 403 without the attach switch (or the manage right); 404 for a file of
+         *     another order or a missing id, and for a cancelled order. The order's state does not change.
+         */
+        post: operations["api_orders_order_attachment_delete_submit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/employees/{pk}/orders/{order_id}/cancel": {
         parameters: {
             query?: never;
@@ -761,14 +803,15 @@ export interface paths {
         };
         /**
          * Order Upload Form
-         * @description The upload pop-up: one file box (multipart). 403 without the manage right.
+         * @description The upload pop-up: a files box (multipart). 403 without the attach right; 404 for a cancelled order.
          */
         get: operations["api_orders_order_upload_form"];
         put?: never;
         /**
          * Order Upload Submit
-         * @description Attach the signed scan. A missing, wrong or too big file, or an order that is not registered, answers 200 with
-         *     ok false and the message on the form; nothing is attached then. Uploads keep no MACS note.
+         * @description Attach one or more files (any state except cancelled; the state does not change). A missing, wrong or too big
+         *     file answers 200 with ok false and the message on the form, and nothing is attached then. 404 for a cancelled
+         *     order. Uploads keep no MACS note.
          */
         post: operations["api_orders_order_upload_submit"];
         delete?: never;
@@ -808,7 +851,9 @@ export interface paths {
         /**
          * Employee Personal
          * @description The personal tab of one employee the signed-in user may see (404 otherwise; 403 without the personal right):
-         *     the topic groups with their chips, the four field sections, and the personal lists.
+         *     the topic groups with their chips, the four field sections, and the personal lists. The owner of the record gets
+         *     the flags of their own tiers (self_edit): a field's tier, which sections and lists they may edit, and the
+         *     open change request.
          */
         get: operations["api_employee_employee_personal"];
         put?: never;
@@ -830,8 +875,10 @@ export interface paths {
         put?: never;
         /**
          * Employee Personal Section Save
-         * @description Save one section of the personal tab (the same save as the Django section form). Business outcomes answer
-         *     200 with the result; an unknown section is 404, a user without the manage and personal rights is 403.
+         * @description Save one section of the personal tab (the same save as the Django section form). HR (manage and personal
+         *     rights) saves as before. The owner saves their own section: direct fields at once, approval fields as a profile
+         *     request (`pending` lists them). Business outcomes answer 200 with the result; an unknown section is 404, anyone
+         *     else is 403.
          */
         post: operations["api_employee_writes_employee_personal_section_save"];
         delete?: never;
@@ -916,6 +963,87 @@ export interface paths {
          * @description Delete one row of a personal list, on the loaded values posted back (same rules as the edit).
          */
         post: operations["api_employee_writes_employee_personal_row_delete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/employees/{pk}/profile-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Employee Profile Request
+         * @description The employee's open profile change request (the old and new values). HR with the manage right or the owner
+         *     may read it; the owner sees only their own employee. Anyone else: 403; outside the scope: 404.
+         */
+        get: operations["api_employee_writes_employee_profile_request"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/employees/{pk}/profile-request/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Employee Profile Request Approve
+         * @description HR applies the open request through the HR write path; a refused approval answers ok false.
+         */
+        post: operations["api_employee_writes_employee_profile_request_approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/employees/{pk}/profile-request/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Employee Profile Request Reject
+         * @description HR closes the open request without applying it; the note (required) says why. A blank note answers ok false.
+         */
+        post: operations["api_employee_writes_employee_profile_request_reject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/employees/{pk}/profile-request/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Employee Profile Request Withdraw
+         * @description The owner takes back their own open request. Anyone else: 403.
+         */
+        post: operations["api_employee_writes_employee_profile_request_withdraw"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3763,6 +3891,11 @@ export interface components {
             placeholder: string;
             /** Required */
             required: boolean;
+            /**
+             * Tier
+             * @enum {string}
+             */
+            tier: "direct" | "approval" | "never";
             /** Value */
             value: string;
         };
@@ -3819,8 +3952,16 @@ export interface components {
             groups: components["schemas"]["EmployeePersonalGroupOut"][];
             /** Lists */
             lists: components["schemas"]["EmployeePersonalListOut"][];
+            pending: components["schemas"]["EmployeePersonalPendingOut"];
             /** Sections */
             sections: components["schemas"]["EmployeePersonalSectionOut"][];
+        };
+        /** EmployeePersonalPendingOut */
+        EmployeePersonalPendingOut: {
+            /** Id */
+            id: number | null;
+            /** Names */
+            names: string[];
         };
         /** EmployeePersonalRowOut */
         EmployeePersonalRowOut: {
@@ -4032,6 +4173,11 @@ export interface components {
             loaded: string;
             /** Ok */
             ok: boolean;
+            /**
+             * Pending
+             * @default []
+             */
+            pending: string[];
             /** Si Loaded */
             si_loaded: string;
             /** Tab */
@@ -4047,7 +4193,7 @@ export interface components {
         /** EmployeeWriteSectionIn */
         EmployeeWriteSectionIn: {
             /** Loaded */
-            loaded: string;
+            loaded?: string | null;
             /**
              * Resolve
              * @default {}
@@ -5638,6 +5784,13 @@ export interface components {
             /** Username */
             username: string;
         };
+        /** OrderAttachmentDeleteOut */
+        OrderAttachmentDeleteOut: {
+            /** Errors */
+            errors: string[];
+            /** Ok */
+            ok: boolean;
+        };
         /** OrderDetailActionsOut */
         OrderDetailActionsOut: {
             /** Cancel Event Id */
@@ -5654,6 +5807,17 @@ export interface components {
             upload: boolean;
             /** Word Url */
             word_url: string;
+        };
+        /** OrderDetailAttachmentOut */
+        OrderDetailAttachmentOut: {
+            /** Delete Url */
+            delete_url: string;
+            /** Meta */
+            meta: string;
+            /** Name */
+            name: string;
+            /** Url */
+            url: string;
         };
         /** OrderDetailLinkRowOut */
         OrderDetailLinkRowOut: {
@@ -5673,6 +5837,8 @@ export interface components {
         /** OrderDetailOut */
         OrderDetailOut: {
             actions: components["schemas"]["OrderDetailActionsOut"];
+            /** Attachments */
+            attachments: components["schemas"]["OrderDetailAttachmentOut"][];
             /** Awaiting Note */
             awaiting_note: string;
             /** Cancel Rows */
@@ -6146,6 +6312,42 @@ export interface components {
             start: string;
             /** Taken */
             taken: string;
+        };
+        /** ProfileRequestItemOut */
+        ProfileRequestItemOut: {
+            /** Label */
+            label: string;
+            /** Name */
+            name: string;
+            /** New */
+            new: string;
+            /** Old */
+            old: string;
+        };
+        /** ProfileRequestNoteIn */
+        ProfileRequestNoteIn: {
+            /** Note */
+            note: string;
+        };
+        /** ProfileRequestOut */
+        ProfileRequestOut: {
+            /** Created */
+            created: string;
+            /** Id */
+            id: number | null;
+            /** Items */
+            items: components["schemas"]["ProfileRequestItemOut"][];
+            /** Open */
+            open: boolean;
+            /** Requester */
+            requester: string;
+        };
+        /** ProfileRequestResultOut */
+        ProfileRequestResultOut: {
+            /** Message */
+            message: string;
+            /** Ok */
+            ok: boolean;
         };
         /** QueueOut */
         QueueOut: {
@@ -9031,6 +9233,52 @@ export interface operations {
             };
         };
     };
+    api_order_files_order_attachment_download: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pk: number;
+                order_id: number;
+                attachment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_orders_order_attachment_delete_submit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pk: number;
+                order_id: number;
+                attachment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderAttachmentDeleteOut"];
+                };
+            };
+        };
+    };
     api_orders_order_cancel_form: {
         parameters: {
             query?: never;
@@ -9347,8 +9595,8 @@ export interface operations {
         requestBody: {
             content: {
                 "multipart/form-data": {
-                    /** File */
-                    file?: string | null;
+                    /** Files */
+                    files?: string[] | null;
                 };
             };
         };
@@ -9542,6 +9790,98 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EmployeeWriteResultOut"];
+                };
+            };
+        };
+    };
+    api_employee_writes_employee_profile_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileRequestOut"];
+                };
+            };
+        };
+    };
+    api_employee_writes_employee_profile_request_approve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileRequestResultOut"];
+                };
+            };
+        };
+    };
+    api_employee_writes_employee_profile_request_reject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileRequestNoteIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileRequestResultOut"];
+                };
+            };
+        };
+    };
+    api_employee_writes_employee_profile_request_withdraw: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileRequestResultOut"];
                 };
             };
         };

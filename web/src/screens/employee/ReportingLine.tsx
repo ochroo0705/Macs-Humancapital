@@ -5,9 +5,9 @@ import { DatePicker } from "../../widgets/DatePicker";
 import { normalise } from "../../widgets/dateLogic";
 import { RL_TEXT, orDash, showLabel, staggerMs, untilLabel } from "./reportingText";
 
-// Avatar background tones for a person without a photo. Chosen by pk, so one person keeps one colour.
-// Each one gives white text at least 4.5:1.
-const AVATAR_TONES = ["bg-violet-700", "bg-emerald-700", "bg-amber-700", "bg-slate-600"];
+// Avatar fills are fixed colours (arbitrary values), not theme tokens: the dark theme remaps slate and violet, and the white
+// initials must keep at least 4.5:1 in both themes. Each one gives white text at least 4.5:1 (about 5.9 to 9.8).
+const AVATAR_TONES = ["bg-[#a93226]", "bg-[#1e6b4f]", "bg-[#8a5a00]", "bg-[#34495e]"];
 
 function Avatar({ person }: { person: ReportingPersonOut }) {
   if (person.photo_url) {
@@ -52,11 +52,11 @@ function PersonCard({ person, id, open }: { person: ReportingPersonOut; id: stri
       className="rl-card"
     >
       <div>
-        <dl className="rl-card-panel border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-800">
+        <dl className="rl-card-panel border-slate-300 bg-surface">
           {rows.map((row) => (
             <div key={row.label} className="rl-card-row">
-              <dt className="text-slate-600 dark:text-slate-300">{row.label}</dt>
-              <dd className="text-slate-800 dark:text-slate-100">{orDash(row.value)}</dd>
+              <dt className="text-slate-600">{row.label}</dt>
+              <dd className="text-slate-800">{orDash(row.value)}</dd>
             </div>
           ))}
         </dl>
@@ -81,8 +81,8 @@ function PersonBox({
   onToggle: (pk: number) => void;
 }) {
   const palette = me
-    ? "border-violet-300 bg-violet-50 dark:border-violet-700 dark:bg-violet-950"
-    : "border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-800";
+    ? "border-violet-300 bg-violet-50"
+    : "border-slate-300 bg-surface";
   const until = untilLabel(person.until);
   function handleClick(event: MouseEvent<HTMLButtonElement>) {
     if (event.currentTarget.closest("[inert]") !== null) return;
@@ -100,11 +100,11 @@ function PersonBox({
       >
         <Avatar person={person} />
         <span className="block min-w-0 flex-1 text-left">
-          <span className="block truncate text-sm font-semibold leading-tight text-slate-800 dark:text-slate-100">
+          <span className="block truncate text-sm font-semibold leading-tight text-slate-800">
             {person.full_name}
           </span>
-          <span className="block truncate text-xs text-slate-600 dark:text-slate-300">{orDash(person.position)}</span>
-          {until !== "" && <span className="block truncate text-xs text-slate-600 dark:text-slate-300">{until}</span>}
+          <span className="block truncate text-xs text-slate-600">{orDash(person.position)}</span>
+          {until !== "" && <span className="block truncate text-xs text-slate-600">{until}</span>}
         </span>
       </button>
       <PersonCard person={person} id={cardId} open={open} />
@@ -182,10 +182,10 @@ export function ReportingLine({ pk }: { pk: number }) {
       aria-busy={query.isPending || query.isPlaceholderData}
       className="min-w-0"
     >
-      <h3 className="mb-2 text-sm font-semibold text-slate-800 dark:text-slate-100">{RL_TEXT.heading}</h3>
+      <h3 className="mb-2 text-sm font-semibold text-slate-800">{RL_TEXT.heading}</h3>
 
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <label htmlFor={dayId} className="text-sm text-slate-600 dark:text-slate-300">
+        <label htmlFor={dayId} className="text-sm text-slate-600">
           {RL_TEXT.date}
         </label>
         <DatePicker
@@ -194,19 +194,19 @@ export function ReportingLine({ pk }: { pk: number }) {
           value={day}
           onChange={changeDay}
           ariaLabel={RL_TEXT.date}
-          className="w-40 rounded-lg border border-slate-300 bg-white py-1.5 pl-3 pr-9 text-sm text-slate-800 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+          className="w-40 rounded-lg border border-slate-300 bg-surface py-1.5 pl-3 pr-9 text-sm text-slate-800"
         />
       </div>
 
-      {query.isPending && <div aria-hidden="true" className="h-4 w-56 max-w-full animate-pulse rounded bg-slate-200 dark:bg-slate-700" />}
+      {query.isPending && <div aria-hidden="true" className="h-4 w-56 max-w-full animate-pulse rounded bg-slate-200" />}
 
       {query.isError && (
-        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+        <p role="alert" className="text-sm text-red-700">
           {RL_TEXT.loadError}
         </p>
       )}
 
-      {data && levels.length === 0 && <p className="text-sm text-slate-600 dark:text-slate-300">{RL_TEXT.none}</p>}
+      {data && levels.length === 0 && <p className="text-sm text-slate-600">{RL_TEXT.none}</p>}
 
       {data && levels.length > 0 && (
         <div className="rl-tree">
@@ -225,7 +225,7 @@ export function ReportingLine({ pk }: { pk: number }) {
                       cardId={cardId(person.pk)}
                       onToggle={toggleCard}
                     />
-                    <span aria-hidden="true" className="rl-stem bg-slate-300 dark:bg-slate-600" />
+                    <span aria-hidden="true" className="rl-stem bg-slate-300" />
                   </div>
                 ))}
               </div>
@@ -233,7 +233,7 @@ export function ReportingLine({ pk }: { pk: number }) {
           )}
 
           <PersonBox person={levels[0]} open={openPk === levels[0].pk} cardId={cardId(levels[0].pk)} onToggle={toggleCard} />
-          <span aria-hidden="true" className="rl-stem rl-stem-on bg-slate-300 dark:bg-slate-600" />
+          <span aria-hidden="true" className="rl-stem rl-stem-on bg-slate-300" />
           <PersonBox
             person={data.employee}
             me
@@ -246,7 +246,7 @@ export function ReportingLine({ pk }: { pk: number }) {
             <div className="rl-ctl">
               <button
                 type="button"
-                className="rl-toggle border-slate-300 bg-white text-violet-700 hover:border-violet-500 hover:bg-violet-50 dark:border-slate-600 dark:bg-slate-800 dark:text-violet-300 dark:hover:bg-slate-700"
+                className="rl-toggle border-slate-300 bg-surface text-violet-700 hover:border-violet-500 hover:bg-violet-50"
                 aria-expanded={open}
                 aria-controls={upId}
                 onClick={() => {

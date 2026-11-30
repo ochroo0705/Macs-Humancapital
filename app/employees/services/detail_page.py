@@ -267,6 +267,7 @@ def detail_facts(user: User, employee: Employee, today: date) -> dict[str, objec
         "leave_until": events.leave_until(employee, today) if row.state == "long_leave" else None,
         **activity_context(activity),
         "can_manage": can_manage,
+        "can_attach": access.can_attach_order_files(user),  # the «Файл хавсаргах» menu item of «Бусад тушаал»
         **_leave_section(user, employee, today),
         **_checklist_section(user, employee, today),
         "can_view_salary": can_salary,

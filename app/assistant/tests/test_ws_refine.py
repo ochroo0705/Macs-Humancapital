@@ -472,3 +472,50 @@ def test_refine_tells_the_model_the_current_group(db: None, role_user) -> None:
     ws_service.refine_tab(user, tab, "Хэлтсийг нэм", DAY, provider, host=FakeHost())
 
     assert "<group>\nNAME\n</group>" in provider.calls[0][1]
+
+
+NULL_SQL = "SELECT ID, NAME, DEPT FROM GOV_EMPLOYEES WHERE DEPT IS NOT NULL"
+
+
+def test_a_new_not_null_filter_is_sent_back_once_and_the_second_try_is_kept(db: None, role_user) -> None:
+    user = role_user("staff")
+    tab = _tab_with_version(user)
+    provider = FakeProvider({"sql": NULL_SQL}, {"sql": NEW_SQL})
+
+    result = ws_service.refine_tab(user, tab, "хэлтэс нэмж харуул", DAY, provider, host=FakeHost())
+
+    assert result.status == "ok"
+    assert len(provider.calls) == 2
+    assert "IS NOT NULL" in provider.calls[1][1]  # the second prompt carries the refusal text
+    assert "IS NULL" not in result.version.sql
+
+
+def test_a_not_null_filter_the_viewer_asked_for_is_kept(db: None, role_user) -> None:
+    user = role_user("staff")
+    tab = _tab_with_version(user)
+    provider = FakeProvider({"sql": NULL_SQL})
+
+    line = "зөвхөн хэлтэс бүртгэлтэй хүмүүсийг харуул"
+    result = ws_service.refine_tab(user, tab, line, DAY, provider, host=FakeHost())
+
+    assert result.status == "ok"
+    assert len(provider.calls) == 1
+    assert "DEPT IS NULL" in result.version.sql  # the checker writes NOT DEPT IS NULL
+
+
+def test_the_reply_line_names_the_added_column(db: None, role_user) -> None:
+    user = role_user("staff")
+    tab = _tab_with_version(user)
+
+    class Wider(FakeHost):
+        def execute(self, user: object, query: CheckedQuery, limits: Limits) -> Result:
+            self.execute_calls.append(query)
+            columns = ("ID", "NAME", "DEPT") if "DEPT" in query.sql else COLUMNS
+            return Result(columns=columns, rows=(("1", "Aigerim", "A"),), truncated=False)
+
+    provider = FakeProvider({"sql": NEW_SQL, "labels": [{"column": "DEPT", "label": "Хэлтэс"}]})
+
+    ws_service.refine_tab(user, tab, "хэлтэс нэмж харуул", DAY, provider, host=Wider())
+
+    last = tab.messages.order_by("id").last()
+    assert "Нэмсэн багана: Хэлтэс." in last.text

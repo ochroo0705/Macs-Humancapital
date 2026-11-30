@@ -234,7 +234,7 @@ def test_wrap_with_group_by_orders_by_group_first() -> None:
     sql = wrap_sql(BASE, COLS, Spec(group_by="DEPARTMENT", sort=(("LATE_DAYS", "desc"),)), page=0)
 
     checked = check_sql(sql, CATALOGUE)
-    assert "ORDER BY DEPARTMENT ASC, LATE_DAYS DESC" in checked.sql
+    assert "ORDER BY DEPARTMENT ASC NULLS LAST, LATE_DAYS DESC" in checked.sql
     assert "GROUP BY" not in checked.sql
 
 
@@ -247,7 +247,7 @@ def test_wrap_with_group_by_keeps_group_column_when_columns_chosen() -> None:
 def test_wrap_with_group_by_drops_a_second_order_on_the_group() -> None:
     sql = wrap_sql(BASE, COLS, Spec(group_by="DEPARTMENT", sort=(("DEPARTMENT", "desc"),)))
 
-    assert sql.endswith("ORDER BY DEPARTMENT ASC")
+    assert sql.endswith("ORDER BY DEPARTMENT ASC NULLS LAST")
 
 
 def test_checked_group_keeps_a_result_column() -> None:

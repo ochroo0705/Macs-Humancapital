@@ -99,6 +99,7 @@ function personal(editable: boolean): PersonalOut {
       },
     ],
     counts: { address: "2", family: "2", education: "1", other: "3/12" },
+    pending: { id: null, names: [] },
     sections: [
       {
         name: "identity",
@@ -114,6 +115,7 @@ function personal(editable: boolean): PersonalOut {
           ? [
               {
                 name: "register_no",
+                tier: "direct",
                 label: "Регистрийн дугаар",
                 required: true,
                 kind: "text",
@@ -126,6 +128,7 @@ function personal(editable: boolean): PersonalOut {
               },
               {
                 name: "gender",
+                tier: "direct",
                 label: "Хүйс",
                 required: false,
                 kind: "select",
@@ -141,6 +144,7 @@ function personal(editable: boolean): PersonalOut {
               },
               {
                 name: "birth_city",
+                tier: "direct",
                 label: "Төрсөн аймаг, хот",
                 required: false,
                 kind: "select",
@@ -493,6 +497,7 @@ function textField(name: string, label: string, value: string): PersonalFieldOut
     name,
     placeholder: "",
     required: false,
+    tier: "direct",
     value,
   };
 }
@@ -1058,5 +1063,131 @@ describe("the quick-add line of a personal select", () => {
     act(() => box.focus());
     fireEvent.change(box, { target: { value: "Шинэ хот" } });
     expect(screen.queryByText('+ "Шинэ хот" нэмэх')).toBeNull();
+  });
+});
+
+// ---- Tiers (Task 9b): a never field is a read row, an approval field says so, a pending name says so ----
+
+describe("tiers: never, approval and pending fields", () => {
+  beforeEach(() => {
+    sectionAnswers = [];
+    fetchMock.mockReset();
+    routeSections();
+  });
+
+  // The identity section with three fields: an approval field, a never field and a direct field.
+  function tiered(pending: string[] = []): PersonalOut {
+    const data = withFields(withLoaded(personal(true), "L1"), "identity", [
+      { ...textField("register_no", "Регистрийн дугаар", "УБ99112233"), required: true, tier: "approval" },
+      { ...textField("family_name", "Овог", "Бат"), tier: "never" },
+      { ...textField("job_title", "Албан тушаал", "Инженер"), tier: "direct" },
+    ]);
+    return { ...data, pending: { id: pending.length > 0 ? 5 : null, names: pending } };
+  }
+
+  it("a never field has no input: it shows as a read row with its value", () => {
+    mockPersonal(tiered());
+    renderPersonal(<PersonalSection pk={7} />);
+    const form = identityForm();
+    expect(form.querySelector('[name="family_name"]')).toBeNull();
+    expect(within(form).getByText("Овог")).toBeTruthy();
+    expect(within(form).getByText("Бат")).toBeTruthy();
+    // The direct field keeps its input.
+    expect(screen.getByLabelText("Албан тушаал")).toBeTruthy();
+  });
+
+  it("an approval field shows its input and the line «HR баталгаажуулна»", () => {
+    mockPersonal(tiered());
+    renderPersonal(<PersonalSection pk={7} />);
+    expect(registerBox()).toBeTruthy();
+    expect(within(identityForm()).getByText("HR баталгаажуулна")).toBeTruthy();
+  });
+
+  it("a pending name shows «Хүлээгдэж байна» instead of the approval line, and its input shows the stored value", () => {
+    mockPersonal(tiered(["register_no"]));
+    renderPersonal(<PersonalSection pk={7} />);
+    const form = identityForm();
+    expect(within(form).getByText("Хүлээгдэж байна")).toBeTruthy();
+    expect(within(form).queryByText("HR баталгаажуулна")).toBeNull();
+    expect(registerBox().value).toBe("УБ99112233");
+  });
+
+  it("editing only a direct field posts that field and the snapshot, never a never-tier name", async () => {
+    sectionAnswers = [{ status: 200, body: OK }];
+    mockPersonal(tiered());
+    renderPersonal(<PersonalSection pk={7} />);
+    const form = identityForm();
+    fireEvent.change(screen.getByLabelText("Албан тушаал"), { target: { value: "Ахлах" } });
+    pressSave(form);
+    await waitFor(() => expect(stripOf(form).hidden).toBe(true));
+    expect(await postedBodies("identity")).toEqual([
+      { values: { job_title: "Ахлах" }, resolve: {}, loaded: "L1" },
+    ]);
+  });
+
+  it("a save whose result has pending names shows «Хүсэлт HR-д илгээгдлээ»", async () => {
+    sectionAnswers = [{ status: 200, body: { ...OK, pending: ["register_no"] } }];
+    // The save's refetch brings the request as pending.
+    mockPersonal(tiered(["register_no"]));
+    renderPersonal(<PersonalSection pk={7} />);
+    const form = identityForm();
+    editRegister("УБ2");
+    pressSave(form);
+    await waitFor(() => expect(within(form).getByText("Хүсэлт HR-д илгээгдлээ")).toBeTruthy());
+    expect(await postedBodies("identity")).toEqual([{ values: { register_no: "УБ2" }, resolve: {}, loaded: "L1" }]);
+  });
+
+  it("a save with no pending names shows no request line", async () => {
+    sectionAnswers = [{ status: 200, body: OK }];
+    mockPersonal(tiered());
+    renderPersonal(<PersonalSection pk={7} />);
+    const form = identityForm();
+    fireEvent.change(screen.getByLabelText("Албан тушаал"), { target: { value: "Ахлах" } });
+    pressSave(form);
+    await waitFor(() => expect(stripOf(form).hidden).toBe(true));
+    expect(within(form).queryByText("Хүсэлт HR-д илгээгдлээ")).toBeNull();
+  });
+
+  it("the request line goes after a refetch where the sent name is no longer pending (HR decided)", async () => {
+    sectionAnswers = [{ status: 200, body: { ...OK, pending: ["register_no"] } }];
+    mockPersonal(tiered(["register_no"]));
+    const view = renderPersonal(<PersonalSection pk={7} />);
+    editRegister("УБ2");
+    pressSave(identityForm());
+    await waitFor(() => expect(within(identityForm()).getByText("Хүсэлт HR-д илгээгдлээ")).toBeTruthy());
+    // HR approved or rejected it: the next refetch no longer lists the name.
+    mockPersonal(tiered());
+    view.rerender(wrap(<PersonalSection pk={7} />));
+    expect(within(identityForm()).queryByText("Хүсэлт HR-д илгээгдлээ")).toBeNull();
+  });
+
+  it("a never checkbox shows Тийм when ticked and Үгүй when not", () => {
+    const checkbox = (checked: boolean): PersonalFieldOut => ({
+      ...textField("is_disabled", "Тахир дутуу", ""),
+      kind: "checkbox",
+      checked,
+      tier: "never",
+    });
+    mockPersonal(withFields(withLoaded(personal(true), "L1"), "identity", [checkbox(true)]));
+    const first = renderPersonal(<PersonalSection pk={7} />);
+    expect(within(identityForm()).getByText("Тийм")).toBeTruthy();
+    first.unmount();
+    mockPersonal(withFields(withLoaded(personal(true), "L1"), "identity", [checkbox(false)]));
+    renderPersonal(<PersonalSection pk={7} />);
+    expect(within(identityForm()).getByText("Үгүй")).toBeTruthy();
+  });
+
+  it("an owner's direct save posts loaded and the edited name only: no never-tier value is in the body", async () => {
+    sectionAnswers = [{ status: 200, body: OK }];
+    mockPersonal(tiered());
+    renderPersonal(<PersonalSection pk={7} />);
+    const form = identityForm();
+    fireEvent.change(screen.getByLabelText("Албан тушаал"), { target: { value: "Ахлах" } });
+    pressSave(form);
+    await waitFor(() => expect(stripOf(form).hidden).toBe(true));
+    const raw = JSON.stringify(await postedBodies("identity"));
+    expect(raw).not.toContain("family_name");
+    expect(raw).not.toContain("Бат");
+    expect(raw).toContain('"loaded":"L1"');
   });
 });

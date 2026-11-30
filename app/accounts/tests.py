@@ -8,7 +8,7 @@ from django.test import override_settings
 from django.urls import path
 
 from accounts.models import User
-from accounts.roles import ADMIN, DEFAULT_SWITCHES, EMPLOYEE, HR, ROLE_LABELS
+from accounts.roles import ACCOUNTANT, ADMIN, AUDITOR, DEFAULT_SWITCHES, EMPLOYEE, HR, ROLE_LABELS
 
 
 @pytest.mark.django_db
@@ -44,6 +44,20 @@ def test_sign_orders_switch_default_roles() -> None:
     hr = User.objects.create_user("hr-sign", password="x-long-pass-123")
     hr.groups.add(Group.objects.get(name=HR))
     assert not User.objects.get(pk=hr.pk).has_perm("accounts.sign_orders")
+
+
+@pytest.mark.django_db
+def test_attach_order_files_switch_default_roles() -> None:
+    assert "attach_order_files" in DEFAULT_SWITCHES[ADMIN]
+    assert "attach_order_files" in DEFAULT_SWITCHES[HR]
+    for role in (ACCOUNTANT, EMPLOYEE, AUDITOR):
+        assert "attach_order_files" not in DEFAULT_SWITCHES[role]
+    admin = User.objects.create_user("adm-attach", password="x-long-pass-123")
+    admin.groups.add(Group.objects.get(name=ADMIN))
+    assert User.objects.get(pk=admin.pk).has_perm("accounts.attach_order_files")
+    hr = User.objects.create_user("hr-attach", password="x-long-pass-123")
+    hr.groups.add(Group.objects.get(name=HR))
+    assert User.objects.get(pk=hr.pk).has_perm("accounts.attach_order_files")
 
 
 @pytest.mark.django_db

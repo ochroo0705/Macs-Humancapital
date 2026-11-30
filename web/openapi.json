@@ -1356,6 +1356,15 @@
             "title": "Required",
             "type": "boolean"
           },
+          "tier": {
+            "enum": [
+              "direct",
+              "approval",
+              "never"
+            ],
+            "title": "Tier",
+            "type": "string"
+          },
           "value": {
             "title": "Value",
             "type": "string"
@@ -1371,7 +1380,8 @@
           "placeholder",
           "choice",
           "combo",
-          "choices"
+          "choices",
+          "tier"
         ],
         "title": "EmployeePersonalFieldOut",
         "type": "object"
@@ -1526,6 +1536,9 @@
             "title": "Lists",
             "type": "array"
           },
+          "pending": {
+            "$ref": "#/components/schemas/EmployeePersonalPendingOut"
+          },
           "sections": {
             "items": {
               "$ref": "#/components/schemas/EmployeePersonalSectionOut"
@@ -1539,9 +1552,38 @@
           "groups",
           "counts",
           "sections",
-          "lists"
+          "lists",
+          "pending"
         ],
         "title": "EmployeePersonalOut",
+        "type": "object"
+      },
+      "EmployeePersonalPendingOut": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "names": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Names",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "names"
+        ],
+        "title": "EmployeePersonalPendingOut",
         "type": "object"
       },
       "EmployeePersonalRowOut": {
@@ -2131,6 +2173,14 @@
             "title": "Ok",
             "type": "boolean"
           },
+          "pending": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Pending",
+            "type": "array"
+          },
           "si_loaded": {
             "title": "Si Loaded",
             "type": "string"
@@ -2171,8 +2221,15 @@
       "EmployeeWriteSectionIn": {
         "properties": {
           "loaded": {
-            "title": "Loaded",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loaded"
           },
           "resolve": {
             "additionalProperties": {
@@ -2191,8 +2248,7 @@
           }
         },
         "required": [
-          "values",
-          "loaded"
+          "values"
         ],
         "title": "EmployeeWriteSectionIn",
         "type": "object"
@@ -6810,6 +6866,27 @@
         "title": "OneTimeLoginOut",
         "type": "object"
       },
+      "OrderAttachmentDeleteOut": {
+        "properties": {
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "errors"
+        ],
+        "title": "OrderAttachmentDeleteOut",
+        "type": "object"
+      },
       "OrderDetailActionsOut": {
         "properties": {
           "cancel_event_id": {
@@ -6858,6 +6935,34 @@
           "sign"
         ],
         "title": "OrderDetailActionsOut",
+        "type": "object"
+      },
+      "OrderDetailAttachmentOut": {
+        "properties": {
+          "delete_url": {
+            "title": "Delete Url",
+            "type": "string"
+          },
+          "meta": {
+            "title": "Meta",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "meta",
+          "url",
+          "delete_url"
+        ],
+        "title": "OrderDetailAttachmentOut",
         "type": "object"
       },
       "OrderDetailLinkRowOut": {
@@ -6909,6 +7014,13 @@
         "properties": {
           "actions": {
             "$ref": "#/components/schemas/OrderDetailActionsOut"
+          },
+          "attachments": {
+            "items": {
+              "$ref": "#/components/schemas/OrderDetailAttachmentOut"
+            },
+            "title": "Attachments",
+            "type": "array"
           },
           "awaiting_note": {
             "title": "Awaiting Note",
@@ -7001,6 +7113,7 @@
           "state_chip",
           "order_rows",
           "scan",
+          "attachments",
           "signing",
           "cancel_rows",
           "entries",
@@ -8303,6 +8416,108 @@
           "negative"
         ],
         "title": "PeriodOut",
+        "type": "object"
+      },
+      "ProfileRequestItemOut": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "new": {
+            "title": "New",
+            "type": "string"
+          },
+          "old": {
+            "title": "Old",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "label",
+          "old",
+          "new"
+        ],
+        "title": "ProfileRequestItemOut",
+        "type": "object"
+      },
+      "ProfileRequestNoteIn": {
+        "properties": {
+          "note": {
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "note"
+        ],
+        "title": "ProfileRequestNoteIn",
+        "type": "object"
+      },
+      "ProfileRequestOut": {
+        "properties": {
+          "created": {
+            "title": "Created",
+            "type": "string"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ProfileRequestItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "open": {
+            "title": "Open",
+            "type": "boolean"
+          },
+          "requester": {
+            "title": "Requester",
+            "type": "string"
+          }
+        },
+        "required": [
+          "open",
+          "id",
+          "requester",
+          "created",
+          "items"
+        ],
+        "title": "ProfileRequestOut",
+        "type": "object"
+      },
+      "ProfileRequestResultOut": {
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "message"
+        ],
+        "title": "ProfileRequestResultOut",
         "type": "object"
       },
       "QueueOut": {
@@ -15772,6 +15987,111 @@
         ]
       }
     },
+    "/api/v1/employees/{pk}/orders/{order_id}/attachments/{attachment_id}": {
+      "get": {
+        "description": "One extra file of the order. Hire and rehire orders need the salary right (403 without it); another order's\nfile or a missing id is 404.",
+        "operationId": "api_order_files_order_attachment_download",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pk",
+            "required": true,
+            "schema": {
+              "title": "Pk",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "title": "Order Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attachment_id",
+            "required": true,
+            "schema": {
+              "title": "Attachment Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Order Attachment Download",
+        "tags": [
+          "employees"
+        ]
+      }
+    },
+    "/api/v1/employees/{pk}/orders/{order_id}/attachments/{attachment_id}/delete": {
+      "post": {
+        "description": "Remove one extra file of the order. 403 without the attach switch (or the manage right); 404 for a file of\nanother order or a missing id, and for a cancelled order. The order's state does not change.",
+        "operationId": "api_orders_order_attachment_delete_submit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pk",
+            "required": true,
+            "schema": {
+              "title": "Pk",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "title": "Order Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attachment_id",
+            "required": true,
+            "schema": {
+              "title": "Attachment Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderAttachmentDeleteOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Order Attachment Delete Submit",
+        "tags": [
+          "employees"
+        ]
+      }
+    },
     "/api/v1/employees/{pk}/orders/{order_id}/cancel": {
       "get": {
         "description": "The cancel pop-up of a registered order with no change behind it (the reason). 404 for a change's order, a\nsigned or pending one; 403 without the manage right.",
@@ -16334,7 +16654,7 @@
     },
     "/api/v1/employees/{pk}/orders/{order_id}/upload": {
       "get": {
-        "description": "The upload pop-up: one file box (multipart). 403 without the manage right.",
+        "description": "The upload pop-up: a files box (multipart). 403 without the attach right; 404 for a cancelled order.",
         "operationId": "api_orders_order_upload_form",
         "parameters": [
           {
@@ -16379,7 +16699,7 @@
         ]
       },
       "post": {
-        "description": "Attach the signed scan. A missing, wrong or too big file, or an order that is not registered, answers 200 with\nok false and the message on the form; nothing is attached then. Uploads keep no MACS note.",
+        "description": "Attach one or more files (any state except cancelled; the state does not change). A missing, wrong or too big\nfile answers 200 with ok false and the message on the form, and nothing is attached then. 404 for a cancelled\norder. Uploads keep no MACS note.",
         "operationId": "api_orders_order_upload_submit",
         "parameters": [
           {
@@ -16406,17 +16726,20 @@
             "multipart/form-data": {
               "schema": {
                 "properties": {
-                  "file": {
+                  "files": {
                     "anyOf": [
                       {
-                        "format": "binary",
-                        "type": "string"
+                        "items": {
+                          "format": "binary",
+                          "type": "string"
+                        },
+                        "type": "array"
                       },
                       {
                         "type": "null"
                       }
                     ],
-                    "title": "File"
+                    "title": "Files"
                   }
                 },
                 "title": "FileParams",
@@ -16489,7 +16812,7 @@
     },
     "/api/v1/employees/{pk}/personal": {
       "get": {
-        "description": "The personal tab of one employee the signed-in user may see (404 otherwise; 403 without the personal right):\nthe topic groups with their chips, the four field sections, and the personal lists.",
+        "description": "The personal tab of one employee the signed-in user may see (404 otherwise; 403 without the personal right):\nthe topic groups with their chips, the four field sections, and the personal lists. The owner of the record gets\nthe flags of their own tiers (self_edit): a field's tier, which sections and lists they may edit, and the\nopen change request.",
         "operationId": "api_employee_employee_personal",
         "parameters": [
           {
@@ -16527,7 +16850,7 @@
     },
     "/api/v1/employees/{pk}/personal/sections/{section}": {
       "post": {
-        "description": "Save one section of the personal tab (the same save as the Django section form). Business outcomes answer\n200 with the result; an unknown section is 404, a user without the manage and personal rights is 403.",
+        "description": "Save one section of the personal tab (the same save as the Django section form). HR (manage and personal\nrights) saves as before. The owner saves their own section: direct fields at once, approval fields as a profile\nrequest (`pending` lists them). Business outcomes answer 200 with the result; an unknown section is 404, anyone\nelse is 403.",
         "operationId": "api_employee_writes_employee_personal_section_save",
         "parameters": [
           {
@@ -16877,6 +17200,168 @@
           }
         ],
         "summary": "Employee Personal Row Delete",
+        "tags": [
+          "employees"
+        ]
+      }
+    },
+    "/api/v1/employees/{pk}/profile-request": {
+      "get": {
+        "description": "The employee's open profile change request (the old and new values). HR with the manage right or the owner\nmay read it; the owner sees only their own employee. Anyone else: 403; outside the scope: 404.",
+        "operationId": "api_employee_writes_employee_profile_request",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pk",
+            "required": true,
+            "schema": {
+              "title": "Pk",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileRequestOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Employee Profile Request",
+        "tags": [
+          "employees"
+        ]
+      }
+    },
+    "/api/v1/employees/{pk}/profile-request/approve": {
+      "post": {
+        "description": "HR applies the open request through the HR write path; a refused approval answers ok false.",
+        "operationId": "api_employee_writes_employee_profile_request_approve",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pk",
+            "required": true,
+            "schema": {
+              "title": "Pk",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileRequestResultOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Employee Profile Request Approve",
+        "tags": [
+          "employees"
+        ]
+      }
+    },
+    "/api/v1/employees/{pk}/profile-request/reject": {
+      "post": {
+        "description": "HR closes the open request without applying it; the note (required) says why. A blank note answers ok false.",
+        "operationId": "api_employee_writes_employee_profile_request_reject",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pk",
+            "required": true,
+            "schema": {
+              "title": "Pk",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileRequestNoteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileRequestResultOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Employee Profile Request Reject",
+        "tags": [
+          "employees"
+        ]
+      }
+    },
+    "/api/v1/employees/{pk}/profile-request/withdraw": {
+      "post": {
+        "description": "The owner takes back their own open request. Anyone else: 403.",
+        "operationId": "api_employee_writes_employee_profile_request_withdraw",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pk",
+            "required": true,
+            "schema": {
+              "title": "Pk",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileRequestResultOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Employee Profile Request Withdraw",
         "tags": [
           "employees"
         ]

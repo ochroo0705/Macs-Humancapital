@@ -58,7 +58,7 @@
 }
 
 .welcome .w-demo-next li::marker {
-  color: var(--w-primary);
+  color: var(--w-link);
   font-weight: 700;
 }
 
@@ -163,9 +163,9 @@
 }
 
 .welcome .w-demo-input:focus-visible {
-  outline: 2px solid var(--w-primary);
+  outline: 2px solid var(--w-link);
   outline-offset: 2px;
-  border-color: var(--w-primary);
+  border-color: var(--w-link);
 }
 
 .welcome .w-demo-input[aria-invalid="true"] {
@@ -252,7 +252,7 @@
 
 .welcome .w-demo-thanks-title {
   margin: 0;
-  color: var(--w-primary);
+  color: var(--w-link);
   font-size: clamp(24px, 3vw, 32px);
   font-weight: 700;
 }

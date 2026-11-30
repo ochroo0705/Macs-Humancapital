@@ -100,10 +100,11 @@ let posted: { path: string; body: unknown }[] = [];
 // The file part is checked where it is appended to the FormData (the check orders.test.tsx makes). The spy records the
 // appends of the current test; it still calls through.
 const appendSpy = vi.spyOn(FormData.prototype, "append");
+// The names of the `files` parts in the order they were appended; `singleFilePart` is true only for the old part `file`.
 function uploadBody() {
-  const parts = appendSpy.mock.calls.filter((call) => call[0] === "file");
-  const file = parts[0]?.[1] as File | undefined;
-  return { hasFile: parts.length > 0, name: file?.name ?? null };
+  const parts = appendSpy.mock.calls.filter((call) => call[0] === "files");
+  const names = parts.map((call) => (call[1] as File).name);
+  return { names, singleFilePart: appendSpy.mock.calls.some((call) => call[0] === "file") };
 }
 
 function route() {
@@ -280,9 +281,26 @@ describe("HrPopup: order upload", () => {
     expect(fileInput().closest("label")?.textContent).toContain("Файлын төрөл буруу.");
     expect(fileInput().getAttribute("aria-invalid")).toBe("true");
     expect(document.querySelector("[data-file-name]")?.textContent).toBe("scan.exe");
-    expect(posted).toEqual([{ path: UPLOAD_PATH, body: { hasFile: true, name: "scan.exe" } }]);
+    expect(posted).toEqual([{ path: UPLOAD_PATH, body: { names: ["scan.exe"], singleFilePart: false } }]);
     expect(onClose).not.toHaveBeenCalled();
     expect(mainDialog()).not.toBeNull();
+  });
+
+  it("the order upload box takes several files: the label lists every name and the save posts each as a files part", async () => {
+    loadOut = uploadForm();
+    const onClose = renderPopup(UPLOAD);
+
+    await screen.findByRole("heading", { name: "Скан оруулах" });
+    expect(fileInput().multiple).toBe(true);
+    const first = new File(["%PDF"], "scan-1.pdf", { type: "application/pdf" });
+    const second = new File(["%PDF"], "scan-2.pdf", { type: "application/pdf" });
+    fireEvent.change(fileInput(), { target: { files: [first, second] } });
+    expect(document.querySelector("[data-file-name]")?.textContent).toBe("scan-1.pdf, scan-2.pdf");
+
+    fireEvent.click(button("Хадгалах"));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(posted).toEqual([{ path: UPLOAD_PATH, body: { names: ["scan-1.pdf", "scan-2.pdf"], singleFilePart: false } }]);
   });
 });
 
@@ -296,7 +314,7 @@ describe("HrPopup: upload with no file", () => {
     fireEvent.click(button("Хадгалах"));
 
     await screen.findByText("Файл заавал хавсаргана.");
-    expect(posted).toEqual([{ path: UPLOAD_PATH, body: { hasFile: false, name: null } }]);
+    expect(posted).toEqual([{ path: UPLOAD_PATH, body: { names: [], singleFilePart: false } }]);
     expect(onClose).not.toHaveBeenCalled();
     expect(mainDialog()).not.toBeNull();
   });

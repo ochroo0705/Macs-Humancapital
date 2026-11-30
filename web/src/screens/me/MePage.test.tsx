@@ -107,6 +107,13 @@ describe("MePage", () => {
     expect(document.querySelector("img")?.getAttribute("src")).toBe("/media/p.jpg");
   });
 
+  it("links «Мэдээллээ засах» to the own employee page's Personal tab", () => {
+    useMeReturns(makeMe({ employee: { id: 42, full_name: "Бат Дорж", initial: "Б", photo: "" } }));
+    renderPage();
+    const link = screen.getByText("Мэдээллээ засах").closest("a");
+    expect(link?.getAttribute("href")).toBe("/employees/42/#personal");
+  });
+
   it("hides «Чөлөө хүсэх» when can_request is false", () => {
     useMeReturns(makeMe({ can_request: false }));
     renderPage();

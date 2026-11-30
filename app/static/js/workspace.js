@@ -364,6 +364,19 @@
     }
   }
 
+  // A follow-up chip (ws_suggest.py) sends its text as the viewer's line: it fills the box and submits the ask form, so
+  // the waiting line, the error return and the focus handling below are the same as for a typed line.
+  document.addEventListener("click", (e) => {
+    const chip = e.target instanceof Element ? e.target.closest("[data-ws-chip]") : null;
+    const pane = chatPane();
+    if (!chip || !pane || !pane.contains(chip) || chatBusy) return;
+    const input = askInput();
+    const form = input && input.form;
+    if (!input || !form) return;
+    input.value = chip.dataset.wsChip || "";
+    form.requestSubmit();
+  });
+
   document.addEventListener("htmx:beforeRequest", (e) => {
     const form = e.target instanceof Element ? e.target.closest("form[data-ws-ask], form[data-ws-undo]") : null;
     const pane = chatPane();
@@ -558,8 +571,11 @@
   // row stops just above the dock. The frame is replaced when the table reloads, hence the refit after that swap.
   function fitDockSpace() {
     if (!dock || !dockSpace) return;
-    const bottomGap = parseFloat(getComputedStyle(dock).bottom) || 0;
-    const band = Math.ceil(dock.offsetHeight + bottomGap + 16);
+    // The space reaches from the dock's top edge to the screen bottom, but only while the dock sits at the bottom: a
+    // dock the viewer moved up (dock.js) floats over the table and needs no space under it.
+    const rect = dock.getBoundingClientRect();
+    const atBottom = rect.bottom >= window.innerHeight - 48;
+    const band = atBottom ? Math.ceil(window.innerHeight - rect.top + 16) : 0;
     dockSpace.style.paddingBottom = "0px";
     const frame = document.querySelector("#ws-table-pane .ptable-fit");
     if (frame) frame.style.paddingBottom = band + "px";

@@ -17,9 +17,10 @@ import { OrderSignModal } from "./OrderSignModal";
 // - Closing only sets `open` to false and keeps the pop-up mounted, so the Modal plays its exit. The next open remounts.
 // - At most one pop-up is open at a time: while one is open, another opener does nothing (no focus trap in Modal, so the
 //   open pop-up must not be replaced under the user's typing). A closed pop-up may be replaced by the next open.
-// - The one exception is the order detail: its action buttons (edit, upload, cancel order, cancel event, sign, another
-//   order's detail) REPLACE it, as the detail has no typed input. The replacement is allowed only when the call comes from
-//   the open detail itself (its serial), so a late call from an older detail cannot replace a newer pop-up.
+// - The one exception is the order detail: its action buttons (edit, upload, cancel order, cancel event, sign) open their
+//   pop-up ON TOP of it, and the detail stays open underneath; closing the action pop-up shows the detail again. Another
+//   order's detail REPLACES it (navigation). Both are allowed only when the call comes from the topmost open detail itself
+//   (its serial), so a late call from an older detail cannot open or replace anything.
 // The close is matched to its serial, so a late close of an older pop-up cannot close a newer one.
 // This is the same pattern as useCorrectionPopup (CorrectionModal.tsx); it is kept as one provider, so each page mounts
 // the pop-ups once. The `pk` prop is the default employee. Every pick carries its own pk, and an opener may pass another
@@ -33,7 +34,7 @@ type PopupPick = (
   | { kind: "sign"; orderId: number }
 ) & { pk: number };
 
-type Popup = { pick: PopupPick; serial: number; open: boolean } | null;
+type Popup = { pick: PopupPick; serial: number; open: boolean };
 
 export type EmployeePopupsApi = {
   openEvent: (type: string, employeePk?: number) => void;
@@ -49,24 +50,29 @@ export type EmployeePopupsApi = {
 const EmployeePopupsContext = createContext<EmployeePopupsApi | null>(null);
 
 export function EmployeePopups({ pk, children }: { pk?: number; children: ReactNode }) {
-  const [popup, setPopup] = useState<Popup>(null);
+  // The mounted pop-ups, bottom first. Usually one; an order detail with an action pop-up on top of it makes two.
+  const [popups, setPopups] = useState<Popup[]>([]);
 
-  // A new open takes the next serial. The serial is read from the previous pop-up, which is never cleared, so it only grows.
+  // A new open takes the next serial. The serial is read from the newest pop-up, which is never cleared, so it only grows.
   // While a pop-up is open, another opener is ignored: Modal has no focus trap, so Tab can reach a menu button behind it,
-  // and replacing the open pop-up would unmount it and lose what was typed. A closed pop-up (still mounted for its exit)
-  // may be replaced. The one exception: `replacing` is the serial of the open order detail that asks; only that detail
-  // is replaced, by the new pick, and it gets the next serial.
-  const show = useCallback((pick: PopupPick, replacing?: number) => {
-    setPopup((prev) => {
-      if (prev?.open) {
-        const replaces = replacing !== undefined && prev.serial === replacing && prev.pick.kind === "detail";
-        if (!replaces) return prev;
-      }
-      return { pick, serial: (prev?.serial ?? 0) + 1, open: true };
+  // and replacing the open pop-up would unmount it and lose what was typed. Closed pop-ups (still mounted for their exit)
+  // are dropped by the next open. The one exception: `from` is the serial of the TOP open order detail that asks. Its
+  // action pop-ups (edit, upload, cancel, sign) open ON TOP of it, so the detail stays visible underneath; another
+  // order's detail replaces it, as that is navigation, not an action.
+  const show = useCallback((pick: PopupPick, from?: number) => {
+    setPopups((prev) => {
+      const nextSerial = Math.max(0, ...prev.map((p) => p.serial)) + 1;
+      const next: Popup = { pick, serial: nextSerial, open: true };
+      const open = prev.filter((p) => p.open);
+      if (open.length === 0) return [next];
+      const top = open[open.length - 1];
+      if (from === undefined || top.serial !== from || top.pick.kind !== "detail") return prev;
+      if (pick.kind === "detail") return [...open.filter((p) => p.serial !== from), next];
+      return [...open, next];
     });
   }, []);
   const close = useCallback((serial: number) => {
-    setPopup((prev) => (prev && prev.serial === serial ? { ...prev, open: false } : prev));
+    setPopups((prev) => prev.map((p) => (p.serial === serial ? { ...p, open: false } : p)));
   }, []);
 
   // The openers the order detail gets. Each one replaces that detail (matched by its serial). The replacement is for the
@@ -104,10 +110,9 @@ export function EmployeePopups({ pk, children }: { pk?: number; children: ReactN
     };
   }, [show, pk]);
 
-  let modal: ReactNode = null;
-  if (popup) {
-    const { pick, serial, open } = popup;
+  const modals: ReactNode[] = popups.map(({ pick, serial, open }) => {
     const onClose = () => close(serial);
+    let modal: ReactNode;
     if (pick.kind === "event") {
       modal = <EventModal key={serial} pk={pick.pk} type={pick.type} open={open} onClose={onClose} />;
     } else if (pick.kind === "hr") {
@@ -128,12 +133,13 @@ export function EmployeePopups({ pk, children }: { pk?: number; children: ReactN
     } else {
       modal = <OrderHistoryModal key={serial} pk={pick.pk} orderId={pick.orderId} open={open} onClose={onClose} />;
     }
-  }
+    return modal;
+  });
 
   return (
     <EmployeePopupsContext.Provider value={api}>
       {children}
-      {modal}
+      {modals}
     </EmployeePopupsContext.Provider>
   );
 }

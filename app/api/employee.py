@@ -6,6 +6,7 @@ latest-activity line, and the one-time login that the hire form leaves in the se
 Activity parts have their own endpoints.
 """
 
+from collections.abc import Callable
 from datetime import date
 from typing import Any, Literal
 
@@ -16,9 +17,9 @@ from django.template.defaultfilters import floatformat
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import Truncator
-from employees import access, sections, stale
+from employees import access, sections, self_edit, stale
 from employees.models import ActivityEntry, ContractType, Employee, Event, JobRecord, OrderState, ext_of
-from employees.services import history
+from employees.services import history, profile_requests
 from employees.services.detail_page import ACTIVITY_BATCH, detail_facts
 from employees.services.form_schema import describe_field
 from employees.services.reporting_line import Level, reporting_line
@@ -702,7 +703,7 @@ def _waiting_out(waiting: Any) -> dict[str, Any]:
     }
 
 
-def _other_order_out(row: dict[str, Any], employee_pk: int, can_manage: bool) -> dict[str, Any]:
+def _other_order_out(row: dict[str, Any], employee_pk: int, can_manage: bool, can_attach: bool) -> dict[str, Any]:
     """One row of «Бусад тушаал»: ours (with its menu links) or a MACS command (read-only)."""
     order, legacy = row["order"], row["legacy"]
     if order is None:
@@ -763,7 +764,7 @@ def _other_order_out(row: dict[str, Any], employee_pk: int, can_manage: bool) ->
         "chip": _order_chip(order),
         "cancelled": cancelled,
         "can_edit": can_manage and order.state in (OrderState.PENDING, OrderState.REGISTERED),
-        "can_upload": can_manage and order.state == OrderState.REGISTERED,
+        "can_upload": can_attach and order.state != OrderState.CANCELLED,
         "scan_url": f"/api/v1/employees/{employee_pk}/orders/{order.pk}/file" if scan else "",
         "word_url": f"/api/v1/employees/{employee_pk}/orders/{order.pk}/document" if documents else "",
         "pdf_url": f"/api/v1/employees/{employee_pk}/orders/{order.pk}/document/pdf" if documents else "",
@@ -1068,7 +1069,7 @@ def employee_work(request: HttpRequest, response: HttpResponse, pk: int) -> dict
         "waiting": [_waiting_out(w) for w in facts["waiting"]],
         "jobs": [_job_out(j, can_manage) for j in facts["jobs"]],
         "orders_count": len(facts["orders"]),
-        "orders": [_other_order_out(r, employee.pk, can_manage) for r in facts["orders"]],
+        "orders": [_other_order_out(r, employee.pk, can_manage, bool(facts["can_attach"])) for r in facts["orders"]],
         "leave": _leave_out(facts, employee),
         "checklist_visible": bool(facts["checklist_visible"]),
         "checklists": [_panel_out(p) for p in facts["checklist_panels"]],
@@ -1232,6 +1233,7 @@ class EmployeePersonalFieldOut(Schema):
     combo: bool  # select.js turns it into a combo text box: a quick-add list, data-search on, or 8+ options (not off)
     choices: list[EmployeePersonalChoiceOut]  # a select's options, the blank entry first
     add: FieldAddOut | None = None  # the quick-add info; null when the field is not addable
+    tier: Literal["direct", "approval", "never"]  # who may change it: HR sees direct on every field it may edit
 
 
 class EmployeePersonalSectionOut(Schema):
@@ -1269,12 +1271,18 @@ class EmployeePersonalListOut(Schema):
     rows: list[EmployeePersonalListRowOut]
 
 
+class EmployeePersonalPendingOut(Schema):
+    id: int | None  # the open profile change request, None when there is none
+    names: list[str]  # the form field names in the open request (the fields waiting for HR)
+
+
 class EmployeePersonalOut(Schema):
-    editable: bool  # can_manage: the field sections and the lists are editable (until step 3b)
+    editable: bool  # HR, or the owner: the field sections and the lists may be edited
     groups: list[EmployeePersonalGroupOut]
     counts: dict[str, str]  # _section_counts as display text, keyed as the chips' count keys
     sections: list[EmployeePersonalSectionOut]
     lists: list[EmployeePersonalListOut]
+    pending: EmployeePersonalPendingOut  # the open change request, for HR and for the owner; empty otherwise
 
 
 # The personal tab's topic groups and their chips, copied from _tab_personal.html and _personal_group_summary.html:
@@ -1570,25 +1578,39 @@ def _chip_out(key: str, label: str, count: Any, filled_only: bool) -> dict[str, 
     return {"key": key, "label": label, "count_text": text, "visible": shown, "tone": _CHIP_TONE}
 
 
-def _personal_section_out(name: str, ctx: dict[str, Any], can_manage: bool) -> dict[str, Any]:
+def _personal_section_out(
+    name: str, ctx: dict[str, Any], editable: bool, tier_of: Callable[[str], str]
+) -> dict[str, Any]:
     return {
         "name": name,
         "title": str(ctx["title"]),
         "group": _SECTION_GROUP[name],
-        "editable": can_manage,
+        "editable": editable,
         "rows": [
             {"label": label, "display": str(value) if value else "—", "empty": not value}
             for label, value in ctx["rows"]
         ],
-        "fields": [describe_field(bound) for bound in ctx["fields"]] if can_manage else [],
-        "loaded": stale.snapshot(ctx["form"]) if can_manage else "",
+        "fields": [{**describe_field(bound), "tier": tier_of(bound.html_name)} for bound in ctx["fields"]]
+        if editable
+        else [],
+        "loaded": stale.snapshot(ctx["form"]) if editable else "",
     }
+
+
+def _pending_out(employee: Employee, shown: bool) -> dict[str, Any]:
+    """The open profile change request: its id and the field names in it. Empty unless the viewer may see it."""
+    request = profile_requests.open_for(employee) if shown else None
+    if request is None:
+        return {"id": None, "names": []}
+    return {"id": request.pk, "names": list(request.values)}
 
 
 @employee_router.get("/{pk}/personal", auth=django_auth, response=EmployeePersonalOut)
 def employee_personal(request: HttpRequest, pk: int) -> dict[str, Any]:
     """The personal tab of one employee the signed-in user may see (404 otherwise; 403 without the personal right):
-    the topic groups with their chips, the four field sections, and the personal lists."""
+    the topic groups with their chips, the four field sections, and the personal lists. The owner of the record gets
+    the flags of their own tiers (self_edit): a field's tier, which sections and lists they may edit, and the
+    open change request."""
     user = _user(request)
     employee = access.visible_employees(user).filter(pk=pk).first()
     if employee is None:
@@ -1597,11 +1619,23 @@ def employee_personal(request: HttpRequest, pk: int) -> dict[str, Any]:
         raise HttpError(403, _FORBIDDEN)
     facts = detail_facts(user, employee, timezone.localdate())
     can_manage = bool(facts["can_manage"])
+    owner = access.is_own(user, employee)
+    approval = self_edit.approval_fields() if owner else frozenset()
+
+    def tier_of(name: str) -> str:
+        return "direct" if can_manage else self_edit.field_tier(name, approval)
+
+    def section_editable(names: tuple[str, ...]) -> bool:
+        return can_manage or (owner and any(tier_of(name) != "never" for name in names))
+
+    def list_editable(kind: str) -> bool:
+        return can_manage or (owner and self_edit.kind_tier(kind) == "direct")
+
     counts: dict[str, Any] = facts["section_counts"]
     personal: dict[str, list[Any]] = facts["personal"]
     field_sections: dict[str, dict[str, Any]] = facts["personal_sections"]
     return {
-        "editable": can_manage,
+        "editable": can_manage or owner,
         "groups": [
             {
                 "key": key,
@@ -1614,8 +1648,14 @@ def employee_personal(request: HttpRequest, pk: int) -> dict[str, Any]:
             for key, title, open_default, chips in _PERSONAL_GROUPS
         ],
         "counts": {key: str(value) for key, value in counts.items()},
-        "sections": [_personal_section_out(name, field_sections[name], can_manage) for name in sections.SECTIONS],
-        "lists": [_personal_list_out(employee, kind, personal.get(kind, []), can_manage) for kind in _TAB_LIST_ORDER],
+        "sections": [
+            _personal_section_out(name, field_sections[name], section_editable(names), tier_of)
+            for name, names in sections.SECTIONS.items()
+        ],
+        "lists": [
+            _personal_list_out(employee, kind, personal.get(kind, []), list_editable(kind)) for kind in _TAB_LIST_ORDER
+        ],
+        "pending": _pending_out(employee, can_manage or owner),
     }
 
 

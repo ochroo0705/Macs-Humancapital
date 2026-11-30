@@ -1,13 +1,14 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { api } from "./client";
+import { api, getCsrf, redirectToLogin } from "./client";
 import { invalidateEventWrites, type HrPopupOut, type HrPopupResultOut } from "./events";
 import { retryMe } from "./me";
-import { postWithCsrfRetry, unwrapQuery } from "./mutate";
+import { postWithCsrfRetry, unwrapQuery, type Settled } from "./mutate";
 import type { components } from "./schema";
 
 export type OrderHistoryOut = components["schemas"]["OrderHistoryOut"];
+export type OrderAttachmentDeleteOut = components["schemas"]["OrderAttachmentDeleteOut"];
 
-// Which pop-up of an order: the edit (number, date, summary, issued by), the scan upload (one file box) or the cancel
+// Which pop-up of an order: the edit (number, date, summary, issued by), the file upload (the file boxes) or the cancel
 // (the reason).
 export type OrderPopupKind = "edit" | "upload" | "cancel";
 
@@ -82,30 +83,63 @@ export function useSubmitOrderEdit(pk: number, orderId: number) {
   });
 }
 
-// Attaches the signed scan of an order. The typed body cannot carry a file, so the serializer builds the multipart
-// body with the file as part `file`. With no file (null) the multipart body has no `file` part, so the server answers
-// its own «required» message. A refused file (wrong type, too big, missing) answers 200 with ok false.
+// Attaches files to an order. The typed body cannot carry files, so the serializer builds the multipart body with each
+// file as its own part named `files` (several parts of the same name; the old single part `file` is no longer read).
+// With no files the multipart body has no `files` part, so the server answers its own «required» message. A refused
+// file (wrong type, too big, missing) answers 200 with ok false.
 export function useSubmitOrderUpload(pk: number, orderId: number) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ file }: { file: File | null }) =>
+    mutationFn: ({ files }: { files: File[] }) =>
       postWithCsrfRetry<HrPopupResultOut>(queryClient, () =>
         api.POST("/api/v1/employees/{pk}/orders/{order_id}/upload", {
           params: { path: { pk, order_id: orderId } },
           body: {},
           bodySerializer: () => {
             const form = new FormData();
-            if (file) form.append("file", file);
+            for (const file of files) form.append("files", file);
             return form;
           },
         }),
       ),
     onSuccess: (result) => {
       if (result.ok) {
-        return invalidateOrderWrites(queryClient, pk);
+        return Promise.all([
+          queryClient.invalidateQueries({ queryKey: ["employee", pk, "order-detail", orderId] }),
+          invalidateOrderWrites(queryClient, pk),
+        ]);
       }
     },
   });
+}
+
+// Removes one extra file (an attachment) of an order. `deleteUrl` is the attachment's delete_url from the order detail
+// (`/api/v1/employees/{pk}/orders/{order_id}/attachments/{attachment_id}/delete`), posted verbatim: the path is never
+// rebuilt from pk or orderId. A refusal answers 200 with ok false and the messages; nothing is invalidated then. The open
+// order detail refetches its list, and the employee's work and the event keys refresh as after any order write.
+export function useDeleteOrderAttachment(pk: number, orderId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ deleteUrl }: { deleteUrl: string }) =>
+      postWithCsrfRetry<OrderAttachmentDeleteOut>(queryClient, () => postUrl<OrderAttachmentDeleteOut>(deleteUrl)),
+    onSuccess: (result) => {
+      if (result.ok) {
+        return Promise.all([
+          queryClient.invalidateQueries({ queryKey: ["employee", pk, "order-detail", orderId] }),
+          invalidateOrderWrites(queryClient, pk),
+        ]);
+      }
+    },
+  });
+}
+
+// POSTs a server-given URL as it is. The typed client only takes a literal route, so this sends a Request with the same
+// CSRF header the typed client sends (client.ts), and answers the same shape as the typed client (response, data, error).
+async function postUrl<T>(url: string): Promise<Settled<T>> {
+  const response = await fetch(new Request(url, { method: "POST", headers: { "X-CSRFToken": getCsrf() } }));
+  if (response.status === 401) redirectToLogin();
+  const body: unknown = await response.json().catch(() => undefined);
+  return response.ok ? { response, data: body as T } : { response, error: body };
 }
 
 // The order's history (newest first). Read-only: a write never refreshes it, and nothing here invalidates.

@@ -29,11 +29,19 @@ export function storedValueOf(field: PersonalFieldOut): string {
   return field.value;
 }
 
-// The edits that differ from the stored values. The save sends exactly these names.
+// The names the owner may never send (tier "never"). The server refuses a post that carries one, so they are kept out of
+// every edit and every save.
+export function neverNames(fields: PersonalFieldOut[]): Set<string> {
+  return new Set(fields.filter((field) => field.tier === "never").map((field) => field.name));
+}
+
+// The edits that differ from the stored values. The save sends exactly these names, never a never-tier name.
 export function changedNames(edits: Record<string, string>, fields: PersonalFieldOut[]): Record<string, string> {
   const stored = new Map(fields.map((field) => [field.name, storedValueOf(field)] as const));
+  const never = neverNames(fields);
   const out: Record<string, string> = {};
   for (const [name, value] of Object.entries(edits)) {
+    if (never.has(name)) continue;
     if (stored.get(name) !== value) out[name] = value;
   }
   return out;
@@ -61,6 +69,8 @@ export type SectionEdit = {
   pending: boolean;
   // True while there are edits or the last save failed: the strip shows and the form carries data-dirty.
   dirty: boolean;
+  // True after a save that the server turned into HR requests (its result has pending names): the section says so.
+  requested: boolean;
   // Counts the refused saves, so the form can bring the first error into view.
   errorTick: number;
   setValue: (name: string, value: string) => void;
@@ -69,7 +79,7 @@ export type SectionEdit = {
   cancel: () => void;
 };
 
-export function useSectionEdit(pk: number, section: PersonalSectionOut): SectionEdit {
+export function useSectionEdit(pk: number, section: PersonalSectionOut, pendingNames: string[] = []): SectionEdit {
   const queryClient = useQueryClient();
   const mutation = useSaveSection(pk, section.name);
   const [edits, setEdits] = useState<Record<string, string>>({});
@@ -82,6 +92,11 @@ export function useSectionEdit(pk: number, section: PersonalSectionOut): Section
   const [fresh, setFresh] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [errorTick, setErrorTick] = useState(0);
+  // The names the last ok save turned into HR requests, and whether the refetch has shown them as pending yet. The line
+  // «Хүсэлт HR-д илгээгдлээ» is derived from the live pending names: it stays only while one of these is still pending,
+  // so an HR decision (the name leaves pending.names after a refetch) makes it go. Cleared when none is pending any more.
+  const [requestSent, setRequestSent] = useState<string[]>([]);
+  const [requestSeen, setRequestSeen] = useState(false);
   const inFlight = useRef(false);
   // The edits as rendered now: a save's answer reads what the user typed while the request was in flight.
   const editsRef = useRef(edits);
@@ -104,6 +119,23 @@ export function useSectionEdit(pk: number, section: PersonalSectionOut): Section
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [section.fields]);
 
+  // A refetch brings the live pending names. Once the sent names have shown as pending, the first refetch where none of
+  // them is pending any more clears the sent list (an HR decision). Before they show, nothing is cleared, so the save's
+  // own refetch cannot hide the line.
+  const pendingKey = pendingNames.join("|");
+  const requested = requestSent.some((name) => pendingNames.includes(name));
+  useEffect(() => {
+    if (requestSent.length === 0) return;
+    const stillPending = requestSent.some((name) => pendingNames.includes(name));
+    if (stillPending && !requestSeen) setRequestSeen(true);
+    if (!stillPending && requestSeen) {
+      setRequestSent([]);
+      setRequestSeen(false);
+    }
+    // Runs when the pending names change; the list it reads is the one rendered with them.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingKey]);
+
   const loaded = fresh ?? section.loaded;
   const failed = formErrors.length > 0 || Object.keys(errors).length > 0;
   const dirty = Object.keys(edits).length > 0 || failed;
@@ -121,6 +153,8 @@ export function useSectionEdit(pk: number, section: PersonalSectionOut): Section
 
   const setValue = (name: string, value: string) => {
     const field = section.fields.find((f) => f.name === name);
+    // A never-tier field has no input; a write to it is ignored, so it can never reach a save.
+    if (field?.tier === "never") return;
     const stored = field ? storedValueOf(field) : undefined;
     const same = value === stored;
     const wasEdited = name in edits;
@@ -158,9 +192,12 @@ export function useSectionEdit(pk: number, section: PersonalSectionOut): Section
       if (entry.conflict) resolve[name] = resolves[name] ?? "mine";
     }
     const snapshot = effectiveLoaded(loaded, bases, sentNames);
+    setRequestSent([]);
+    setRequestSeen(false);
     try {
       const result: EmployeeWriteResultOut = await mutation.mutateAsync({ values, resolve, loaded: snapshot });
       if (result.ok) {
+        setRequestSent(result.pending ?? []);
         // Only what was sent goes, and only where the edit still holds the sent value. An edit typed while the request was
         // in flight stays, with its base.
         const current = editsRef.current;
@@ -210,6 +247,7 @@ export function useSectionEdit(pk: number, section: PersonalSectionOut): Section
     loaded,
     pending,
     dirty,
+    requested,
     errorTick,
     setValue,
     setResolve,

@@ -1,11 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 import { useOrderDetail, type OrderDetailOut } from "../../api/orderDetail";
+import { useDeleteOrderAttachment } from "../../api/orders";
 import type { ApiFailure } from "../../api/mutate";
 import { AppLink } from "../../lib/AppLink";
+import { confirm } from "../../widgets/confirm";
 import { Modal } from "../../widgets/Modal";
 import { AttachIcon, BanIcon, EditIcon, PdfIcon, WordIcon } from "./icons";
-import { loadMessagesOf, useStaleRefresh } from "./popupGuards";
+import { loadMessagesOf, STALE_TEXT, useStaleRefresh } from "./popupGuards";
 
 // The order pop-up of `employees/_order_detail.html`: every line, class and text comes from the API (OrderDetailOut),
 // except the fixed headings and labels, which are copied from the template. Which footer buttons show is decided only by
@@ -56,7 +58,7 @@ export function OrderDetailModal({ pk, orderId, open, onClose, actions }: OrderD
   return (
     <Modal open={showing} onClose={onClose} title={shown?.title}>
       {shown ? (
-        <Detail detail={shown} orderId={orderId} actions={actions} />
+        <Detail detail={shown} pk={pk} orderId={orderId} actions={actions} />
       ) : (
         <>
           <p className="rounded bg-red-50 p-2 text-sm text-red-700">{loadMessagesOf(loadFailure).join(" ")}</p>
@@ -73,10 +75,12 @@ export function OrderDetailModal({ pk, orderId, open, onClose, actions }: OrderD
 
 function Detail({
   detail,
+  pk,
   orderId,
   actions,
 }: {
   detail: OrderDetailOut;
+  pk: number;
   orderId: number;
   actions: OrderDetailOpeners;
 }) {
@@ -141,6 +145,14 @@ function Detail({
             <span className={GREY}>{detail.scan.note}</span>
           )}
         </dd>
+        {detail.attachments.length > 0 ? (
+          <>
+            <dt className={LABEL}>Хавсралтууд</dt>
+            <dd>
+              <AttachmentList pk={pk} orderId={orderId} attachments={detail.attachments} />
+            </dd>
+          </>
+        ) : null}
         {detail.signing ? (
           <>
             <dt className={LABEL}>Гарын үсэг зурсан</dt>
@@ -295,6 +307,59 @@ function Detail({
           </button>
         ) : null}
       </div>
+    </>
+  );
+}
+
+// The extra files of the order, one row each: the name links to the file (a new tab), the meta line is grey, and a file
+// the user may delete (delete_url not empty) gets a red «Устгах» that asks first. A refused or failed delete shows its
+// message under the list; a successful one refetches the detail, so the row goes.
+function AttachmentList({
+  pk,
+  orderId,
+  attachments,
+}: {
+  pk: number;
+  orderId: number;
+  attachments: OrderDetailOut["attachments"];
+}) {
+  const remove = useDeleteOrderAttachment(pk, orderId);
+  const [failure, setFailure] = useState<string[]>([]);
+
+  const onDelete = async (name: string, deleteUrl: string) => {
+    const yes = await confirm(`«${name}» хавсралтыг устгах уу?`, { ok: "Устгах" });
+    if (!yes) return;
+    setFailure([]);
+    try {
+      const answer = await remove.mutateAsync({ deleteUrl });
+      if (!answer.ok) setFailure(answer.errors);
+    } catch {
+      setFailure([STALE_TEXT]);
+    }
+  };
+
+  return (
+    <>
+      <ul className="space-y-1">
+        {attachments.map((item) => (
+          <li key={item.url} className="flex flex-wrap items-baseline gap-x-2">
+            <a href={item.url} target="_blank" rel="noopener" className={LINK}>
+              {item.name}
+            </a>
+            <span className={`${GREY} text-xs`}>{item.meta}</span>
+            {item.delete_url ? (
+              <button
+                type="button"
+                className="text-xs text-red-700 hover:underline"
+                onClick={() => void onDelete(item.name, item.delete_url)}
+              >
+                Устгах
+              </button>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+      {failure.length > 0 ? <p className="mt-1 text-xs text-red-700">{failure.join(" ")}</p> : null}
     </>
   );
 }

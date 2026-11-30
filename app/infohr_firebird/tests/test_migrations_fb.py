@@ -184,8 +184,10 @@ LATER_MIGRATIONS = {
         "0013_companysettings_report_corrections",
         "0014_order_state_default",  # D-083: an order is registered by default
         "0015_number_pending_orders",  # D-083: pending orders numbered once, none left
+        "0016_profile_change_request_and_approval_fields",  # spec own-info-edit
+        "0017_orderattachment",  # order attachments: the OrderAttachment table
     ],
-    "accounts": ["0004_sign_orders"],
+    "accounts": ["0004_sign_orders", "0005_attach_order_files"],
     "assistant": ["0003_helpquestion_tokens", "0004_governed_sql_log", "0005_verifiedquery"],
 }
 
@@ -233,6 +235,8 @@ def test_firebird_sets_have_the_second_migrations() -> None:
         "0013_companysettings_report_corrections",
         "0014_order_state_default",
         "0015_number_pending_orders",
+        "0016_profile_change_request_and_approval_fields",
+        "0017_orderattachment",
     ]
     assert data["names"]["checklists"] == ["0001_initial", "0002_emulated_unique", "0003_seed"]
     assert data["names"]["assistant"] == [

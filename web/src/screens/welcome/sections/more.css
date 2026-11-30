@@ -31,6 +31,13 @@
   }
 }
 
+/* An odd last item spans both columns, so it never sits alone beside an empty cell. */
+@media (min-width: 768px) {
+  .welcome .w-more-card:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
 .welcome .w-more-card {
   display: grid;
   gap: 8px;
@@ -49,9 +56,9 @@
 }
 
 .welcome .w-more-card-text {
-  max-width: 52ch;
+  max-width: 60ch;
   margin: 0;
   color: var(--w-muted);
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.55;
 }

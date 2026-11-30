@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { MeOut } from "../../api/me";
+import { AppLink } from "../../lib/AppLink";
 import { LeaveRequestModal } from "../leaveRequests/LeaveRequestModal";
 
 // The header card of `me.html`: the photo (or the gradient initial), the name, the job lines and «Чөлөө хүсэх». The
@@ -52,6 +53,12 @@ export function MeHeader({
           Чөлөө хүсэх
         </button>
       ) : null}
+      {/* The own record's Personal tab, where the owner edits personal details (the employee page's #personal). */}
+      <p className="mt-3 text-center">
+        <AppLink to={`/employees/${employee.id}/#personal`} className="text-sm text-violet-700 hover:underline">
+          Мэдээллээ засах
+        </AppLink>
+      </p>
       {requesting ? <LeaveRequestModal onClose={() => setRequesting(false)} /> : null}
     </section>
   );

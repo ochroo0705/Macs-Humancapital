@@ -66,7 +66,8 @@ export function HrPopup({ pk, target, open, onClose }: HrPopupProps) {
   // The one dirty flag: typed or chosen at any time since this pop-up opened (the same rule as CorrectionModal).
   const [typed, setTyped] = useState(false);
   const dirty = typed;
-  const [file, setFile] = useState<File | null>(null);
+  // The chosen files of the upload box (several for an order upload; one for any other file box).
+  const [files, setFiles] = useState<File[]>([]);
   const [errors, setErrors] = useState<Record<string, string[]>>({});
   const [formErrors, setFormErrors] = useState<string[]>([]);
   const [pending, setPending] = useState(false);
@@ -100,16 +101,16 @@ export function HrPopup({ pk, target, open, onClose }: HrPopupProps) {
     setTyped(true);
     dropError(name);
   };
-  const onFileChange = (name: string, chosen: File | null) => {
-    setFile(chosen);
+  const onFileChange = (name: string, chosen: File[]) => {
+    setFiles(chosen);
     setTyped(true);
     dropError(name);
   };
 
   // Sends the pop-up's own request: the order edit, the order cancel and the event cancel post the boxes; the upload
-  // posts the chosen file.
+  // posts the chosen files.
   const send = (): Promise<HrPopupResultOut> => {
-    if (target.kind === "order-upload") return submitUpload.mutateAsync({ file });
+    if (target.kind === "order-upload") return submitUpload.mutateAsync({ files });
     const body = { values: toPostValues(fields, values.values) };
     if (target.kind === "order-edit") return submitEdit.mutateAsync(body);
     if (target.kind === "order-cancel") return submitOrderCancel.mutateAsync(body);
@@ -189,13 +190,14 @@ export function HrPopup({ pk, target, open, onClose }: HrPopupProps) {
                       <input
                         type="file"
                         name={item.name}
+                        multiple={target.kind === "order-upload"}
                         aria-invalid={itemErrors.length > 0 || undefined}
                         className="sr-only"
-                        onChange={(event) => onFileChange(item.name, event.target.files?.[0] ?? null)}
+                        onChange={(event) => onFileChange(item.name, Array.from(event.target.files ?? []))}
                       />
                     </span>
                     <span data-file-name="" className="ml-2 text-xs text-slate-500">
-                      {file?.name ?? ""}
+                      {files.map((chosen) => chosen.name).join(", ")}
                     </span>
                     {itemErrors.map((message, i) => (
                       <span key={i} className="text-xs text-red-600">

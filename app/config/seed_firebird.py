@@ -28,17 +28,18 @@ from datetime import date
 from decimal import Decimal
 from typing import Any
 
-# --- accounts (accounts 0002, 0003 names, 0008 view_audit, 0009 Auditor, 0013 sign_orders) -----
+# --- accounts (accounts 0002, 0003 names, 0008 view_audit, 0009 Auditor, 0013 sign_orders, 0014 attach_order_files)
 ACCOUNT_PERMISSIONS = {
     "approve_leave": "Чөлөө, амралт батлах",
     "issue_orders": "Тушаал гаргах / баталгаажуулах",
     "export_lists": "Жагсаалтыг Excel рүү гаргах",
     "view_audit": "Үйл ажиллагааны бүртгэл харах",
     "sign_orders": "Тушаалд дэлгэц дээр гарын үсэг зурах",
+    "attach_order_files": "Тушаалд файл хавсаргах",
 }
 ACCOUNT_GROUPS = {
     "Admin": tuple(ACCOUNT_PERMISSIONS),
-    "HR": ("approve_leave", "issue_orders", "export_lists"),
+    "HR": ("approve_leave", "issue_orders", "export_lists", "attach_order_files"),
     "Accountant": ("export_lists",),
     "Employee": (),
     "Auditor": ("view_audit",),

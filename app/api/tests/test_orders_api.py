@@ -18,7 +18,7 @@ from django.contrib.auth.models import Group, Permission
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
 from django.utils import timezone
-from employees.models import Employee, HrOrder, OrderSigning, OrderState
+from employees.models import Employee, HrOrder, OrderAttachment, OrderSigning, OrderState
 from employees.services import events, history, macs_writes, order_docs, order_popups, order_signing, orders
 from employees.tests.conftest import hire_values
 from employees.tests.helpers import next_order_number, record_signed
@@ -32,11 +32,10 @@ pytestmark = pytest.mark.django_db
 PASSWORD = "x-long-pass-123"  # noqa: S105
 NOT_FOUND = "Хуудас олдсонгүй"
 FORBIDDEN = "Хандах эрх байхгүй."
-UPLOAD_TITLE = "Гарын үсэгтэй файл хавсаргах"
+UPLOAD_TITLE = "Файл хавсаргах"
 EDIT_HINT = "Дугаарыг автоматаар санал болгосон, шаардлагатай бол өөрчилнө үү."
 PDF = b"%PDF-1.4\n%test\n"
 TXT_REFUSED = "Зөвхөн PDF, JPG эсвэл PNG файл оруулна уу."
-SIGNED_REFUSED = "Зөвхөн бүртгэсэн тушаалд гарын үсэгтэй файл хавсаргана."
 
 
 def _user(name: str, group: str) -> User:
@@ -241,7 +240,7 @@ def test_edit_without_manage_403(hired: Employee, accountant: User) -> None:
 # --- The upload pop-up ---
 
 
-def test_upload_get_is_multipart_with_file_field(hired: Employee, hr_user: User) -> None:
+def test_upload_get_is_multipart_with_files_field(hired: Employee, hr_user: User) -> None:
     order = _hire_order(hired)
 
     response = _client(hr_user).get(_url(hired, order, "upload"))
@@ -249,32 +248,44 @@ def test_upload_get_is_multipart_with_file_field(hired: Employee, hr_user: User)
     assert response.status_code == 200, response.content
     body = response.json()
     assert body["title"] == UPLOAD_TITLE and body["multipart"] is True
-    assert [field["name"] for field in body["fields"]] == ["file"]
+    assert [field["name"] for field in body["fields"]] == ["files"]
 
 
-def test_upload_post_ok_attaches(hired: Employee, hr_user: User, order_root: Path) -> None:
+def test_upload_post_ok_attaches_without_signing(hired: Employee, hr_user: User, order_root: Path) -> None:
     order = _hire_order(hired)
     scan = SimpleUploadedFile("order.pdf", PDF, content_type="application/pdf")
 
-    response = _client(hr_user).post(_url(hired, order, "upload"), {"file": scan})
+    response = _client(hr_user).post(_url(hired, order, "upload"), {"files": scan})
 
     assert response.status_code == 200, response.content
     assert response.json() == {"ok": True, "field_errors": {}, "form_errors": []}
     order.refresh_from_db()
-    assert order.state == OrderState.SIGNED
-    assert order.file.name and (order_root / order.file.name).read_bytes().startswith(b"%PDF-")
+    assert order.state == OrderState.REGISTERED and not order.file
+    assert order.attachments.count() == 1
+
+
+def test_upload_several_files_ok_attaches_all(hired: Employee, hr_user: User, order_root: Path) -> None:
+    order = _hire_order(hired)
+    files = [SimpleUploadedFile("a.pdf", PDF), SimpleUploadedFile("b.pdf", PDF)]
+
+    response = _client(hr_user).post(_url(hired, order, "upload"), {"files": files})
+
+    assert response.status_code == 200, response.content
+    assert response.json()["ok"] is True
+    assert order.attachments.count() == 2
 
 
 def test_upload_wrong_type_ok_false_with_message(hired: Employee, hr_user: User, order_root: Path) -> None:
     order = _hire_order(hired)
     note = SimpleUploadedFile("note.txt", b"hello text", content_type="text/plain")
 
-    response = _client(hr_user).post(_url(hired, order, "upload"), {"file": note})
+    response = _client(hr_user).post(_url(hired, order, "upload"), {"files": note})
 
     assert response.status_code == 200, response.content
-    assert response.json() == {"ok": False, "field_errors": {"file": [TXT_REFUSED]}, "form_errors": []}
+    assert response.json() == {"ok": False, "field_errors": {"files": [TXT_REFUSED]}, "form_errors": []}
     order.refresh_from_db()
     assert order.state == OrderState.REGISTERED and not order.file
+    assert order.attachments.count() == 0
     assert not any(order_root.rglob("*.txt"))
 
 
@@ -285,24 +296,33 @@ def test_upload_missing_file_ok_false(hired: Employee, hr_user: User, order_root
 
     assert response.status_code == 200, response.content
     body = response.json()
-    assert body["ok"] is False and list(body["field_errors"]) == ["file"]
-    assert body["field_errors"]["file"]
+    assert body["ok"] is False and list(body["field_errors"]) == ["files"]
+    assert body["field_errors"]["files"]
     order.refresh_from_db()
     assert order.state == OrderState.REGISTERED and not order.file
 
 
-def test_upload_to_signed_order_is_form_error(hired: Employee, hr_user: User, order_root: Path) -> None:
-    """The pop-up does not check the state (GET shows it); the service refuses at the save, as a form message."""
+def test_upload_to_signed_order_attaches_and_stays_signed(hired: Employee, hr_user: User, order_root: Path) -> None:
     order = _hire_order(hired)
     HrOrder.objects.filter(pk=order.pk).update(state=OrderState.SIGNED)
     scan = SimpleUploadedFile("order.pdf", PDF, content_type="application/pdf")
 
-    response = _client(hr_user).post(_url(hired, order, "upload"), {"file": scan})
+    response = _client(hr_user).post(_url(hired, order, "upload"), {"files": scan})
 
     assert response.status_code == 200, response.content
-    assert response.json() == {"ok": False, "field_errors": {}, "form_errors": [SIGNED_REFUSED]}
+    assert response.json()["ok"] is True
     order.refresh_from_db()
-    assert not order.file and order.state == OrderState.SIGNED
+    assert order.state == OrderState.SIGNED and order.attachments.count() == 1
+
+
+def test_upload_to_cancelled_order_is_404(hired: Employee, hr_user: User, order_root: Path) -> None:
+    order = _hire_order(hired)
+    HrOrder.objects.filter(pk=order.pk).update(state=OrderState.CANCELLED)
+    scan = SimpleUploadedFile("order.pdf", PDF, content_type="application/pdf")
+
+    response = _client(hr_user).post(_url(hired, order, "upload"), {"files": scan})
+
+    assert response.status_code == 404, response.content
 
 
 # --- The history ---
@@ -533,9 +553,9 @@ def test_detail_signing_block_has_image_url(hired: Employee, hr_user: User) -> N
 @pytest.mark.parametrize(
     ("state", "who", "word", "upload", "edit", "cancel"),
     [
-        (OrderState.PENDING, "hr", True, False, True, False),
+        (OrderState.PENDING, "hr", True, True, True, False),
         (OrderState.REGISTERED, "hr", True, True, True, True),
-        (OrderState.SIGNED, "hr", True, False, False, False),
+        (OrderState.SIGNED, "hr", True, True, False, False),
         (OrderState.CANCELLED, "hr", False, False, False, False),
         (OrderState.PENDING, "readonly", False, False, False, False),
         (OrderState.REGISTERED, "readonly", False, False, False, False),
@@ -567,6 +587,51 @@ def test_detail_actions_by_state_and_right(
     assert actions["cancel_order"] is cancel
     assert actions["cancel_event_id"] is None
     assert actions["sign"] is False  # HR has no sign switch, and a hire order shows a salary
+
+
+def test_detail_attachments_list_urls_and_uploader_meta(hired: Employee, hr_user: User, order_root: Path) -> None:
+    change = _promotion(hired, hr_user, _future(), "16")
+    attachment = orders.add_attachment(
+        change, SimpleUploadedFile("annex.pdf", PDF, content_type="application/pdf"), by=hr_user
+    )
+    attachment.refresh_from_db()
+
+    body = _client(hr_user).get(_detail_url(hired, change)).json()
+
+    when = timezone.localtime(attachment.uploaded_at).strftime("%Y-%m-%d %H:%M")
+    assert body["attachments"] == [
+        {
+            "name": "annex.pdf",
+            "meta": f"{hr_user.get_full_name() or hr_user.username} · {when}",
+            "url": _url(hired, change, f"attachments/{attachment.pk}"),
+            "delete_url": _url(hired, change, f"attachments/{attachment.pk}/delete"),
+        }
+    ]
+
+
+def test_detail_attachment_delete_url_empty_without_the_switch(
+    hired: Employee, hr_user: User, accountant: User, order_root: Path
+) -> None:
+    change = _promotion(hired, hr_user, _future(), "16")
+    orders.add_attachment(change, SimpleUploadedFile("annex.pdf", PDF, content_type="application/pdf"), by=hr_user)
+
+    body = _client(accountant).get(_detail_url(hired, change)).json()
+
+    assert len(body["attachments"]) == 1
+    assert body["attachments"][0]["url"] == _url(hired, change, f"attachments/{change.attachments.get().pk}")
+    assert body["attachments"][0]["delete_url"] == ""
+    assert body["actions"]["upload"] is False
+
+
+def test_detail_attachments_empty_for_hire_order_without_salary_right(
+    hired: Employee, hr_user: User, order_root: Path
+) -> None:
+    order = _hire_order(hired)
+    orders.add_attachment(order, SimpleUploadedFile("annex.pdf", PDF, content_type="application/pdf"), by=hr_user)
+
+    body = _client(hr_user).get(_detail_url(hired, order)).json()
+
+    assert body["attachments"] == []
 
 
 def test_detail_cancel_event_id_for_open_change(hired: Employee, hr_user: User) -> None:
@@ -904,3 +969,47 @@ def test_cancel_and_sign_404_for_employee_outside_scope(hired: Employee, hr_user
         assert response.json()["form_errors"] == [NOT_FOUND]
     order.refresh_from_db()
     assert order.state == OrderState.REGISTERED
+
+
+def _attach(order: HrOrder, by: User, name: str = "annex.pdf") -> OrderAttachment:
+    return orders.add_attachment(order, SimpleUploadedFile(name, PDF, content_type="application/pdf"), by=by)
+
+
+def _manager_without_attach_switch(name: str) -> User:
+    """Manages employees but holds no attach switch: the switch is the only thing missing."""
+    user = _user(name, roles.ACCOUNTANT)
+    user.user_permissions.add(Permission.objects.get(codename="manage_employees", content_type__app_label="macs"))
+    return User.objects.get(pk=user.pk)
+
+
+def test_delete_attachment_needs_attach_switch(hired: Employee, hr_user: User, order_root: Path) -> None:
+    order = _hire_order(hired)
+    attachment = _attach(order, hr_user)
+    user = _manager_without_attach_switch("orders_api_no_switch")
+    url = _url(hired, order, f"attachments/{attachment.pk}/delete")
+
+    refused = _client(user).post(url)
+
+    assert refused.status_code == 403 and refused.json()["code"] == "forbidden"
+    assert order.attachments.filter(pk=attachment.pk).exists()
+
+    user.user_permissions.add(Permission.objects.get(codename="attach_order_files", content_type__app_label="accounts"))
+    response = _client(User.objects.get(pk=user.pk)).post(url)
+
+    assert response.status_code == 200, response.content
+    assert response.json() == {"ok": True, "errors": []}
+    assert not order.attachments.filter(pk=attachment.pk).exists()
+    assert order.activity.filter(message__contains="хавсралт устгасан: annex.pdf").exists()
+
+
+def test_delete_foreign_or_missing_attachment_is_404(hired: Employee, other: Employee, hr_user: User) -> None:
+    own_order = _hire_order(hired)
+    foreign = _attach(_hire_order(other), hr_user, name="other.pdf")
+    client = _client(hr_user)
+
+    foreign_response = client.post(_url(hired, own_order, f"attachments/{foreign.pk}/delete"))
+    missing_response = client.post(_url(hired, own_order, "attachments/999999/delete"))
+
+    assert foreign_response.status_code == 404
+    assert missing_response.status_code == 404
+    assert _hire_order(other).attachments.filter(pk=foreign.pk).exists()

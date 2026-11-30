@@ -19,6 +19,7 @@ def build(user: User, employee: Employee, order: HrOrder) -> dict[str, Any]:
     siblings = list(employee.hr_orders.order_by("-date", "-pk"))
     job = order_docs.build_context(order, user)  # department and position as the order document shows them
     event = order.event
+    can_open_scan = access.can_open_order_scan(user, order)
     return {
         "can_sign": access.can_sign_orders(user, order)
         and order.state == OrderState.REGISTERED
@@ -32,7 +33,10 @@ def build(user: User, employee: Employee, order: HrOrder) -> dict[str, Any]:
         "employee": employee,
         "order": order,
         "can_manage": can_manage,
-        "can_open_scan": access.can_open_order_scan(user, order),
+        "can_open_scan": can_open_scan,
+        # The extra files (the attach switch, and not cancelled): attaching never changes the state.
+        "attachments": list(order.attachments.select_related("uploaded_by")) if can_open_scan else [],
+        "can_attach": access.can_attach_order_files(user) and order.state != OrderState.CANCELLED,
         "links": orders.cancellation_links(siblings)[order.pk],
         "entries": order.activity.select_related("by").order_by("-at", "-id"),
         "department": job["department"],

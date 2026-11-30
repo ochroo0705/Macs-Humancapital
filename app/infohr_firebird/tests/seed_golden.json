@@ -157,6 +157,7 @@
     ],
     "Admin": [
       "accounts.approve_leave",
+      "accounts.attach_order_files",
       "accounts.export_lists",
       "accounts.issue_orders",
       "accounts.sign_orders",
@@ -192,6 +193,7 @@
     ],
     "HR": [
       "accounts.approve_leave",
+      "accounts.attach_order_files",
       "accounts.export_lists",
       "accounts.issue_orders",
       "employees.manage_position_slots",
@@ -210,6 +212,7 @@
     "accounts.add_systemlogentry": "Can add Системийн бүртгэл",
     "accounts.add_user": "Can add user",
     "accounts.approve_leave": "Чөлөө, амралт батлах",
+    "accounts.attach_order_files": "Тушаалд файл хавсаргах",
     "accounts.change_accessscope": "Can change Үзэх хүрээ",
     "accounts.change_systemlogentry": "Can change Системийн бүртгэл",
     "accounts.change_user": "Can change user",

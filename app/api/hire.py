@@ -22,6 +22,7 @@ from datetime import datetime
 from typing import Any
 
 from accounts.models import User
+from django import forms as django_forms
 from django.contrib import messages as flash
 from django.core.exceptions import NON_FIELD_ERRORS, PermissionDenied
 from django.forms import BaseForm
@@ -313,6 +314,37 @@ def _section_names(forms: dict[str, BaseForm | None], refs: tuple[str, ...]) -> 
     return names
 
 
+REQUIRED_HEADING = "Заавал бөглөх"
+
+
+def _required_names(forms: dict[str, BaseForm | None]) -> set[str]:
+    """HTML names of the boxes the person must fill. A checkbox and the photo never count (the same rule as the tab
+    badges); the order block keeps its own section."""
+    names: set[str] = set()
+    for key, form in forms.items():
+        if form is None or key == "order":
+            continue
+        for field_name, field in form.fields.items():
+            if field.required and not isinstance(field, (django_forms.BooleanField, django_forms.FileField)):
+                names.add(str(form[field_name].html_name))
+    return names
+
+
+def _gather_required(tabs: list[dict[str, Any]], required: set[str]) -> None:
+    """Moves every required box into one first section of the basic tab (in the order the layout met them), so the
+    person fills them in one place; the sections they leave are shortened, or dropped when nothing is left."""
+    gathered: list[str] = []
+    for tab in tabs:
+        for section in tab["sections"]:
+            if section["kind"] != "fields":
+                continue
+            gathered.extend(name for name in section["names"] if name in required)
+            section["names"] = [name for name in section["names"] if name not in required]
+        tab["sections"] = [s for s in tab["sections"] if s["kind"] != "fields" or s["names"]]
+    if gathered and tabs and tabs[0]["key"] == "basic":
+        tabs[0]["sections"].insert(0, {"heading": REQUIRED_HEADING, "kind": "fields", "names": gathered, "note": ""})
+
+
 def _tabs(page: hire_page.HirePage) -> list[dict[str, Any]]:
     forms = _forms(page)
     tabs: list[dict[str, Any]] = []
@@ -326,6 +358,7 @@ def _tabs(page: hire_page.HirePage) -> list[dict[str, Any]]:
             note = order_note(page.order_form) if kind == "order" and page.order_form is not None else ""
             shown.append({"heading": heading, "kind": kind, "names": _section_names(forms, refs), "note": note})
         tabs.append({"key": key, "label": label, "sections": shown})
+    _gather_required(tabs, _required_names(forms))
     return tabs
 
 

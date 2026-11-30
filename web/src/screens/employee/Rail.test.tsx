@@ -1,8 +1,44 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router";
 import type { EmployeeHeadOut } from "../../api/employee";
 import { Rail } from "./Rail";
+
+// fetch is stubbed before the api client is imported (openapi-fetch captures fetch when it is created), as in
+// WorkSection.test.tsx. The rail's reporting line is the only request; any other URL is a test bug.
+const h = vi.hoisted(() => {
+  const fetchMock = vi.fn();
+  const NativeRequest = globalThis.Request;
+  vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => fetchMock(input, init));
+  vi.stubGlobal(
+    "Request",
+    class extends NativeRequest {
+      constructor(input: RequestInfo | URL, init?: RequestInit) {
+        super(typeof input === "string" ? new URL(input, window.location.origin) : input, init);
+      }
+    },
+  );
+  return { fetchMock };
+});
+const fetchMock = h.fetchMock;
+
+// The chain of managers for the employee: none above, so the tree shows only the employee.
+function reportingLine() {
+  const employee = {
+    pk: 1,
+    full_name: "Бат Болд",
+    given_initial: "ББ",
+    photo_url: "",
+    photo_srcset: "",
+    position: "Мэргэжилтэн",
+    department: "Хүний нөөц",
+    work_phone: "",
+    email: "",
+    until: "",
+  };
+  return { day: "", employee, levels: [] };
+}
 
 // A header as the API sends it. Only the fields the rail reads matter; the rest is filled so the shape is complete.
 function head(overrides: Partial<EmployeeHeadOut> = {}): EmployeeHeadOut {
@@ -48,10 +84,13 @@ function head(overrides: Partial<EmployeeHeadOut> = {}): EmployeeHeadOut {
 
 // The rail renders links through the router (AppLink), so every render needs a Router.
 function renderRail(h: EmployeeHeadOut, active?: string) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <MemoryRouter>
-      <Rail head={h} active={active} />
-    </MemoryRouter>,
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <Rail head={h} active={active} />
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
 }
 
@@ -64,6 +103,14 @@ function factValue(label: string): HTMLElement {
 beforeEach(() => {
   // No Django origin unless a test sets one, so paths are left as sent.
   vi.stubEnv("VITE_LEGACY_ORIGIN", "");
+  fetchMock.mockReset();
+  fetchMock.mockImplementation(async (input: unknown) => {
+    const request = input as Request;
+    if (request.method === "GET" && new URL(request.url).pathname.endsWith("/reporting-line")) {
+      return new Response(JSON.stringify(reportingLine()), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    throw new Error(`unexpected request ${request.method} ${request.url}`);
+  });
 });
 
 afterEach(() => {
@@ -161,6 +208,19 @@ describe("Rail", () => {
     expect(link?.className).toContain("bg-violet-50");
     const work = screen.getByText("Ажил").closest("a");
     expect(work?.getAttribute("aria-current")).toBeNull();
+  });
+});
+
+describe("Rail reporting line", () => {
+  it("shows the reporting line region for the head's pk inside the rail", async () => {
+    const { container } = renderRail(head({ pk: 1 }));
+    const rail = container.querySelector("#emp-rail") as HTMLElement;
+    expect(rail).not.toBeNull();
+    expect(await within(rail).findByRole("region", { name: "Удирдлагын шат" })).toBeTruthy();
+    const asked = fetchMock.mock.calls.some((call) =>
+      new URL((call[0] as Request).url).pathname.endsWith("/api/v1/employees/1/reporting-line"),
+    );
+    expect(asked).toBe(true);
   });
 });
 

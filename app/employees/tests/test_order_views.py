@@ -5,8 +5,11 @@ from typing import Any
 
 import pytest
 from accounts.models import User
+from django.contrib.auth.models import Group, Permission
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.template.loader import render_to_string
 from django.test import Client
+from django.urls import reverse
 from macs.models import Command
 
 from employees.models import CompanySettings, Employee, EventType, HrOrder, OrderState
@@ -130,10 +133,18 @@ def test_edit_duplicate_number_shows_error(hr: Client, hired: Employee, actor: U
     assert response.status_code == 200 and "аль хэдийн ашиглагдсан" in response.content.decode()
 
 
-def test_upload_signs_order(hr: Client, hired: Employee, actor: User) -> None:
+def test_upload_attaches_file_without_signing(hr: Client, hired: Employee, actor: User) -> None:
     order = registered_hire(hired, actor)
     scan = SimpleUploadedFile("scan.pdf", PDF, content_type="application/pdf")
-    assert hr.post(edit_url(hired, order, "upload/"), {"file": scan}).status_code == 204
+    assert hr.post(edit_url(hired, order, "upload/"), {"files": scan}).status_code == 204
+    order.refresh_from_db()
+    assert order.state == OrderState.REGISTERED and not order.file
+    assert order.attachments.count() == 1
+
+
+def test_scan_signed_order_download(hr: Client, hired: Employee, actor: User) -> None:
+    order = registered_hire(hired, actor)
+    orders.attach_signed_file(order, SimpleUploadedFile("scan.pdf", PDF, content_type="application/pdf"), by=actor)
     order.refresh_from_db()
     assert order.state == OrderState.SIGNED and order.file
     assert hr.get(edit_url(hired, order, "file/")).status_code == 403  # a hire scan shows the salary (OQ-080)
@@ -149,7 +160,7 @@ def test_upload_signs_order(hr: Client, hired: Employee, actor: User) -> None:
 )
 def test_upload_rejects_wrong_content(hr: Client, hired: Employee, actor: User, name: str, content: bytes) -> None:
     order = registered_hire(hired, actor)
-    response = hr.post(edit_url(hired, order, "upload/"), {"file": SimpleUploadedFile(name, content)})
+    response = hr.post(edit_url(hired, order, "upload/"), {"files": SimpleUploadedFile(name, content)})
     assert response.status_code == 200
     order.refresh_from_db()
     assert order.state == OrderState.REGISTERED
@@ -159,18 +170,19 @@ def test_upload_rejects_big_file(hr: Client, hired: Employee, actor: User, setti
     settings.ORDER_FILE_MAX_MB = 1
     order = registered_hire(hired, actor)
     big = SimpleUploadedFile("a.pdf", PDF + b"0" * (1024 * 1024))
-    response = hr.post(edit_url(hired, order, "upload/"), {"file": big})
+    response = hr.post(edit_url(hired, order, "upload/"), {"files": big})
     assert response.status_code == 200 and "хэт том" in response.content.decode()
     order.refresh_from_db()
     assert order.state == OrderState.REGISTERED
 
 
-def test_upload_legacy_pending_order_refused(hr: Client, hired: Employee) -> None:
+def test_upload_legacy_pending_order_keeps_state(hr: Client, hired: Employee) -> None:
+    # attachments are allowed in every state but cancelled; attaching does not change the state
     order = legacy_pending_hire(hired)
-    response = hr.post(edit_url(hired, order, "upload/"), {"file": SimpleUploadedFile("a.pdf", PDF)})
-    assert response.status_code == 200
+    response = hr.post(edit_url(hired, order, "upload/"), {"files": SimpleUploadedFile("a.pdf", PDF)})
+    assert response.status_code == 204
     order.refresh_from_db()
-    assert order.state == OrderState.PENDING
+    assert order.state == OrderState.PENDING and order.attachments.count() == 1
 
 
 def test_signed_order_cannot_be_edited(hr: Client, hired: Employee, actor: User) -> None:
@@ -326,3 +338,124 @@ def test_suggest_button_is_on_the_change_form_and_the_edit_pop_up(hr: Client, hi
     ):
         assert body.count("data-order-suggest=") == 1 and "/employees/orders/suggest/" in body
     assert "data-order-suggest=" not in hr.get(url(hired, "leave_start")).content.decode()
+
+
+# --- the order pop-up: attachments list and attach button, the employee page menu (Task 5) ---------------------
+
+
+def _hr_without_switch(client: Client, name: str) -> User:
+    """An HR user whose group no longer carries the attach switch (the change lasts for this test only)."""
+    group = Group.objects.get(name="HR")
+    group.permissions.remove(Permission.objects.get(codename="attach_order_files", content_type__app_label="accounts"))
+    return login_as(client, "HR", name)
+
+
+def _attach_url(emp: Employee, order: HrOrder) -> str:
+    return edit_url(emp, order, "upload/")
+
+
+def _detail(client: Client, emp: Employee, order: HrOrder) -> str:
+    return client.get(edit_url(emp, order, "detail/")).content.decode()
+
+
+def test_detail_shows_attach_button_on_signed_order_with_switch(hr: Client, hired: Employee, actor: User) -> None:
+    order = registered_hire(hired, actor)
+    orders.attach_signed_file(order, SimpleUploadedFile("a.pdf", PDF), by=actor)
+    assert _attach_url(hired, order) in _detail(hr, hired, order)
+
+
+def test_detail_hides_attach_button_without_switch(client: Client, hired: Employee, actor: User) -> None:
+    order = registered_hire(hired, actor)  # registered, so only the missing switch can hide the button
+    _hr_without_switch(client, "no_switch_detail")
+    response = client.get(edit_url(hired, order, "detail/"))
+    assert response.status_code == 200
+    assert _attach_url(hired, order) not in response.content.decode()
+
+
+def test_detail_lists_attachment_names(hr: Client, hired: Employee, actor: User) -> None:
+    hr.post(url(hired, "promotion"), promote_data(hired, **{"order-number": "77", "order-date": "2026-02-01"}))
+    order = order_of(hired)  # a change order: its scan is open to HR, so the attachments show
+    attached = orders.add_attachment(order, SimpleUploadedFile("havsralt-nomer.pdf", PDF), by=actor)
+    body = _detail(hr, hired, order)
+    assert "Хавсралтууд" in body and "havsralt-nomer.pdf" in body
+    assert f"/order/{order.pk}/attachment/{attached.pk}/" in body
+    delete = edit_url(hired, order, f"attachment/{attached.pk}/delete/")
+    assert f'action="{delete}"' in body  # HR may remove it
+    start = body.rindex("<form", 0, body.index(f'action="{delete}"'))
+    form_tag = body[start : body.index(">", start)]
+    assert 'method="post"' in form_tag and "hx-" not in form_tag  # a plain POST; the in-app dialog asks first
+    assert 'data-confirm="«havsralt-nomer.pdf» хавсралтыг устгах уу?"' in body and 'data-confirm-ok="Устгах"' in body
+    assert "hx-confirm" not in body  # the in-app dialog asks, not the browser's box (UI_RULES §4)
+
+
+def test_detail_hides_attachment_delete_without_switch(hr: Client, hired: Employee, actor: User) -> None:
+    hr.post(url(hired, "promotion"), promote_data(hired, **{"order-number": "78", "order-date": "2026-02-01"}))
+    order = order_of(hired)
+    attached = orders.add_attachment(order, SimpleUploadedFile("keep-annex.pdf", PDF), by=actor)
+    _hr_without_switch(hr, "no_switch_delete")
+    body = _detail(hr, hired, order)
+    assert "keep-annex.pdf" in body  # still listed
+    assert f"/attachment/{attached.pk}/delete/" not in body  # but not removable
+
+
+def _removable_attachment(hr: Client, hired: Employee, actor: User, name: str, number: str) -> tuple[HrOrder, Any]:
+    """A change order with one extra file that HR may remove."""
+    hr.post(url(hired, "promotion"), promote_data(hired, **{"order-number": number, "order-date": "2026-02-01"}))
+    order = order_of(hired)
+    return order, orders.add_attachment(order, SimpleUploadedFile(name, PDF), by=actor)
+
+
+def test_plain_post_deletes_and_redirects_back(hr: Client, hired: Employee, actor: User) -> None:
+    order, attached = _removable_attachment(hr, hired, actor, "plain-del.pdf", "91")
+    referer = f"http://testserver/employees/{hired.pk}/"
+    response = hr.post(edit_url(hired, order, f"attachment/{attached.pk}/delete/"), HTTP_REFERER=referer)
+    assert response.status_code == 303
+    assert response["Location"] == referer
+    assert not order.attachments.filter(pk=attached.pk).exists()
+
+
+@pytest.mark.parametrize("referer", ["", "https://evil.example/phish"])
+def test_plain_post_falls_back_to_employee_page(hr: Client, hired: Employee, actor: User, referer: str) -> None:
+    order, attached = _removable_attachment(hr, hired, actor, "fallback-del.pdf", "92")
+    headers = {"HTTP_REFERER": referer} if referer else {}
+    response = hr.post(edit_url(hired, order, f"attachment/{attached.pk}/delete/"), **headers)
+    assert response.status_code == 303
+    assert response["Location"] == reverse("employees:detail", args=[hired.pk])
+    assert not order.attachments.filter(pk=attached.pk).exists()
+
+
+def test_htmx_post_deletes_and_refreshes(hr: Client, hired: Employee, actor: User) -> None:
+    order, attached = _removable_attachment(hr, hired, actor, "htmx-del.pdf", "93")
+    response = hr.post(edit_url(hired, order, f"attachment/{attached.pk}/delete/"), HTTP_HX_REQUEST="true")
+    assert response.status_code == 204
+    assert response["HX-Refresh"] == "true"
+    assert not order.attachments.filter(pk=attached.pk).exists()
+
+
+def test_detail_hides_attachments_when_scan_not_openable(hr: Client, hired: Employee, actor: User) -> None:
+    order = registered_hire(hired, actor)  # a hire order: its scans need macs.view_salary, HR has no such right
+    attached = orders.add_attachment(order, SimpleUploadedFile("secret-annex.pdf", PDF), by=actor)
+    body = _detail(hr, hired, order)
+    assert "Хавсралтууд" not in body and f"/attachment/{attached.pk}/" not in body
+    assert _attach_url(hired, order) in body  # attaching itself is still allowed
+
+
+def _order_row_html(emp: Employee, order: HrOrder, can_attach: bool) -> str:
+    """The «Бусад тушаал» partial with one row, as the Work tab gets it (the row context from detail_page)."""
+    row = {"order": order, "legacy": None, "cancels": [], "cancelled_by": None, "scan_ok": True}
+    return render_to_string(
+        "employees/_orders.html",
+        {"orders": [row], "employee": emp, "can_manage": True, "can_attach": can_attach},
+    )
+
+
+def test_order_row_menu_offers_attach_only_with_the_right(hired: Employee, actor: User) -> None:
+    order = registered_hire(hired, actor)
+    assert _attach_url(hired, order) in _order_row_html(hired, order, can_attach=True)
+    assert _attach_url(hired, order) not in _order_row_html(hired, order, can_attach=False)
+
+
+def test_order_row_menu_offers_no_attach_on_cancelled_order(hired: Employee, actor: User) -> None:
+    order = registered_hire(hired, actor)
+    order.state = OrderState.CANCELLED  # in memory only: the partial reads the state it is given
+    assert _attach_url(hired, order) not in _order_row_html(hired, order, can_attach=True)

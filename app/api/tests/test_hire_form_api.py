@@ -92,16 +92,32 @@ def test_hr_gets_four_tabs_in_django_order(salary_hr: User) -> None:
     assert [tab["key"] for tab in body["tabs"]] == ["basic", "personal", "salary", "login"]
     assert [tab["label"] for tab in body["tabs"]] == ["Үндсэн", "Хувийн", "Цалин, даатгал", "Нэвтрэх эрх"]
     basic = body["tabs"][0]["sections"]
-    assert basic[0]["heading"] == "Үндсэн мэдээлэл"
-    assert basic[0]["names"][:5] == ["family_name", "given_name", "clan_name", "register_no", "birth_date"]
-    assert [section["heading"] for section in basic][:2] == ["Үндсэн мэдээлэл", "Ажил, гэрээ"]
+    assert [section["heading"] for section in basic][:3] == ["Заавал бөглөх", "Үндсэн мэдээлэл", "Ажил, гэрээ"]
     assert body["title"] == "Ажилтан нэмэх"
 
 
-def test_job_section_starts_with_start_then_first_hire_date(salary_hr: User) -> None:
-    job = _body(salary_hr)["tabs"][0]["sections"][1]["names"]
+def test_basic_tab_starts_with_one_section_of_every_required_box(salary_hr: User) -> None:
+    body = _body(salary_hr)
+    required = body["tabs"][0]["sections"][0]
+    by_name = {field["name"]: field for field in body["fields"]}
 
-    assert job[:2] == ["start", "first_hire_date"]
+    assert required["heading"] == "Заавал бөглөх"
+    expected = {
+        name
+        for name, field in by_name.items()
+        if field["required"] and field["kind"] not in ("checkbox", "file") and not name.startswith("order-")
+    }
+    assert set(required["names"]) == expected
+    assert {"family_name", "register_no", "work_conditions", "start", "position", "department"} <= expected
+    # no required box is drawn a second time in another section
+    other = [n for tab in body["tabs"] for s in tab["sections"][1:] if s["kind"] == "fields" for n in s["names"]]
+    assert not set(other) & expected
+    assert len(required["names"]) == len(set(required["names"]))
+
+
+def test_job_section_keeps_the_optional_job_boxes_in_order(salary_hr: User) -> None:
+    job = next(s for s in _body(salary_hr)["tabs"][0]["sections"] if s["heading"] == "Ажил, гэрээ")["names"]
+
     assert job[-5:] == ["second_position", "office", "section", "job_type", "job_figure"]
 
 

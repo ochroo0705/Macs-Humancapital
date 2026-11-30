@@ -32,6 +32,8 @@ CONTEXT_KEYS = {
     "position",
     "change_rows",
     "editable",
+    "attachments",
+    "can_attach",
 }
 PAST = date(2026, 3, 1)
 

@@ -96,6 +96,23 @@ describe("AssistantMock", () => {
     const rows = container.querySelectorAll('[data-anim="assistant-row"]');
     expect(rows.length).toBe(assistantQa.rows.length);
   });
+
+  it("draws one bar per answer row, with the value and the surname as text", () => {
+    const { container } = render(<AssistantMock />);
+    const bars = container.querySelectorAll('[data-anim="assistant-bar"]');
+    expect(bars.length).toBe(assistantQa.rows.length);
+    const chart = container.querySelector('[data-anim="assistant-chart"]');
+    for (const row of assistantQa.rows) {
+      expect(chart?.textContent).toContain(row[2]);
+      expect(chart?.textContent).toContain(row[0].split(" ").slice(1).join(" "));
+    }
+  });
+
+  it("has a thinking line the timeline can fade in, hidden from assistive technology", () => {
+    const { container } = render(<AssistantMock />);
+    const thinking = container.querySelector('[data-anim="assistant-thinking"]');
+    expect(thinking?.getAttribute("aria-hidden")).toBe("true");
+  });
 });
 
 describe("sample data", () => {

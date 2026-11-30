@@ -23,17 +23,22 @@ from contextlib import contextmanager
 from typing import Any, cast
 
 from accounts.models import User
+from django import forms as django_forms
+from django.core.exceptions import PermissionDenied
+from django.db.models import Model
 from django.forms import BaseForm
 from django.forms import Form as DjangoForm
 from django.http import Http404, HttpRequest, HttpResponse, QueryDict
+from django.utils import timezone
 from django.utils.datastructures import MultiValueDict
-from employees import access, sections, stale
-from employees.forms import CreateLoginForm
+from employees import access, sections, self_edit, stale
+from employees.forms import CreateLoginForm, EmployeeForm
 from employees.models import Employee
-from employees.services import page_writes
+from employees.services import page_writes, profile_requests
 from employees.services import personal_writes as pw
 from employees.services.detail_page import needs_setup
 from employees.services.form_schema import describe_form, empty_lists, hidden_values
+from employees.services.profile_requests import ProfileRequestError
 from ninja import File, Form, Router, Schema
 from ninja.errors import HttpError
 from ninja.files import UploadedFile
@@ -66,12 +71,14 @@ class EmployeeWriteResultOut(Schema):
     loaded: str  # a fresh snapshot of the header/work/bank form on the stored employee
     si_loaded: str  # a fresh snapshot of the salary form on the stored employee, "" without the salary right
     tab: str  # on success the posted tab; on failure the tab that shows the first error
+    pending: list[str] = []  # an owner's save: the approval fields sent to HR as a profile request (not yet written)
 
 
 class EmployeeWriteSectionIn(Schema):
     values: dict[str, str]  # the section's fields by HTML name, as the page would post them
     resolve: dict[str, str] = {}  # a clash's choice by field name: "mine" or "theirs"
-    loaded: str  # the personal tab's `loaded` snapshot the page showed (stale check); required, missing is 400
+    # the personal tab's `loaded` snapshot (stale check); HR must send it (missing or empty: 400), an owner may omit it
+    loaded: str | None = None
 
 
 class EmployeeFormEmptyListOut(Schema):
@@ -93,6 +100,10 @@ class EmployeeWriteRowIn(Schema):
 
 class EmployeeWriteNoteIn(Schema):
     text: str  # a blank text (after the strip) writes nothing and still answers 204
+
+
+class ProfileRequestNoteIn(Schema):
+    note: str  # HR's reason for a rejection; a blank note answers ok false
 
 
 class EmployeeWriteLoginIn(Schema):
@@ -121,11 +132,18 @@ def _require_a_right(user: User) -> None:
         raise ApiError(403, [_FORBIDDEN], code="forbidden")
 
 
-def _require_personal(request: HttpRequest, pk: int) -> Employee:
-    """A personal-row route's scope: the employee the user may see (404), then the manage and personal rights (403)."""
+def _hr_personal(user: User, employee: Employee) -> bool:
+    """The HR rights a personal read or write needs: the manage right and the personal right on this employee."""
+    return access.can_manage(user) and access.can_view_personal(user, employee)
+
+
+def _require_personal(request: HttpRequest, pk: int, kind: str) -> Employee:
+    """A personal-row route's scope: the employee the user may see (404), then the HR rights (manage and personal) or
+    the owner's right to change this kind of own record (403 otherwise)."""
     user = _user(request)
     employee = _scoped_employee(user, pk)
-    if not (access.can_manage(user) and access.can_view_personal(user, employee)):
+    hr = access.can_manage(user) and access.can_view_personal(user, employee)
+    if not (hr or access.can_edit_own_kind(user, employee, kind)):
         raise ApiError(403, [_FORBIDDEN], code="forbidden")
     return employee
 
@@ -275,23 +293,47 @@ def employee_save(
 def employee_personal_section_save(
     request: HttpRequest, pk: int, section: str, payload: EmployeeWriteSectionIn
 ) -> dict[str, Any]:
-    """Save one section of the personal tab (the same save as the Django section form). Business outcomes answer
-    200 with the result; an unknown section is 404, a user without the manage and personal rights is 403."""
+    """Save one section of the personal tab (the same save as the Django section form). HR (manage and personal
+    rights) saves as before. The owner saves their own section: direct fields at once, approval fields as a profile
+    request (`pending` lists them). Business outcomes answer 200 with the result; an unknown section is 404, anyone
+    else is 403."""
     user = _user(request)
     employee = _scoped_employee(user, pk)
     if section not in sections.SECTIONS:
         raise HttpError(404, _NOT_FOUND)
-    if not (access.can_manage(user) and access.can_view_personal(user, employee)):
-        raise ApiError(403, [_FORBIDDEN], code="forbidden")
-    if not payload.loaded:
-        raise ApiError(400, [_STALE_FORM])
     post: QueryDict = QueryDict(mutable=True)
     for name, value in payload.values.items():
         post[name] = value
     for name, choice in payload.resolve.items():
         post[f"{stale.RESOLVE}{name}"] = choice
-    post[stale.LOADED] = payload.loaded
-    result = page_writes.save_section(user, employee, section, post)
+    if access.can_manage(user) and access.can_view_personal(user, employee):
+        if payload.loaded is None:  # the key is absent: the same 400 the required field gave before
+            raise ApiError(400, [], field_errors={stale.LOADED: ["Field required"]})
+        if not payload.loaded:
+            raise ApiError(400, [_STALE_FORM])
+        post[stale.LOADED] = payload.loaded
+        result = page_writes.save_section(user, employee, section, post)
+    elif access.can_edit_own(user, employee):
+        # A direct field is written at once, so its save needs the snapshot it was shown (the HR branch's rule).
+        # Approval fields only become requests and may come without it.
+        approval = self_edit.approval_fields()
+        direct = [
+            name
+            for name in sections.SECTIONS[section]
+            if name in payload.values and self_edit.field_tier(name, approval) == "direct"
+        ]
+        if direct and payload.loaded is None:
+            raise ApiError(400, [], field_errors={stale.LOADED: ["Field required"]})
+        if direct and not payload.loaded:
+            raise ApiError(400, [_STALE_FORM])
+        if payload.loaded:
+            post[stale.LOADED] = payload.loaded
+        try:
+            result = page_writes.save_own_section(user, employee, section, post)
+        except PermissionDenied:
+            raise ApiError(403, [_FORBIDDEN], code="forbidden") from None
+    else:
+        raise ApiError(403, [_FORBIDDEN], code="forbidden")
     return {
         "ok": result.ok,
         "field_errors": result.field_errors,
@@ -300,7 +342,131 @@ def employee_personal_section_save(
         "loaded": result.loaded,
         "si_loaded": "",  # a section save does not touch the salary form
         "tab": result.tab,
+        "pending": list(result.pending),
     }
+
+
+class ProfileRequestItemOut(Schema):
+    name: str  # the form's field name
+    label: str  # the field's label on the employee form
+    old: str  # the stored value, as the user reads it
+    new: str  # the requested value, as the user reads it
+
+
+class ProfileRequestOut(Schema):
+    open: bool
+    id: int | None
+    requester: str
+    created: str
+    items: list[ProfileRequestItemOut]
+
+
+class ProfileRequestResultOut(Schema):
+    ok: bool
+    message: str  # the text the page shows; a refused action answers ok false with its text
+
+
+def _shown(field: django_forms.Field, raw: Any) -> str:
+    """A stored or requested value as the user reads it: a choice or a foreign key shows its label, never its code."""
+    if raw is None or raw is False or raw == "":
+        return ""
+    if isinstance(raw, Model):
+        return str(raw)
+    if isinstance(field, django_forms.ModelChoiceField):
+        found = field.queryset.filter(pk=raw).first()
+        return str(found) if found is not None else str(raw)
+    if isinstance(field, django_forms.ChoiceField):
+        for value, label in field.choices:
+            if str(value) == str(raw):
+                return str(label)
+    return str(raw)
+
+
+def _profile_request_out(user: User, employee: Employee) -> dict[str, Any]:
+    """The employee's pending request with each field's label, stored value and requested value."""
+    pending = profile_requests.open_for(employee)
+    if pending is None:
+        return {"open": False, "id": None, "requester": "", "created": "", "items": []}
+    stored = Employee.objects.get(pk=employee.pk)
+    form = EmployeeForm(employee=stored, user=user)
+    names = [name for names in sections.SECTIONS.values() for name in names if name in pending.values]
+    items = []
+    for name in names:
+        field = form.fields[name]
+        old = form.get_initial_for_field(field, name)
+        items.append(
+            {
+                "name": name,
+                "label": str(field.label or name),
+                "old": _shown(field, old),
+                "new": _shown(field, pending.values[name]),
+            }
+        )
+    requester = pending.requester
+    return {
+        "open": True,
+        "id": pending.pk,
+        "requester": requester.get_full_name() or requester.get_username(),
+        "created": timezone.localtime(pending.created_at).strftime("%Y-%m-%d %H:%M"),
+        "items": items,
+    }
+
+
+def _profile_request_decide(employee: Employee, action: Any, done: str = "") -> dict[str, Any]:
+    """Run one decision on the open request; a refused one answers ok false with its text."""
+    pending = profile_requests.open_for(employee)
+    if pending is None:
+        return {"ok": False, "message": profile_requests.NOT_FOUND}
+    try:
+        action(pending)
+    except ProfileRequestError as error:
+        return {"ok": False, "message": str(error)}
+    return {"ok": True, "message": done}
+
+
+@employee_write_router.get("/{pk}/profile-request", auth=django_auth, response=ProfileRequestOut)
+def employee_profile_request(request: HttpRequest, pk: int) -> dict[str, Any]:
+    """The employee's open profile change request (the old and new values). HR with the manage right or the owner
+    may read it; the owner sees only their own employee. Anyone else: 403; outside the scope: 404."""
+    user = _user(request)
+    employee = _scoped_employee(user, pk)
+    if not (_hr_personal(user, employee) or access.can_edit_own(user, employee)):
+        raise ApiError(403, [_FORBIDDEN], code="forbidden")
+    return _profile_request_out(user, employee)
+
+
+@employee_write_router.post("/{pk}/profile-request/approve", auth=django_auth, response=ProfileRequestResultOut)
+def employee_profile_request_approve(request: HttpRequest, pk: int) -> dict[str, Any]:
+    """HR applies the open request through the HR write path; a refused approval answers ok false."""
+    user = _user(request)
+    employee = _scoped_employee(user, pk)
+    if not _hr_personal(user, employee):
+        raise ApiError(403, [_FORBIDDEN], code="forbidden")
+    return _profile_request_decide(
+        employee, lambda pending: profile_requests.approve(pending, user), profile_requests.APPROVED
+    )
+
+
+@employee_write_router.post("/{pk}/profile-request/reject", auth=django_auth, response=ProfileRequestResultOut)
+def employee_profile_request_reject(request: HttpRequest, pk: int, payload: ProfileRequestNoteIn) -> dict[str, Any]:
+    """HR closes the open request without applying it; the note (required) says why. A blank note answers ok false."""
+    user = _user(request)
+    employee = _scoped_employee(user, pk)
+    if not _hr_personal(user, employee):
+        raise ApiError(403, [_FORBIDDEN], code="forbidden")
+    return _profile_request_decide(
+        employee, lambda pending: profile_requests.reject(pending, user, payload.note), profile_requests.REJECTED
+    )
+
+
+@employee_write_router.post("/{pk}/profile-request/withdraw", auth=django_auth, response=ProfileRequestResultOut)
+def employee_profile_request_withdraw(request: HttpRequest, pk: int) -> dict[str, Any]:
+    """The owner takes back their own open request. Anyone else: 403."""
+    user = _user(request)
+    employee = _scoped_employee(user, pk)
+    if not access.can_edit_own(user, employee):
+        raise ApiError(403, [_FORBIDDEN], code="forbidden")
+    return _profile_request_decide(employee, lambda pending: profile_requests.withdraw(pending, user))
 
 
 # The GET form route is registered before the POST {kind}/{key} routes: Django matches the first path that fits, so
@@ -318,7 +484,7 @@ def employee_personal_row_form(
 ) -> dict[str, Any]:
     """The pop-up of one personal-list row: an add form (no key) or the edit form of the row `key`. An address takes
     city, district and street as presets so the district choices follow the city (the Django pop-up's rule)."""
-    employee = _require_personal(request, pk)
+    employee = _require_personal(request, pk, kind)
     overrides = {
         name: value for name, value in (("city", city), ("district", district), ("street", street)) if value is not None
     }
@@ -338,7 +504,7 @@ def employee_personal_row_form(
 def employee_personal_row_add(request: HttpRequest, pk: int, kind: str, payload: EmployeeWriteRowIn) -> dict[str, Any]:
     """Add one row of a personal list. A refused form answers 200 with ok false; an unknown list is 404."""
     user = _user(request)
-    employee = _require_personal(request, pk)
+    employee = _require_personal(request, pk, kind)
     with _row_errors():
         result = page_writes.add_row(user, employee, kind, payload.values)
     return _row_out(result)
@@ -351,7 +517,7 @@ def employee_personal_row_edit(
     """Change one row of a personal list if it still matches the loaded values posted back (a changed row answers
     200 with ok false and the message in form_errors). Missing loaded values: 400, nothing written; unknown row: 404."""
     user = _user(request)
-    employee = _require_personal(request, pk)
+    employee = _require_personal(request, pk, kind)
     with _row_errors():
         result = page_writes.edit_row(user, employee, kind, key, payload.values)
     return _row_out(result)
@@ -363,7 +529,7 @@ def employee_personal_row_delete(
 ) -> dict[str, Any]:
     """Delete one row of a personal list, on the loaded values posted back (same rules as the edit)."""
     user = _user(request)
-    employee = _require_personal(request, pk)
+    employee = _require_personal(request, pk, kind)
     with _row_errors():
         result = page_writes.delete_row(user, employee, kind, key, payload.values)
     return _row_out(result)

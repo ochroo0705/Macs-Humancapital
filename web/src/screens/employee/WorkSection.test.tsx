@@ -324,6 +324,13 @@ describe("WorkSection", () => {
     expect(asked).toBe(true);
   });
 
+  it("shows the reporting line on the Work tab only below lg (the rail shows it from lg up)", async () => {
+    useWork(work());
+    renderSection(<WorkSection pk={7} setup={null} />);
+    const region = await screen.findByRole("region", { name: "Удирдлагын шат" });
+    expect(region.parentElement?.className).toContain("lg:hidden");
+  });
+
   it("renders no leave block when leave.visible is false", () => {
     useWork(work({ leave: leaveOut({ visible: false }) }));
     renderSection(<WorkSection pk={7} setup={null} />);

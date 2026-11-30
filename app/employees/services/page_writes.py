@@ -5,6 +5,7 @@ the rest: the rights, the form completed from the stored values, the stale check
 page_form_state gives the unbound forms the page shows (the rule detail_context uses).
 """
 
+import dataclasses
 import json
 import logging
 from dataclasses import dataclass
@@ -19,7 +20,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.datastructures import MultiValueDict
 
-from employees import access, sections, stale
+from employees import access, sections, self_edit, stale
 from employees.forms import (
     BIRTH_FIELDS,
     FORMS,
@@ -68,6 +69,7 @@ class SaveResult:
     tab: str  # on success the posted tab; on failure the tab that shows the first error
     form: EmployeeForm | None
     si_form: SalaryInsuranceForm | None
+    pending: list[str] = dataclasses.field(default_factory=list)  # own save: HTML names sent to HR as a request
 
 
 def employee_form(user: User, employee: Employee, data: Any = None, files: Any = None) -> EmployeeForm:
@@ -124,10 +126,21 @@ def _field_errors(form: BaseForm | None, posted: QueryDict, prefix: str) -> dict
 
 def _loaded_now(user: User, employee: Employee) -> str:
     """The `loaded` snapshot of a fresh form on the stored employee (after a write or a refused one)."""
-    if not access.can_manage(user):
+    if not (access.can_manage(user) or access.can_edit_own(user, employee)):  # the owner's page posts it back too
         return ""
     fresh = Employee.objects.get(pk=employee.pk)
     return stale.snapshot(employee_form(user, fresh))
+
+
+def _section_form(user: User, stored: Employee, names: tuple[str, ...], post: QueryDict) -> EmployeeForm:
+    """The form that validates the posted `names` of a section (the others keep their stored values, not required)."""
+    form = EmployeeForm(
+        sections.section_data(EmployeeForm(employee=stored, user=user), post, names),
+        employee=stored,
+        user=user,
+    )
+    sections.only_section_required(form, names)
+    return form
 
 
 def save_section(user: User, employee: Employee, section: str, post: QueryDict) -> SaveResult:
@@ -141,12 +154,7 @@ def save_section(user: User, employee: Employee, section: str, post: QueryDict) 
     # Fresh instance for the form, so update_employee can diff against the unmodified `employee`; the stored row
     # is what a clash is checked against (a value MACS changed meanwhile names the stored value).
     stored = Employee.objects.get(pk=employee.pk)
-    form = EmployeeForm(
-        sections.section_data(EmployeeForm(employee=stored, user=user), post, names),
-        employee=stored,
-        user=user,
-    )
-    sections.only_section_required(form, names)
+    form = _section_form(user, stored, names, post)
     if form.is_valid():
         columns, ext = form.values()
         changes = stale.resolve(form, stored, {**columns, **ext})
@@ -177,6 +185,76 @@ def save_section(user: User, employee: Employee, section: str, post: QueryDict) 
             name: [str(message) for message in messages] for name, messages in form.errors.items() if name in names
         },
         form_errors=sections.outside_errors(form, names),
+        conflicts=dict(getattr(form, "conflicts", {})),
+        loaded=_loaded_now(user, employee),
+        tab="personal",
+        form=form,
+        si_form=None,
+    )
+
+
+def save_own_section(user: User, employee: Employee, section: str, post: QueryDict) -> SaveResult:
+    """The employee's own save of one section. Direct fields are written at once; approval fields whose value changed
+    go to HR as a profile change request (SaveResult.pending lists them); a never-tier field refuses the whole save.
+    A failed validation or a refused write writes nothing, neither directly nor as a request."""
+    from employees.services import profile_requests  # imported here: profile_requests imports this module
+
+    if not access.can_edit_own(user, employee):
+        raise PermissionDenied
+    if section not in sections.SECTIONS:
+        raise Http404
+    names = sections.SECTIONS[section]
+    approval = self_edit.approval_fields()
+    # Strict: a key that is not a field of this section (a field of another section, or an unknown name) refuses the
+    # whole save. Only the system keys the page sends are allowed beside the section's own fields.
+    system_keys = {stale.LOADED, "tab", "csrfmiddlewaretoken", *sections.SKIP}
+    for key in post:
+        if key in names or key in system_keys or key.startswith(stale.RESOLVE):
+            continue
+        raise PermissionDenied
+    posted = tuple(name for name in names if name in post)
+    if any(self_edit.field_tier(name, approval) == "never" for name in posted):
+        raise PermissionDenied
+    direct = {name for name in posted if self_edit.field_tier(name, approval) == "direct"}
+    stored = Employee.objects.get(pk=employee.pk)
+    form = _section_form(user, stored, posted, post)
+    if form.is_valid():
+        columns, ext = form.values()
+        direct_values = {key: value for key, value in {**columns, **ext}.items() if key in direct}
+        changes = stale.resolve(form, stored, direct_values)
+        requested = {name: post.get(name, "") for name in posted if name in approval and name in form.changed_data}
+        if not getattr(form, "conflicts", None):
+            try:
+                with transaction.atomic():
+                    records.update_employee(employee, changes, user)
+                    place = form.birth_place()
+                    if place is not None:
+                        records.set_birth_place(employee, *place, user)
+                    if requested:
+                        profile_requests.submit(employee, user, requested)
+            except (IntegrityError, DataError) as exc:
+                form.add_error(None, DB_REFUSED)
+                logger.warning("own section write refused: %s", exc)
+            except profile_requests.ProfileRequestError as exc:
+                form.add_error(None, str(exc))
+            else:
+                return SaveResult(
+                    ok=True,
+                    field_errors={},
+                    form_errors=[],
+                    conflicts={},
+                    loaded=_loaded_now(user, employee),
+                    tab="personal",
+                    form=form,
+                    si_form=None,
+                    pending=list(requested),
+                )
+    return SaveResult(
+        ok=False,
+        field_errors={
+            name: [str(message) for message in messages] for name, messages in form.errors.items() if name in posted
+        },
+        form_errors=sections.outside_errors(form, posted),
         conflicts=dict(getattr(form, "conflicts", {})),
         loaded=_loaded_now(user, employee),
         tab="personal",
@@ -330,9 +408,13 @@ def _row_form_class(kind: str) -> type[PersonalRowForm]:
     return FORMS[kind]
 
 
-def _check_personal_rights(user: User, employee: Employee) -> None:
-    if not (access.can_manage(user) and access.can_view_personal(user, employee)):
-        raise PermissionDenied
+def _check_personal_rights(user: User, employee: Employee, kind: str) -> None:
+    """HR (manage and view personal) may change any row; the owner may change a direct kind on their own record."""
+    if access.can_manage(user) and access.can_view_personal(user, employee):
+        return
+    if access.can_edit_own_kind(user, employee, kind):
+        return
+    raise PermissionDenied
 
 
 def row_form(kind: str, employee: Employee, key: int | None, overrides: dict[str, str]) -> PersonalRowForm:
@@ -373,7 +455,7 @@ def _require_loaded(form: PersonalRowForm) -> None:
 
 def add_row(user: User, employee: Employee, kind: str, values: dict[str, str]) -> RowResult:
     """Validate and insert one personal row. Nothing is written when the form is invalid or the write is refused."""
-    _check_personal_rights(user, employee)
+    _check_personal_rights(user, employee, kind)
     form = _bound_row(kind, values, adding=True)
     if not form.is_valid():
         return _row_failed(form)
@@ -388,7 +470,7 @@ def add_row(user: User, employee: Employee, kind: str, values: dict[str, str]) -
 
 def edit_row(user: User, employee: Employee, kind: str, key: int, values: dict[str, str]) -> RowResult:
     """Change one personal row if it still matches the loaded values posted with the form (else a form error)."""
-    _check_personal_rights(user, employee)
+    _check_personal_rights(user, employee, kind)
     form = _bound_row(kind, values)  # Http404 for an unknown list; a row another user removed is a stale-check refusal
     _require_loaded(form)
     if not form.is_valid():
@@ -404,7 +486,7 @@ def edit_row(user: User, employee: Employee, kind: str, key: int, values: dict[s
 
 def delete_row(user: User, employee: Employee, kind: str, key: int, values: dict[str, str]) -> RowResult:
     """Delete one personal row if it still matches the loaded values posted with the form."""
-    _check_personal_rights(user, employee)
+    _check_personal_rights(user, employee, kind)
     form = _bound_row(kind, values)  # Http404 for an unknown list; a row another user removed is a stale-check refusal
     _require_loaded(form)
     try:

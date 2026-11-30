@@ -19,6 +19,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setCsrf } from "./client";
 import type { ApiFailure } from "./mutate";
 import {
+  useDeleteOrderAttachment,
   useOrderHistory,
   useOrderPopup,
   useSubmitOrderCancel,
@@ -174,16 +175,17 @@ describe("order pop-up API", () => {
     expect(spy).not.toHaveBeenCalled();
   });
 
-  it("useSubmitOrderUpload posts a multipart body with the file part and the CSRF token", async () => {
+  it("useSubmitOrderUpload posts each chosen file as its own files part and no file part, with the CSRF token", async () => {
     setCsrf("tok");
     fetchMock.mockResolvedValue(jsonResponse(200, OK_RESULT));
-    // The file is checked where it is appended to the FormData (see employeeWrites.test.tsx for the reason).
+    // The files are checked where they are appended to the FormData (see employeeWrites.test.tsx for the reason).
     const append = vi.spyOn(FormData.prototype, "append");
-    const file = new File(["pdf-bytes"], "order.pdf", { type: "application/pdf" });
+    const first = new File(["pdf-bytes"], "order.pdf", { type: "application/pdf" });
+    const second = new File(["img-bytes"], "stamp.png", { type: "image/png" });
 
     const { result } = renderHook(() => useSubmitOrderUpload(5, 12), { wrapper: wrapperFor(client) });
     await act(async () => {
-      await result.current.mutateAsync({ file });
+      await result.current.mutateAsync({ files: [first, second] });
     });
 
     const request = fetchMock.mock.calls[0][0] as Request;
@@ -191,10 +193,27 @@ describe("order pop-up API", () => {
     expect(urlOf(0).pathname).toBe("/api/v1/employees/5/orders/12/upload");
     expect(request.headers.get("X-CSRFToken")).toBe("tok");
     expect(request.headers.get("content-type")).toMatch(/^multipart\/form-data/);
-    expect(append).toHaveBeenCalledWith("file", file);
+    expect(append.mock.calls.filter((call) => call[0] === "files")).toEqual([
+      ["files", first],
+      ["files", second],
+    ]);
+    expect(append.mock.calls.filter((call) => call[0] === "file")).toHaveLength(0);
   });
 
-  it("useSubmitOrderUpload with no file posts a multipart body with no file part; a refusal invalidates nothing", async () => {
+  it("useSubmitOrderUpload success invalidates the open order detail query", async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, OK_RESULT));
+    const spy = vi.spyOn(client, "invalidateQueries");
+    const file = new File(["pdf-bytes"], "order.pdf", { type: "application/pdf" });
+
+    const { result } = renderHook(() => useSubmitOrderUpload(5, 12), { wrapper: wrapperFor(client) });
+    await act(async () => {
+      await result.current.mutateAsync({ files: [file] });
+    });
+
+    expect(invalidatedKeys(spy)).toContainEqual({ queryKey: ["employee", 5, "order-detail", 12] });
+  });
+
+  it("useSubmitOrderUpload with no files posts a multipart body with no files part; a refusal invalidates nothing", async () => {
     fetchMock.mockResolvedValue(
       jsonResponse(200, { ok: false, field_errors: { file: ["Файл заавал хавсаргана."] }, form_errors: [] }),
     );
@@ -204,12 +223,13 @@ describe("order pop-up API", () => {
     const { result } = renderHook(() => useSubmitOrderUpload(5, 12), { wrapper: wrapperFor(client) });
     let answer: unknown;
     await act(async () => {
-      answer = await result.current.mutateAsync({ file: null });
+      answer = await result.current.mutateAsync({ files: [] });
     });
 
     const request = fetchMock.mock.calls[0][0] as Request;
     expect(request.method).toBe("POST");
     expect(request.headers.get("content-type")).toMatch(/^multipart\/form-data/);
+    expect(append.mock.calls.filter((call) => call[0] === "files")).toHaveLength(0);
     expect(append.mock.calls.filter((call) => call[0] === "file")).toHaveLength(0);
     expect((answer as { ok: boolean }).ok).toBe(false);
     expect(spy).not.toHaveBeenCalled();
@@ -221,10 +241,11 @@ describe("order pop-up API", () => {
 
     const { result } = renderHook(() => useSubmitOrderUpload(5, 12), { wrapper: wrapperFor(client) });
     await act(async () => {
-      await result.current.mutateAsync({ file: new File(["x"], "a.pdf", { type: "application/pdf" }) });
+      await result.current.mutateAsync({ files: [new File(["x"], "a.pdf", { type: "application/pdf" })] });
     });
 
     expect(invalidatedKeys(spy).map((k) => k.queryKey)).toEqual([
+      ["employee", 5, "order-detail", 12],
       ["employee", 5],
       ["employee", 5, "work"],
       ["employee", 5, "salary"],
@@ -243,7 +264,7 @@ describe("order pop-up API", () => {
 
     const { result } = renderHook(() => useSubmitOrderUpload(5, 12), { wrapper: wrapperFor(client) });
     await act(async () => {
-      await result.current.mutateAsync({ file: new File(["x"], "a.txt", { type: "text/plain" }) });
+      await result.current.mutateAsync({ files: [new File(["x"], "a.txt", { type: "text/plain" })] });
     });
 
     expect(spy).not.toHaveBeenCalled();
@@ -258,7 +279,7 @@ describe("order pop-up API", () => {
 
     const { result } = renderHook(() => useSubmitOrderUpload(5, 12), { wrapper: wrapperFor(client) });
     await act(async () => {
-      await result.current.mutateAsync({ file: new File(["x"], "a.pdf", { type: "application/pdf" }) });
+      await result.current.mutateAsync({ files: [new File(["x"], "a.pdf", { type: "application/pdf" })] });
     });
 
     expect(fetchMock).toHaveBeenCalledTimes(3);
@@ -275,11 +296,47 @@ describe("order pop-up API", () => {
 
     const { result } = renderHook(() => useSubmitOrderUpload(5, 12), { wrapper: wrapperFor(client) });
     const caught = (await rejectionOf(() =>
-      result.current.mutateAsync({ file: new File(["x"], "a.pdf", { type: "application/pdf" }) }),
+      result.current.mutateAsync({ files: [new File(["x"], "a.pdf", { type: "application/pdf" })] }),
     )) as ApiFailure;
 
     expect(caught.status).toBe(403);
     expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("useDeleteOrderAttachment posts the delete_url path with the CSRF token and invalidates the detail and the event keys", async () => {
+    setCsrf("tok");
+    fetchMock.mockResolvedValue(jsonResponse(200, { ok: true, errors: [] }));
+    const spy = vi.spyOn(client, "invalidateQueries");
+    // The ids in the URL differ from the hook's (5, 12): the URL must be posted as given, not rebuilt from them.
+    const deleteUrl = "/api/v1/employees/99/orders/77/attachments/34/delete";
+
+    const { result } = renderHook(() => useDeleteOrderAttachment(5, 12), { wrapper: wrapperFor(client) });
+    await act(async () => {
+      await result.current.mutateAsync({ deleteUrl });
+    });
+
+    const request = fetchMock.mock.calls[0][0] as Request;
+    expect(request.method).toBe("POST");
+    expect(urlOf(0).pathname).toBe(deleteUrl);
+    expect(urlOf(0).pathname).not.toBe("/api/v1/employees/5/orders/12/attachments/34/delete");
+    expect(request.headers.get("X-CSRFToken")).toBe("tok");
+    expect(invalidatedKeys(spy)).toContainEqual({ queryKey: ["employee", 5, "order-detail", 12] });
+    expect(invalidatedKeys(spy).map((k) => k.queryKey)).toContainEqual(["employee", 5, "work"]);
+    expect(invalidatedKeys(spy).map((k) => k.queryKey)).toContainEqual(["orders-register"]);
+  });
+
+  it("a refused attachment delete (ok false) invalidates nothing", async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, { ok: false, errors: ["Устгах эрх байхгүй."] }));
+    const spy = vi.spyOn(client, "invalidateQueries");
+
+    const { result } = renderHook(() => useDeleteOrderAttachment(5, 12), { wrapper: wrapperFor(client) });
+    let answer: unknown;
+    await act(async () => {
+      answer = await result.current.mutateAsync({ deleteUrl: "/api/v1/employees/5/orders/12/attachments/34/delete" });
+    });
+
+    expect((answer as { ok: boolean }).ok).toBe(false);
+    expect(spy).not.toHaveBeenCalled();
   });
 
   it("useOrderHistory reads the history route and invalidates nothing", async () => {

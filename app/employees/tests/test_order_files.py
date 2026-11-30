@@ -3,19 +3,22 @@ share. The HTTP side is covered by test_order_views.py and test_order_switches.p
 
 import io
 from datetime import date
+from decimal import Decimal
 from typing import Any
 
 import pytest
 from accounts.models import User
 from django.core.exceptions import PermissionDenied
 from django.core.files.base import ContentFile
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.http import Http404
 from django.test import Client
 from django.utils import timezone
 from PIL import Image
 
 from employees.models import Employee, HrOrder, OrderSigning, OrderState
-from employees.services import order_docs, order_files, order_signing, orders
+from employees.services import history, order_docs, order_files, order_signing, orders
+from employees.tests.conftest import hire_values
 from employees.tests.test_views import login_as
 
 pytestmark = pytest.mark.django_db
@@ -175,3 +178,43 @@ def test_file_response_headers_scan_inline_nosniff_private(hired: Employee, acto
     assert response["Content-Type"] == "application/pdf"
     assert b"".join(response.streaming_content) == PDF  # type: ignore[attr-defined]
     response.close()
+
+
+def second_hire(actor: User, job_values: dict[str, Any]) -> HrOrder:
+    """A second employee's hire order (an order of another employee, for the 404 check)."""
+    employee = history.hire(
+        hire_values("УБ99112244"),
+        {},
+        start=date(2026, 1, 5),
+        job=job_values,
+        salary=Decimal("2500000"),
+        by=actor,
+        order_number="2",
+        order_date=date(2026, 1, 5),
+    )
+    return HrOrder.objects.get(employee=employee, is_hire=True)
+
+
+def test_attachment_payload_hire_needs_salary_right(hired: Employee, actor: User) -> None:
+    order = registered_hire(hired, actor)
+    attachment = orders.add_attachment(
+        order, SimpleUploadedFile("annex.pdf", PDF, content_type="application/pdf"), by=actor
+    )
+    hr = _user("HR", "hr_att")  # HR may manage orders but not see the salary of a hire order
+    with pytest.raises(PermissionDenied):
+        order_files.attachment_payload(hr, order, attachment)
+
+    payload = order_files.attachment_payload(_user("Accountant", "acc_att"), order, attachment)
+    assert (payload.content_type, payload.filename) == ("application/pdf", "annex.pdf")
+    assert payload.inline is True and payload.private is True
+    assert payload.handle is not None and payload.handle.read() == PDF
+
+
+def test_attachment_of_other_order_is_404(hired: Employee, job_values: dict[str, Any], actor: User) -> None:
+    own = registered_hire(hired, actor)
+    foreign_order = second_hire(actor, job_values)
+    foreign = orders.add_attachment(
+        foreign_order, SimpleUploadedFile("other.pdf", PDF, content_type="application/pdf"), by=actor
+    )
+    with pytest.raises(Http404):
+        order_files.attachment_payload(_user("Accountant", "acc_foreign"), own, foreign)

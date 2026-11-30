@@ -1,6 +1,6 @@
 import re
 from dataclasses import replace
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -19,7 +19,7 @@ from macs.models import Branch, ContactRow, ContactType, Entitlement, FiredReaso
 
 from employees import attention
 from employees.listing import Row, employee_rows
-from employees.models import Employee, EmployeeExt, SetupItem
+from employees.models import Employee, EmployeeExt, ProfileChangeRequest, SetupItem
 from employees.services import events, history
 
 from .conftest import hire_values, link_login, named, set_account, set_ext
@@ -1013,3 +1013,65 @@ def test_dismiss_refreshes_the_tile_out_of_band(client: Client, emp: Employee, a
     body = client.post(reverse("employees:attention"), {"key": urgent.key, "action": "dismiss"}).content.decode()
     assert 'id="attention-tile"' in body and 'hx-swap-oob="true"' in body
     assert re.search(r'data-tile="attention">0<', body)
+
+
+# --- open profile-change requests (own-info-edit): HR sees each pending one as an attention item ---
+
+
+def _profile_request(emp: Employee, requester: User, status: str = "pending") -> ProfileChangeRequest:
+    return ProfileChangeRequest.objects.create(employee=emp, requester=requester, values={"phone": "99"}, status=status)
+
+
+def _profile_items(user: User) -> list[attention.Attention]:
+    rows = employee_rows(Employee.objects.all(), TODAY)
+    return [a for a in attention.items(user, rows, TODAY) if a.kind == "profile_request"]
+
+
+def test_open_profile_request_is_an_attention_item(emp: Employee, actor: User) -> None:
+    req = _profile_request(emp, actor)
+    ProfileChangeRequest.objects.filter(pk=req.pk).update(created_at=timezone.make_aware(datetime(2026, 10, 12, 0, 30)))
+    items = _profile_items(user_in("HR"))
+    assert len(items) == 1
+    item = items[0]
+    assert item.text == "хувийн мэдээллийн өөрчлөлтийн хүсэлт"
+    assert item.urgency == attention.DUE
+    assert item.due == date(2026, 10, 12)  # local date: 00:30 on the 12th is still the 11th in UTC
+    assert item.employee is not None and item.employee.pk == emp.pk
+    assert item.anchor == "#personal"
+
+
+def test_user_without_manage_right_gets_no_profile_item(emp: Employee, actor: User) -> None:
+    _profile_request(emp, actor)
+    assert _profile_items(user_in("Accountant", "acc")) == []
+
+
+def test_profile_request_outside_the_scope_gives_no_item(emp: Employee, actor: User) -> None:
+    north, south = Branch.objects.create(name="Хойд"), Branch.objects.create(name="Өмнөд")
+    Employee.objects.filter(pk=emp.pk).update(branch_id=south.pk)
+    _profile_request(emp, actor)
+    scoped = user_in("HR", "hr_north")
+    AccessScope.objects.update_or_create(user=scoped, defaults={"limited": True, "branch_ids": [north.pk]})
+    assert _profile_items(scoped) == []
+    assert len(_profile_items(user_in("HR", "hr_all"))) == 1  # unscoped HR still sees it
+
+
+@pytest.mark.parametrize("status", ["approved", "rejected", "withdrawn"])
+def test_decided_or_withdrawn_request_gives_no_item(emp: Employee, actor: User, status: str) -> None:
+    _profile_request(emp, actor, status=status)
+    assert _profile_items(user_in("HR")) == []
+
+
+def test_dismissed_request_does_not_hide_a_later_request_of_the_same_employee(emp: Employee, actor: User) -> None:
+    hr = user_in("HR")
+    rows = employee_rows(Employee.objects.all(), TODAY)
+
+    def shown_profile_items() -> list[attention.Attention]:
+        shown, _ = attention.split(hr, attention.items(hr, rows, TODAY))
+        return [a for a in shown if a.kind == "profile_request"]
+
+    first = _profile_request(emp, actor)
+    attention.dismiss(hr, _profile_items(hr)[0])
+    assert shown_profile_items() == []
+    ProfileChangeRequest.objects.filter(pk=first.pk).update(status=ProfileChangeRequest.Status.REJECTED)
+    _profile_request(emp, actor)
+    assert len(shown_profile_items()) == 1

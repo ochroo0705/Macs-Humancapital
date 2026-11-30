@@ -96,13 +96,36 @@ describe("Hero (animated path)", () => {
     const { container, unmount } = render(<Hero />);
 
     expect(set).toHaveBeenCalled();
-    expect(timeline).toHaveBeenCalledTimes(1);
+    // The entrance timeline and the live scene timeline.
+    expect(timeline).toHaveBeenCalledTimes(2);
     const word = container.querySelector<HTMLElement>("h1 .w-hero-word");
     expect(word).toBeTruthy();
     expect(word?.style.transform).not.toBe("");
 
     unmount();
     expect(word?.style.transform).toBe("");
+  });
+
+  it("starts the live scene on the pending chip and ends it on the approved chip with the seal stamped", () => {
+    stubMatchMedia(false);
+    const { container } = render(<Hero />);
+    const pending = container.querySelector<HTMLElement>('[data-anim="order-chip-pending"]');
+    const approved = container.querySelector<HTMLElement>('[data-anim="order-chip-approved"]');
+    const seal = container.querySelector<HTMLElement>('[data-anim="order-seal"]');
+    expect(pending && approved && seal).toBeTruthy();
+
+    // Before the scene runs: waiting for approval.
+    expect(pending?.style.opacity).toBe("1");
+    expect(approved?.style.opacity).toBe("0");
+    expect(seal?.style.opacity).toBe("0");
+
+    // After every play: the resting state, the same as the static markup.
+    const scene = gsap.globalTimeline.getChildren(false, false, true).find((t) => (t as gsap.core.Timeline).repeat() === 2);
+    expect(scene).toBeTruthy();
+    (scene as gsap.core.Timeline).progress(1);
+    expect(pending?.style.opacity).toBe("0");
+    expect(approved?.style.opacity).toBe("1");
+    expect(seal?.style.opacity).toBe("1");
   });
 
   it("keeps all content visible when the timeline throws", () => {
