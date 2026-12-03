@@ -17,9 +17,19 @@ export type PaletteResultsProps = {
   keepScroll?: boolean;
   // A typed query fills the panel (palette.js syncMode: flex-1 and no max height); the empty box keeps the 40vh cap.
   fill?: boolean;
+  // The trimmed box text when the assistant is on and the box is not empty: the «Асуух» row is drawn with it. Undefined
+  // (or empty) draws no row, as when the assistant is off. The row is always first (palette.js).
+  askText?: string;
+  // Asks the assistant with the typed text (the «Асуух» row was activated).
+  onAsk?: () => void;
   onSelect(key: string): void;
   onActivate(row: PaletteRowOut): void;
 };
+
+// The key of the «Асуух» row in the keyboard order (the panel keeps the same key in its own list).
+export const ASK_KEY = "__ask__";
+// The longest text the «Асуух» row shows (the server keeps QUESTION_LIMIT characters of a question too).
+export const ASK_LABEL_MAX = 300;
 
 const ROW_CLASS =
   "group flex items-center gap-3 rounded-lg border-l-2 border-l-transparent px-3 py-2 text-sm hover:bg-violet-50 aria-selected:border-l-violet-600 aria-selected:bg-violet-50 max-sm:min-h-11";
@@ -131,6 +141,60 @@ function RowText({ row }: { row: PaletteRowOut }) {
   );
 }
 
+// The «Асуух» row (_ask_row.html): a question icon, the typed text as the title and the hint line. It is never dimmed while
+// a search runs (palette.js setDim skips it). Activating it asks the assistant (onAsk).
+function AskRow({
+  text,
+  selected,
+  onSelect,
+  onAsk,
+}: {
+  text: string;
+  selected: boolean;
+  onSelect(key: string): void;
+  onAsk(): void;
+}) {
+  // Cut by code points, so a surrogate pair (an emoji) is never split.
+  const label = `Асуух: «${Array.from(text).slice(0, ASK_LABEL_MAX).join("")}»`;
+  return (
+    <div
+      role="option"
+      aria-selected={selected}
+      data-palette-item=""
+      data-palette-ask=""
+      title={label}
+      className={ROW_CLASS}
+      onMouseMove={() => {
+        if (!selected) onSelect(ASK_KEY);
+      }}
+      onClick={(e: MouseEvent<HTMLElement>) => {
+        e.preventDefault();
+        onAsk();
+      }}
+    >
+      <svg
+        className="h-4 w-4 shrink-0 text-violet-500 group-aria-selected:text-violet-600"
+        viewBox="0 0 20 20"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={1.8}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <circle cx="10" cy="10" r="7.5" />
+        <path d="M7.6 7.6a2.4 2.4 0 1 1 3.1 2.3c-.5.2-.7.6-.7 1.1v.5" />
+        <path d="M10 14.2h.01" />
+      </svg>
+      <span className="min-w-0">
+        <span className="block truncate">{label}</span>
+        <span className="block text-xs text-slate-500">Enter дарж хариулт авна</span>
+      </span>
+    </div>
+  );
+}
+
 // One row. A row whose open.path is a same-site path is a link to it; any other row has no href and is still selectable.
 // «show all» (kind more, open null) goes to onActivate like the others, which decides what happens. Rows dim while busy
 // (the caller's answer is still on screen); the group headers, the note and the empty text stay bright.
@@ -211,6 +275,8 @@ export function PaletteResults({
   selectedKey,
   keepScroll = false,
   fill = false,
+  askText,
+  onAsk,
   onSelect,
   onActivate,
 }: PaletteResultsProps) {
@@ -234,11 +300,20 @@ export function PaletteResults({
     />
   );
 
-  let body: ReactNode = null;
+  const askRow = askText ? (
+    <AskRow
+      text={askText}
+      selected={selectedKey === ASK_KEY}
+      onSelect={onSelect}
+      onAsk={() => onAsk?.()}
+    />
+  ) : null;
+
+  let results: ReactNode = null;
   if (failed) {
-    body = <p data-palette-failed className="px-3 py-2 text-sm text-red-600">Хайлт амжилтгүй боллоо</p>;
+    results = <p data-palette-failed className="px-3 py-2 text-sm text-red-600">Хайлт амжилтгүй боллоо</p>;
   } else if (answer) {
-    body = (
+    results = (
       <>
         {answer.groups.map((group) => (
           <div key={group.key} className={GROUP_WRAP_CLASS}>
@@ -268,6 +343,13 @@ export function PaletteResults({
       </>
     );
   }
+  // The «Асуух» row is always first (palette.js). It is drawn even before the first answer arrives.
+  const body: ReactNode = (
+    <>
+      {askRow}
+      {results}
+    </>
+  );
 
   // A float rail, as scrollbars.js gives the original's overflow-y-auto list (UI_RULES §4).
   return (

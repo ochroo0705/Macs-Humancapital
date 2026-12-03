@@ -663,3 +663,10 @@ def test_matching_notice_digest_is_accepted(visitor: Client, invitation: SelfFor
 
     assert response.status_code == 200
     assert DONE_TEXT in response.content.decode()
+
+
+def test_api_apply_path_carries_the_headers(visitor: Client) -> None:
+    response = visitor.get("/api/v1/apply/" + secrets.token_urlsafe(24))
+
+    assert response.status_code == 404
+    _assert_headers(response)

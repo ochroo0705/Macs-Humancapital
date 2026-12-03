@@ -34,8 +34,32 @@ import { PurgePage } from "./screens/recruitment/PurgePage";
 import { CataloguePage } from "./screens/reports/CataloguePage";
 import { ReportPage } from "./screens/reports/ReportPage";
 import { ReportPrintPage } from "./screens/reports/ReportPrintPage";
+import { PrintPage } from "./screens/workspace/PrintPage";
+import { WorkspacePage } from "./screens/workspace/WorkspacePage";
+import { SavedListPage } from "./screens/workspace/saved/SavedListPage";
+import { SavedPage } from "./screens/workspace/saved/SavedPage";
+import { UploadPage } from "./screens/staffImport/UploadPage";
+import { MapPage } from "./screens/staffImport/MapPage";
+import { PreviewPage } from "./screens/staffImport/PreviewPage";
+import { ResultPage } from "./screens/staffImport/ResultPage";
 import { Landing } from "./routes/Landing";
 import { WelcomeRoute } from "./routes/WelcomeRoute";
+import { AdminHomePage } from "./screens/admin/AdminHomePage";
+import { AdminSlugList } from "./screens/admin/AdminSlugList";
+import { AssistantSettingsPage } from "./screens/admin/assistant/AssistantSettingsPage";
+import { HelpExampleFormPage } from "./screens/admin/assistant/HelpExampleFormPage";
+import { IssueTokenPage } from "./screens/admin/mcp/IssueTokenPage";
+import { AdminFormPage } from "./screens/admin/AdminFormPage";
+import { UsersListPage } from "./screens/admin/accounts/UsersListPage";
+import { UserFormPage } from "./screens/admin/accounts/UserFormPage";
+import { RolesListPage } from "./screens/admin/accounts/RolesListPage";
+import { RoleFormPage } from "./screens/admin/accounts/RoleFormPage";
+import { CompanyFormPage } from "./screens/admin/company/CompanyFormPage";
+import { ChecklistListPage } from "./screens/admin/checklists/ChecklistListPage";
+import { ChecklistFormPage } from "./screens/admin/checklists/ChecklistFormPage";
+import { ReferenceListPage } from "./screens/admin/reference/ReferenceListPage";
+import { OrderTemplateListPage } from "./screens/admin/ordertemplates/OrderTemplateListPage";
+import { OrderTemplateEditorPage } from "./screens/admin/ordertemplates/OrderTemplateEditorPage";
 import { ConfirmProvider } from "./widgets/confirm";
 
 // Development only: /__widgets shows the pop-up shell and the confirm dialog. In a production build this is null,
@@ -68,6 +92,23 @@ export default function App() {
           element={
             <RequireAuth>
               <ReportPrintPage />
+            </RequireAuth>
+          }
+        />
+        {/* The print pages of a workspace tab and of a saved table (step 6d): standalone, no AppShell, but signed in. */}
+        <Route
+          path="/assistant/workspace/:pk/print/"
+          element={
+            <RequireAuth>
+              <PrintPage kind="ws" />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/assistant/saved/:pk/print/"
+          element={
+            <RequireAuth>
+              <PrintPage kind="saved" />
             </RequireAuth>
           }
         />
@@ -106,6 +147,47 @@ export default function App() {
           <Route path="/recruitment/purge/" element={<PurgePage />} />
           <Route path="/reports/" element={<CataloguePage />} />
           <Route path="/reports/:key/" element={<ReportPage />} />
+          {/* The assistant workspace (step 6b, read side; in PORTED since step 6e, so the front server serves these). */}
+          <Route path="/assistant/workspace/" element={<WorkspacePage />} />
+          <Route path="/assistant/workspace/:pk/" element={<WorkspacePage />} />
+          <Route path="/assistant/saved/" element={<SavedListPage />} />
+          <Route path="/assistant/saved/:pk/" element={<SavedPage />} />
+          {/* The staff import wizard (step 6f): upload, then the map, preview and result pages of a draft. The run, the template
+              and the rejected-rows file are not pages: the React pages call them as API requests. */}
+          <Route path="/employees/import/" element={<UploadPage />} />
+          <Route path="/employees/import/:id/map/" element={<MapPage />} />
+          <Route path="/employees/import/:id/preview/" element={<PreviewPage />} />
+          <Route path="/employees/import/:id/result/" element={<ResultPage />} />
+          {/* The admin frame (step 7a): the home, a model's list, and its new and edit forms. */}
+          <Route path="/admin-app/" element={<AdminHomePage />} />
+          {/* The users and roles pages (step 7b) are bespoke: they come before the generic model routes below. */}
+          <Route path="/admin-app/users/" element={<UsersListPage />} />
+          <Route path="/admin-app/users/new/" element={<UserFormPage />} />
+          <Route path="/admin-app/users/:pk/" element={<UserFormPage />} />
+          <Route path="/admin-app/roles/" element={<RolesListPage />} />
+          <Route path="/admin-app/roles/new/" element={<RoleFormPage />} />
+          <Route path="/admin-app/roles/:pk/" element={<RoleFormPage />} />
+          {/* The company settings page (step 7c): one page of sections, before the generic model routes. */}
+          <Route path="/admin-app/company/" element={<CompanyFormPage />} />
+          {/* The assistant and MCP pages (step 7d): literal routes, before the generic model routes below. */}
+          <Route path="/admin-app/assistant-settings/" element={<AssistantSettingsPage />} />
+          <Route path="/admin-app/help-examples/new/" element={<HelpExampleFormPage />} />
+          <Route path="/admin-app/help-examples/:pk/" element={<HelpExampleFormPage />} />
+          <Route path="/admin-app/mcp-tokens/new/" element={<IssueTokenPage />} />
+          {/* The checklist templates (step 7e): the list, the add form and the edit form, before the generic routes. */}
+          <Route path="/admin-app/checklist-templates/" element={<ChecklistListPage />} />
+          <Route path="/admin-app/checklist-templates/new/" element={<ChecklistFormPage />} />
+          <Route path="/admin-app/checklist-templates/:pk/" element={<ChecklistFormPage />} />
+          {/* The department and position lists (step 7e): one component, the kind comes from the route. */}
+          <Route path="/admin-app/departments/" element={<ReferenceListPage kind="departments" />} />
+          <Route path="/admin-app/positions/" element={<ReferenceListPage kind="positions" />} />
+          {/* The order template pages (step 7f): the list and the editor of one template, before the generic routes. */}
+          <Route path="/admin-app/order-templates/" element={<OrderTemplateListPage />} />
+          <Route path="/admin-app/order-templates/:pk/" element={<OrderTemplateEditorPage />} />
+          {/* The review slugs open the review list (AdminSlugList picks it from REVIEW_SLUGS). */}
+          <Route path="/admin-app/:slug/" element={<AdminSlugList />} />
+          <Route path="/admin-app/:slug/new/" element={<AdminFormPage />} />
+          <Route path="/admin-app/:slug/:pk/" element={<AdminFormPage />} />
           {/* Any other path inside the signed-in shell. */}
           <Route path="*" element={<NotFound />} />
         </Route>

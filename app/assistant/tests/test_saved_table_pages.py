@@ -6,6 +6,7 @@ tables are made here. Note: test_saved_views.py is a different feature (report s
 """
 
 from collections.abc import Callable
+from types import SimpleNamespace
 
 import pytest
 from accounts.models import User
@@ -13,7 +14,7 @@ from django.contrib.auth.models import Permission
 from django.test import Client
 from django.urls import reverse
 
-from assistant import sqlanswer
+from assistant import saved_views, sqlanswer
 from assistant.models import SavedTable
 from assistant.tests import test_ws_views_table as table_tests
 from assistant.tests.test_ws_views_table import BASE_SQL, FakeHost
@@ -105,6 +106,37 @@ def test_empty_list_says_so(db: None, client: Client, role_user: Callable[[str],
     html = client.get(reverse("assistant:saved_list")).content.decode()
 
     assert "Хадгалсан хүснэгт бүртгэгдээгүй" in html
+
+
+def test_list_skips_a_table_deleted_between_the_two_queries(
+    db: None,
+    client: Client,
+    role_user: Callable[[str], User],
+    gate,
+    host: FakeHost,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ann = role_user("staff")
+    kept = _saved(ann, "Хадгалагдсан")
+    gone = _saved(ann, "Устсан")
+    gone_pk = gone.pk
+    gone.delete()  # the id the list query found, then the table was deleted before the table query ran
+    real_rows = saved_views.saved_rows
+
+    def stale_rows(user, q, visibility):
+        found = list(real_rows(user, q, visibility))
+        return [*found, SimpleNamespace(id=gone_pk, can_delete=True)]
+
+    monkeypatch.setattr(saved_views, "saved_rows", stale_rows)
+    client.force_login(ann)
+
+    response = client.get(reverse("assistant:saved_list"))
+
+    assert response.status_code == 200
+    html = response.content.decode()
+    assert "Хадгалагдсан" in html
+    assert _delete(kept) in html
+    assert reverse("assistant:saved_delete", args=[gone_pk]) not in html  # Model.delete() clears gone.pk
 
 
 def _list(client: Client, query: str) -> str:
@@ -299,9 +331,7 @@ def test_author_deletes_and_is_sent_to_the_list(
     assert not SavedTable.objects.filter(pk=table.pk).exists()
 
 
-def test_delete_is_post_only(
-    db: None, client: Client, role_user: Callable[[str], User], gate, host: FakeHost
-) -> None:
+def test_delete_is_post_only(db: None, client: Client, role_user: Callable[[str], User], gate, host: FakeHost) -> None:
     user = role_user("staff")
     table = _saved(user)
     client.force_login(user)

@@ -154,6 +154,78 @@
         "cd web&& set DJANGO_URL=http://127.0.0.1:8061&& npm run dev -- --host 127.0.0.1 --port 5175"
       ],
       "port": 5175
+    },
+    {
+      "name": "step6a-8071",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "set DJANGO_DB_NAME=info_hr_owner_check&& set DJANGO_DEBUG=true&& set PYTHONIOENCODING=utf-8&& .venv\\Scripts\\python app\\manage.py runserver 8071 --noreload"
+      ],
+      "port": 8071
+    },
+    {
+      "name": "step6a-web-5176",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "cd web&& set DJANGO_URL=http://127.0.0.1:8071&& npm run dev -- --host 127.0.0.1 --port 5176"
+      ],
+      "port": 5176
+    },
+    {
+      "name": "step6b-web-5177",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "cd web&& set DJANGO_URL=http://127.0.0.1:8011&& npm run dev -- --host 127.0.0.1 --port 5177"
+      ],
+      "port": 5177
+    },
+    {
+      "name": "step6b-fb-8011",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "set DB_ENGINE=firebird&& set FIREBIRD_NAME=E:\\WorkProjects\\Info HR\\db\\work\\step6b_check.fdb&& set DJANGO_DEBUG=true&& set PYTHONIOENCODING=utf-8&& .venv\\Scripts\\python app\\manage.py runserver 8011 --noreload"
+      ],
+      "port": 8011
+    },
+    {
+      "name": "step6g-fb-8012",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "set DB_ENGINE=firebird&& set FIREBIRD_NAME=E:\\WorkProjects\\Info HR\\db\\work\\step6b_check.fdb&& set DJANGO_DEBUG=true&& set PYTHONIOENCODING=utf-8&& .venv\\Scripts\\python app\\manage.py runserver 8012 --noreload"
+      ],
+      "port": 8012
+    },
+    {
+      "name": "step7g-fb-8014",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "set DB_ENGINE=firebird&& set FIREBIRD_NAME=E:\\WorkProjects\\Info HR\\db\\work\\step6b_check.fdb&& set DJANGO_DEBUG=true&& set PYTHONIOENCODING=utf-8&& .venv\\Scripts\\python app\\manage.py runserver 8014 --noreload"
+      ],
+      "port": 8014
+    },
+    {
+      "name": "step6g-front-8082",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "set FRONT_PORT=8082&& set DJANGO_URL=http://127.0.0.1:8012&& .venv\\Scripts\\python -m front_server"
+      ],
+      "port": 8082
+    },
+    {
+      "name": "step7b-web-5178",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "cd web&& set DJANGO_URL=http://127.0.0.1:8012&& npm run dev -- --host 127.0.0.1 --port 5178"
+      ],
+      "port": 5178
     }
   ]
 }

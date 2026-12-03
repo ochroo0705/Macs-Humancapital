@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { api, setCsrf, type ErrorBody } from "../api/client";
 import { Button } from "../components/ui/button";
+import { LogoMark } from "../shell/LogoMark";
 
 // Same text as app/templates/registration/login.html line 8.
 const WRONG_CREDENTIALS = "Нэвтрэх нэр эсвэл нууц үг буруу байна.";
@@ -88,6 +89,7 @@ export default function LoginPage() {
     <div id="page">
       <main className="mx-auto max-w-6xl px-4 py-6">
         <div className="mx-auto mt-16 max-w-sm rounded-xl bg-surface p-8 shadow-sm border border-slate-200">
+          <LogoMark variant="tile" size={44} className="mb-4" />
           <h1 className="text-xl font-semibold mb-6">MACS Human Capital — Нэвтрэх</h1>
           <form onSubmit={onSubmit} className="space-y-4">
             {formError && <p className="text-sm text-red-600">{formError}</p>}

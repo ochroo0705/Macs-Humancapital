@@ -277,7 +277,7 @@ describe("ToolRibbon", () => {
   it("the reset link and the staff buttons follow their rules", () => {
     renderRibbon(headFixture({ staff_actions: true }));
 
-    const reset = screen.getByLabelText("Бүгдийг арилгах");
+    const reset = document.querySelector("[data-reset-all]") as HTMLElement;
     expect(reset.getAttribute("href")).toBe("/reports/staff/?view=plain");
     expect(screen.getByLabelText("Ажилтан импортлох").getAttribute("href")).toBe(
       legacyOrigin() + "/employees/import/",
@@ -285,6 +285,58 @@ describe("ToolRibbon", () => {
     // The add button is an in-app link: a plain click moves the router to the hire page.
     fireEvent.click(screen.getByLabelText("Ажилтан нэмэх"));
     expect(where()).toBe("/employees/new/");
+  });
+
+  it("reset_is_marked_modified_when_the_query_differs", () => {
+    renderRibbon(headFixture());
+
+    const reset = document.querySelector("[data-reset-all]") as HTMLElement;
+    expect(reset.getAttribute("data-modified")).toBe("true");
+    expect(reset.getAttribute("title")).toBe("Өөрчилсөн — анхны байдалд буцаах");
+  });
+
+  it("reset_label_announces_the_modified_state", () => {
+    renderRibbon(headFixture());
+    expect(document.querySelector("[data-reset-all]")?.getAttribute("aria-label")).toBe("Бүгдийг арилгах (өөрчилсөн)");
+    cleanup();
+
+    render(
+      <MemoryRouter>
+        <ToolRibbon reportKey="staff" head={headFixture()} clearUrl="/reports/staff/?view=plain" query="view=plain" onOpen={vi.fn()} />
+      </MemoryRouter>,
+    );
+    expect(document.querySelector("[data-reset-all]")?.getAttribute("aria-label")).toBe("Бүгдийг арилгах");
+  });
+
+  it("reset_is_neutral_when_the_query_matches_clear_url", () => {
+    render(
+      <MemoryRouter>
+        <ToolRibbon reportKey="staff" head={headFixture()} clearUrl="/reports/staff/?view=plain" query="view=plain" onOpen={vi.fn()} />
+      </MemoryRouter>,
+    );
+
+    const reset = screen.getByLabelText("Бүгдийг арилгах");
+    expect(reset.getAttribute("data-modified")).toBe("false");
+    expect(reset.getAttribute("title")).toBe("Бүгдийг арилгах: шүүлтүүр, загвар, багана, эрэмбэ бүгдийг цэвэрлэнэ");
+  });
+
+  it("reset_is_neutral_without_a_query_or_clear_url", () => {
+    render(
+      <MemoryRouter>
+        <ToolRibbon reportKey="staff" head={headFixture()} clearUrl="" onOpen={vi.fn()} />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByLabelText("Бүгдийг арилгах").getAttribute("data-modified")).toBe("false");
+  });
+
+  it("reset_stays_a_link_when_modified", () => {
+    renderRibbon(headFixture());
+
+    const reset = document.querySelector("[data-reset-all]") as HTMLElement;
+    expect(reset.tagName).toBe("A");
+    expect(reset.getAttribute("href")?.endsWith("?view=plain")).toBe(true);
+    expect(reset.getAttribute("data-modified")).toBe("true");
   });
 });
 

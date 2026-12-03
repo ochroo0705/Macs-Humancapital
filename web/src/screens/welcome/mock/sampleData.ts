@@ -5,16 +5,35 @@ export interface OrderRow {
   no: string;
   person: string;
   type: string;
-  // "approved" shows the green chip, "pending" the amber one. The selected row shows both in the live scene.
+  // "approved" shows the green «Гарын үсэгтэй» (signed) chip, "pending" the amber «Бүртгэсэн» (registered) one. The selected row shows both in the live scene.
   status: "approved" | "pending";
+  // true for an order the visitor made in the hero demo: it slides in when it appears.
+  isNew?: boolean;
 }
 
+// Choices in the hero demo's "new order" form: the product's real order types (app/employees/models.py OrderType),
+// with their real names. People come from orderRows.
+export const orderTypes = [
+  "Ажилд орсон",
+  "Албан тушаал сольсон",
+  "Хэлтэс, салбар шилжсэн",
+  "Ажлаас гарсан",
+  "Тэтгэвэрт гарсан",
+  "Төрөл солигдсон",
+] as const;
+
+export const orderFormLabels = {
+  person: "Ажилтан",
+  type: "Төрөл",
+  submit: "Үүсгэх",
+} as const;
+
 export const orderRows: OrderRow[] = [
-  { no: "0142", person: "Б. Саруул", type: "Чөлөө", status: "approved" },
-  { no: "0143", person: "Д. Тэмүүлэн", type: "Томилгоо", status: "approved" },
-  { no: "0144", person: "Н. Оюунаа", type: "Ээлжийн амралт", status: "approved" },
-  { no: "0145", person: "Т. Мөнхбаяр", type: "Сургалт", status: "pending" },
-  { no: "0146", person: "Ц. Энхжин", type: "Шилжүүлэг", status: "pending" },
+  { no: "0142", person: "Б. Саруул", type: "Ажилд орсон", status: "approved" },
+  { no: "0143", person: "Д. Тэмүүлэн", type: "Албан тушаал сольсон", status: "approved" },
+  { no: "0144", person: "Н. Оюунаа", type: "Хэлтэс, салбар шилжсэн", status: "approved" },
+  { no: "0145", person: "Т. Мөнхбаяр", type: "Ажлаас гарсан", status: "pending" },
+  { no: "0146", person: "Ц. Энхжин", type: "Тэтгэвэрт гарсан", status: "pending" },
 ];
 
 // Index into orderRows of the row shown as selected in the register.
@@ -31,8 +50,8 @@ export const ordersMockLabels = {
     type: "Төрөл",
     status: "Төлөв",
   },
-  approved: "Батлагдсан",
-  pending: "Хүлээгдэж буй",
+  approved: "Гарын үсэгтэй",
+  pending: "Бүртгэсэн",
   previewTitle: "Урьдчилан харах",
   previewOrderPrefix: "Тушаал №",
 } as const;

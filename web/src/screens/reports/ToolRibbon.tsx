@@ -8,6 +8,7 @@ import { RulesModal } from "./popups/RulesModal";
 import { SavedViewModal } from "./popups/SavedViewModal";
 import { EditMarks } from "./grid/EditMarks";
 import { ToolIcon } from "./ToolIcon";
+import { isModifiedQuery } from "./modifiedQuery";
 import { isOn } from "./selectionState";
 import type { ReportSelection } from "./useReportSelection";
 
@@ -44,6 +45,13 @@ const SAVE_GROUP_CLASS =
 const ICON_BUTTON =
   "flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-surface text-slate-700 hover:bg-slate-50";
 const ICON_PRIMARY = "flex h-9 w-9 items-center justify-center rounded-lg bg-violet-600 text-white hover:bg-violet-700";
+const RESET_NEUTRAL_TITLE = "Бүгдийг арилгах: шүүлтүүр, загвар, багана, эрэмбэ бүгдийг цэвэрлэнэ";
+const RESET_MODIFIED_TITLE = "Өөрчилсөн — анхны байдалд буцаах";
+const RESET_MODIFIED_LABEL = "Бүгдийг арилгах (өөрчилсөн)";
+const RESET_NEUTRAL_CLASS =
+  "relative flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-surface text-slate-700 hover:bg-slate-50";
+const RESET_MODIFIED_CLASS =
+  "relative flex h-9 w-9 items-center justify-center rounded-lg border border-violet-600 bg-surface text-violet-700 hover:bg-slate-50";
 
 // The Django origin address of a path (exports and the report pages that open a legacy view).
 function legacy(path: string): string {
@@ -145,6 +153,7 @@ export function ToolRibbon({
   const showToggle = head.selectable && selection !== undefined;
   const showExport = head.print_url !== "" || head.excel_url !== "" || showToggle;
   const search = query === "" ? "" : `?${query}`;
+  const modified = isModifiedQuery(query, clearUrl);
 
   return (
     <div data-sticky-anchor="" className="mb-4 flex flex-wrap items-end gap-x-6 gap-y-3">
@@ -205,16 +214,23 @@ export function ToolRibbon({
         </div>
       ) : null}
 
-      {/* Clean slate: the report's plain address, served in-app. Icon only, like the staff buttons. */}
+      {/* Clean slate: the report's plain address, served in-app. Icon only, like the staff buttons. When the page's query
+          differs from the clear address the view is modified: the link turns violet, gets a corner dot, and its tooltip
+          says so. data-modified is for tests; the aria-label carries the state for assistive technology (the colour is
+          never the only cue). */}
       <div className="flex flex-col gap-1">
         <TLink
           to={clearUrl}
           data-reset-all
-          title="Бүгдийг арилгах: шүүлтүүр, загвар, багана, эрэмбэ бүгдийг цэвэрлэнэ"
-          aria-label="Бүгдийг арилгах"
-          className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-surface text-slate-700 hover:bg-slate-50"
+          data-modified={modified ? "true" : "false"}
+          title={modified ? RESET_MODIFIED_TITLE : RESET_NEUTRAL_TITLE}
+          aria-label={modified ? RESET_MODIFIED_LABEL : "Бүгдийг арилгах"}
+          className={modified ? RESET_MODIFIED_CLASS : RESET_NEUTRAL_CLASS}
         >
           <ToolIcon kind="reset" className="h-[18px] w-[18px]" />
+          {modified ? (
+            <span aria-hidden="true" className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-violet-600 ring-2 ring-surface" />
+          ) : null}
         </TLink>
         <span className="text-center text-xs text-slate-500">Эхнээс</span>
       </div>

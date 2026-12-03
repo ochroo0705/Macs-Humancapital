@@ -103,6 +103,13 @@ def test_admin_site_link_only_for_staff_accounts() -> None:
 
 
 @pytest.mark.django_db
+def test_admin_link_opens_the_admin_frame_not_django_admin() -> None:
+    settings = {g.key: g for g in _nav(_user("nav_admin3", "Admin", is_staff=True))}["settings"]
+    (link,) = [item for item in settings.items if item.label == "Админ хэсэг"]
+    assert link.url == "/admin-app/"
+
+
+@pytest.mark.django_db
 def test_page_draws_menus_and_the_user_menu() -> None:
     user = _user("nav_hr6", "HR")
     client = Client()

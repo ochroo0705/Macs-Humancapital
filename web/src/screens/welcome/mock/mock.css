@@ -181,6 +181,10 @@
   grid-area: 1 / 1;
 }
 
+.mock-chip-cell {
+  min-width: 0;
+}
+
 .mock-chip {
   justify-self: start;
   max-width: 100%;
@@ -203,9 +207,146 @@
   color: #92400e;
 }
 
-/* The pending chip is only ever shown by the live scene, which sets its opacity from script. */
-.mock-chip--ghost {
+/* The cell's status shows one chip and hides the other. The hero's scripted scene overrides this with inline
+   opacity until the visitor first touches the screen. */
+.mock-chip-cell[data-status="approved"] .mock-chip--pending,
+.mock-chip-cell[data-status="pending"] .mock-chip--approved {
   opacity: 0;
+}
+
+/* Interactive hero demo (class --live is set after the first click). Transitions are only on from then on, so they
+   never fight the scripted scene's per-frame inline values. */
+.mock-orders--live .mock-chip {
+  transition: opacity 0.3s ease-out;
+}
+
+.mock-orders--live .mock-orders-seal {
+  transition: opacity 0.25s ease-out, transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.mock-orders-seal--waiting {
+  opacity: 0;
+  transform: scale(1.9) rotate(-14deg);
+}
+
+.mock-orders-new--button {
+  border: 0;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease-out, transform 0.15s ease-out;
+}
+
+.mock-orders-new--button:hover {
+  background: #a93226;
+}
+
+.mock-orders-new--button:active {
+  transform: scale(0.96);
+}
+
+.mock-orders-new--button:focus-visible {
+  outline: 2px solid #2c3e50;
+  outline-offset: 2px;
+}
+
+/* A soft ring that invites the first click. Two pulses, then it stops. */
+.mock-orders:not(.mock-orders--live) .mock-orders-new--button {
+  animation: mock-nudge 1.6s ease-out 3.2s 2;
+}
+
+@keyframes mock-nudge {
+  0% {
+    box-shadow: 0 0 0 0 rgba(192, 57, 43, 0.55);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 0.7em rgba(192, 57, 43, 0);
+  }
+}
+
+.mock-orders-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 0.6em;
+  align-items: end;
+  margin-bottom: 0.6em;
+  padding: 0.6em;
+  border: 1px solid #d5dcdf;
+  border-radius: 6px;
+  background: #f4f6f7;
+  animation: mock-form-in 0.25s ease-out;
+}
+
+.mock-orders-field {
+  display: grid;
+  gap: 0.2em;
+  min-width: 0;
+  color: #5f6b6d;
+  font-size: 0.85em;
+}
+
+.mock-orders-field select {
+  min-width: 0;
+  padding: 0.3em 0.4em;
+  border: 1px solid #bdc6c8;
+  border-radius: 5px;
+  background: #ffffff;
+  color: #2c3e50;
+  font: inherit;
+  font-size: 1.1em;
+}
+
+.mock-orders-submit {
+  padding-block: 0.4em;
+}
+
+@keyframes mock-form-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+.mock-orders-row--new {
+  animation: mock-row-in 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes mock-row-in {
+  from {
+    opacity: 0;
+    transform: translateX(-14px);
+    background: #fffbeb;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mock-orders:not(.mock-orders--live) .mock-orders-new--button,
+  .mock-orders-form,
+  .mock-orders-row--new {
+    animation: none;
+  }
+
+  .mock-orders--live .mock-chip,
+  .mock-orders--live .mock-orders-seal {
+    transition: none;
+  }
+}
+
+@container (max-width: 480px) {
+  /* A phone: the buttons and selects reach a 44px touch target. */
+  .mock-orders-new--button,
+  .mock-orders-field select {
+    min-height: 44px;
+  }
+
+  .mock-orders-form {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .mock-orders-submit {
+    grid-column: 1 / -1;
+  }
 }
 
 /* Narrow frames (phones): the preview stops overlaying the register and sits below it, so no row is hidden. */

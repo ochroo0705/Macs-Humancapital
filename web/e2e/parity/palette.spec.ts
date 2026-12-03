@@ -4,12 +4,10 @@ import { DJANGO_URL, WEB_URL, openPath } from "./harness";
 // The Ctrl+K search panel («Хайх») on the Today page: Django (base.html #assistant-panel, palette.js) against the React
 // shell (shell/palette, AssistantPanel + PaletteResults). Search half only, at 1280 px. The 375 px width is not run here.
 //
-// Known, expected differences (recorded, not failed on):
-// - The Django panel has an «Асуух» (ask) row while the assistant is enabled (`[data-palette-ask]`). React has no such row
-//   yet, so the comparison of result rows leaves those Django rows out.
-// - The React panel has no assistant thread, «Шинэ яриа», send button or floating «Асуух» button (assistant is step 6).
-//   Nothing here looks at them.
-// - Django keeps its floating «Асуух» button (`[data-assistant-fab]`); React does not render it yet. Not used here.
+// Known, expected differences: none in the search rows. The assistant's «Асуух» row (`[data-palette-ask]`), thread,
+// «Шинэ яриа», send button and floating «Асуух» button are checked in assistant-panel.spec.ts (step 6a), not here.
+// The «Асуух» row is still left out of the result-row comparison below (`[data-palette-ask]`), because it is only there
+// while the box has text and the assistant is on; assistant-panel.spec.ts covers it on both sides.
 //
 // Each check runs the same steps on both sides, each side in its own browser context, signed in, on the Today page.
 
@@ -98,7 +96,8 @@ async function openWithShortcut(page: Page): Promise<void> {
 }
 
 // The result rows as the user sees them, in order: the label (all text of the row), its group title and its ref
-// (p:<pk> for a person, s:<url> for a fixed page). Django's «Асуух» row is left out (known difference, see the header).
+// (p:<pk> for a person, s:<url> for a fixed page). The «Асуух» row (`[data-palette-ask]`) is left out on purpose: it is
+// the assistant's row, not a search result, and assistant-panel.spec.ts checks it on both sides.
 async function rowsOf(page: Page): Promise<Row[]> {
   return page.locator(RESULTS).evaluate((results) => {
     const norm = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").trim();

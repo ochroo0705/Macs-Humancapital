@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Outlet } from "react-router";
 import { PageScrollbar } from "../widgets/Scrollbar";
+import { AssistantFab } from "./AssistantFab";
 import { AssistantPanel } from "./palette/AssistantPanel";
 import { PalettePanelProvider } from "./palette/PalettePanelContext";
 import { PalettePopups } from "./palette/PalettePopups";
@@ -31,6 +32,7 @@ export function AppShell() {
             </main>
           </div>
           <AssistantPanel />
+          <AssistantFab />
         </PalettePopups>
       </PalettePanelProvider>
     </MainWidthContext.Provider>

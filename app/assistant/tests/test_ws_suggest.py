@@ -1,7 +1,21 @@
 """The follow-up chips under the workspace chat (ws_suggest.py) and the plain-words conditions line (ws_plain.py)."""
 
+import logging
+
+import pytest
+
+from assistant.models import WorkspaceVersion
 from assistant.ws_plain import plain_conditions
-from assistant.ws_suggest import AGE, BY_DEPARTMENT, CHART, MAX_CHIPS, STARTERS, YEARS_WORKED, suggestions
+from assistant.ws_suggest import (
+    AGE,
+    BY_DEPARTMENT,
+    CHART,
+    MAX_CHIPS,
+    STARTERS,
+    YEARS_WORKED,
+    chips_of,
+    suggestions,
+)
 
 PEOPLE = "SELECT LAST_NAME, DEPARTMENT_NAME, BIRTH_DATE, HIRE_DATE FROM GOV_EMPLOYEES WHERE WORKING = 1"
 
@@ -57,3 +71,33 @@ def test_more_than_six_conditions_are_counted_in_one_line() -> None:
     sql = "SELECT A FROM V WHERE " + " AND ".join(f"C{i} = {i}" for i in range(8))  # noqa: S608
     lines = plain_conditions(sql, {})
     assert len(lines) == 7 and lines[-1] == "2 нэмэлт нөхцөл"
+
+
+# chips_of reads a WorkspaceVersion; the versions here are unsaved instances, so no database is needed.
+
+
+def test_chips_of_none_version_gives_the_starters() -> None:
+    assert chips_of(None) == list(STARTERS)
+
+
+def test_chips_of_reads_the_saved_group_and_the_chart_flag() -> None:
+    version = WorkspaceVersion(
+        sql=PEOPLE, settings='{"group_by":"DEPARTMENT_NAME"}', chart='{"kind":"bar"}', question="Хэлтсээр"
+    )
+    chips = chips_of(version)
+    assert ("Хэлтсээр бүлэглэх", "хэлтсээр бүлэглэж харуул") not in chips
+    assert ("График харах", "график харуул") not in chips
+    assert chips == [AGE, YEARS_WORKED]
+
+
+def test_chips_of_a_broken_settings_text_gives_no_chips_and_does_not_raise(caplog: pytest.LogCaptureFixture) -> None:
+    version = WorkspaceVersion(sql=PEOPLE, settings="{not json", question="x")
+    with caplog.at_level(logging.WARNING):
+        assert chips_of(version) == []
+    assert "workspace chips failed: JSONDecodeError" in caplog.text
+
+
+def test_chips_are_label_and_text_pairs() -> None:
+    for chip in chips_of(WorkspaceVersion(sql=PEOPLE, settings="", question="x")):
+        assert isinstance(chip, tuple) and len(chip) == 2
+        assert all(isinstance(part, str) and part for part in chip)

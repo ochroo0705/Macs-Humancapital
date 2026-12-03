@@ -14,6 +14,13 @@ ALLOWED = {
 }
 if "welcome" in settings.INSTALLED_APPS:
     ALLOWED.add(("/api/v1/welcome/demo-requests", "post"))
+# Anonymous by design, with a path parameter (the token of the public employee form). They are checked with a fake
+# token below, so they are not skipped. Any other operation with a path parameter is still skipped as before.
+PUBLIC_BY_DESIGN = {
+    ("/api/v1/apply/{token}", "get"),
+    ("/api/v1/apply/{token}/draft", "post"),
+    ("/api/v1/apply/{token}/submit", "post"),
+}
 HTTP_METHODS = {"get", "post", "put", "patch", "delete"}
 PATH_PARAM = re.compile(r"\{[^}]+\}")
 
@@ -33,15 +40,22 @@ def test_schema_has_operations() -> None:
     # and an allow-list entry that no longer exists in the schema would be a stale rule.
     operations = set(_operations())
     assert ALLOWED <= operations
+    assert PUBLIC_BY_DESIGN <= operations
     assert len(operations) > len(ALLOWED)
 
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(("path", "method"), sorted(_operations()))
 def test_anonymous_refused_unless_allowed(path: str, method: str) -> None:
+    client = Client()  # default client: no CSRF enforcement, so a 401 can only come from auth
+    if (path, method) in PUBLIC_BY_DESIGN:
+        # A fake token: the answer is the unknown-token 404 (or 429 after too many tries), never a login refusal.
+        concrete = path.replace("{token}", "fake-token-for-the-guard")
+        response = client.generic(method.upper(), concrete, content_type="application/json")
+        assert response.status_code != 401, f"{method.upper()} {path} must stay open to anonymous callers"
+        return
     if PATH_PARAM.search(path):
         pytest.skip(f"{method.upper()} {path} has path parameters; add a concrete case when one exists")
-    client = Client()  # default client: no CSRF enforcement, so a 401 can only come from auth
 
     response = client.generic(method.upper(), path, content_type="application/json")
 

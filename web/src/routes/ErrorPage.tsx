@@ -6,7 +6,7 @@ import { TLink } from "../lib/viewTransition";
 
 function ErrorView({ code, title, text }: { code: string; title: string; text: string }) {
   return (
-    <div className="mx-auto mt-16 max-w-md text-center">
+    <div data-error-page className="mx-auto mt-16 max-w-md text-center">
       <p className="text-sm font-semibold text-violet-700">{code}</p>
       <h1 className="mt-2 text-xl font-semibold">{title}</h1>
       <p className="mt-3 text-sm text-slate-600">{text}</p>

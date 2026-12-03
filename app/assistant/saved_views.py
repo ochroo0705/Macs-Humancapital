@@ -11,23 +11,22 @@ from __future__ import annotations
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
-from django.http import HttpRequest, HttpResponse
-from django.shortcuts import get_object_or_404, redirect, render
+from django.http import Http404, HttpRequest, HttpResponse
+from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
+from assistant import ws_actions, ws_outputs
 from assistant.models import SavedTable
-from assistant.saved_tables import VISIBILITIES, can_delete, filter_tables, visible_to
-from assistant.ws_excel import plain_title, ws_excel_bytes, ws_tsv_text
+from assistant.saved_tables import VISIBILITIES, can_delete
+from assistant.ws_pages import saved_head, saved_rows
 from assistant.ws_views import (
     EXPORT_REFUSED,
     TEXT_TYPE,
     XLSX_TYPE,
     _attachment,
-    _cell,
     _export,
     _gated_user,
-    _print_lines,
     _Source,
     _table_context,
 )
@@ -35,7 +34,10 @@ from assistant.ws_views import (
 
 def _visible_table(user, pk: int) -> SavedTable:
     """The saved table when the viewer may see it, else 404."""
-    return get_object_or_404(visible_to(user), pk=pk)
+    try:
+        return saved_head(user, pk)
+    except SavedTable.DoesNotExist:
+        raise Http404 from None
 
 
 def _saved_source(table: SavedTable) -> _Source:
@@ -63,10 +65,10 @@ def saved_list(request: HttpRequest) -> HttpResponse:
     visibility = request.GET.get("visibility", "")
     if visibility not in VISIBILITIES:
         visibility = ""
-    rows = [
-        {"table": table, "can_delete": can_delete(user, table)}
-        for table in filter_tables(visible_to(user), q, visibility).select_related("author")
-    ]
+    found = saved_rows(user, q, visibility)
+    tables = SavedTable.objects.select_related("author").in_bulk([row.id for row in found])
+    # A table deleted between the two queries is no longer in `tables`: skip its row rather than raise KeyError.
+    rows = [{"table": tables[row.id], "can_delete": row.can_delete} for row in found if row.id in tables]
     return render(
         request,
         "assistant/saved_list.html",
@@ -106,8 +108,7 @@ def saved_excel(request: HttpRequest, pk: int) -> HttpResponse:
     export = _export(request, user, source)
     if export.line:
         return HttpResponse(export.line, status=EXPORT_REFUSED, content_type=TEXT_TYPE)
-    body = ws_excel_bytes(export.headers(), export.result.rows, source.title, cut=export.cut)
-    response = HttpResponse(body, content_type=XLSX_TYPE)
+    response = HttpResponse(ws_outputs.excel_of(export, source.title), content_type=XLSX_TYPE)
     response["Content-Disposition"] = _attachment(source, "xlsx")
     return response
 
@@ -121,18 +122,18 @@ def saved_print(request: HttpRequest, pk: int) -> HttpResponse:
     export = _export(request, user, source)
     if export.line:
         return HttpResponse(export.line, status=EXPORT_REFUSED, content_type=TEXT_TYPE)
-    shown = [[_cell(value) for value in row] for row in export.result.rows]
+    page = ws_outputs.print_page_of(export, source.title, timezone.localdate())
     return render(
         request,
         "assistant/ws_print.html",
         {
-            "title": plain_title(source.title),
-            "today": timezone.localdate(),
-            "lines": _print_lines(export.spec, export.names),
-            "headers": export.headers(),
-            "rows": shown,
-            "cut": export.cut,
-            "count": len(shown),
+            "title": page.title,
+            "today": page.today,
+            "lines": page.lines,
+            "headers": page.headers,
+            "rows": page.rows,
+            "cut": page.cut,
+            "count": page.count,
         },
     )
 
@@ -146,7 +147,7 @@ def saved_copy(request: HttpRequest, pk: int) -> HttpResponse:
     export = _export(request, user, source)
     if export.line:
         return HttpResponse(export.line, status=EXPORT_REFUSED, content_type=TEXT_TYPE)
-    response = HttpResponse(ws_tsv_text(export.headers(), export.result.rows), content_type=TEXT_TYPE)
+    response = HttpResponse(ws_outputs.copy_of(export), content_type=TEXT_TYPE)
     if export.cut:
         response["X-Cut"] = "1"
     return response
@@ -159,8 +160,8 @@ def saved_delete(request: HttpRequest, pk: int) -> HttpResponse:
     tables. The list is shown again with a message."""
     user = _gated_user(request)
     table = _visible_table(user, pk)
-    if not can_delete(user, table):
+    outcome = ws_actions.delete_saved(user, table)
+    if outcome.code == ws_actions.CODE_FORBIDDEN:
         raise PermissionDenied
-    table.delete()
-    messages.success(request, "Устгалаа.")
+    messages.success(request, outcome.text)
     return redirect("assistant:saved_list")

@@ -106,6 +106,35 @@ describe("UserMenu", () => {
     expect(api.POST).toHaveBeenCalledWith("/api/v1/auth/logout");
     expect(order).toEqual(["post", "assign:cleared"]);
   });
+  it("Гарах also removes the v2 assistant thread key before leaving", async () => {
+    sessionStorage.setItem("assistant-thread-v2-7", "[]");
+    sessionStorage.setItem("assistant-thread-7", "[]");
+    vi.mocked(api.POST).mockResolvedValue({ response: { status: 204, ok: true }, data: undefined } as never);
+
+    renderUserMenu(false);
+    await openMenu();
+    fireEvent.click(screen.getByRole("button", { name: /Гарах/ }));
+
+    await waitFor(() => expect(nav.assign).toHaveBeenCalledWith("/login"));
+    expect(sessionStorage.getItem("assistant-thread-v2-7")).toBeNull();
+    expect(sessionStorage.getItem("assistant-thread-7")).toBeNull();
+  });
+
+  it("keeps both thread keys when the logout fails", async () => {
+    sessionStorage.setItem("assistant-thread-v2-7", "[]");
+    sessionStorage.setItem("assistant-thread-7", "[]");
+    vi.mocked(api.POST).mockResolvedValue({ error: {}, response: { ok: false, status: 500 } } as never);
+
+    renderUserMenu(false);
+    await openMenu();
+    fireEvent.click(screen.getByRole("button", { name: /Гарах/ }));
+
+    expect(await screen.findByText("Сервертэй холбогдож чадсангүй. Дахин оролдоно уу.")).toBeTruthy();
+    expect(sessionStorage.getItem("assistant-thread-v2-7")).toBe("[]");
+    expect(sessionStorage.getItem("assistant-thread-7")).toBe("[]");
+    expect(nav.assign).not.toHaveBeenCalled();
+  });
+
   it("opens on hover, like the nav menus", async () => {
     window.matchMedia = ((query: string) => ({
       matches: query.includes("hover"),

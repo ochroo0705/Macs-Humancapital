@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+import { saveBlob } from "../../api/download";
 import { copySelection, postSelection, printTicket } from "../../api/reports";
 import { copyNote, isOn } from "./selectionState";
 import { SelectionChecklistModal } from "./popups/SelectionChecklistModal";
@@ -78,18 +79,6 @@ function writeClipboard(text: string): Promise<boolean> {
     );
   }
   return Promise.resolve(fallbackCopy(text));
-}
-
-// The blob as a download: an anchor with the object URL, released after a second.
-function saveBlob(blob: Blob, name: string): void {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export function SelectionBar(props: SelectionBarProps) {

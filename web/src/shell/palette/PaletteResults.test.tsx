@@ -4,7 +4,7 @@
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PaletteOut, PaletteRowOut } from "../../api/palette";
-import { PaletteResults } from "./PaletteResults";
+import { ASK_KEY, PaletteResults } from "./PaletteResults";
 
 function row(over: Partial<PaletteRowOut> & { key: string }): PaletteRowOut {
   return {
@@ -272,5 +272,93 @@ describe("PaletteResults", () => {
       />,
     );
     expect(list.scrollTop).toBe(80);
+  });
+});
+
+// The «Асуух» row (assistant on, box not empty). The panel passes askText; without it no row is drawn.
+describe("PaletteResults ask row", () => {
+  afterEach(() => cleanup());
+
+  const askRow = (container: HTMLElement) => container.querySelector("[data-palette-ask]") as HTMLElement | null;
+  const optionTexts = (container: HTMLElement) =>
+    Array.from(container.querySelectorAll('[role="option"]')).map((o) => o.textContent ?? "");
+
+  it("draws no ask row without askText", () => {
+    const { container } = renderResults();
+    expect(askRow(container)).toBeNull();
+    const { container: empty } = renderResults({ askText: "" });
+    expect(askRow(empty)).toBeNull();
+  });
+
+  it("draws the ask row with the title, the hint line and the data attributes", () => {
+    const { container } = renderResults({ askText: "Болд" });
+    const row = askRow(container) as HTMLElement;
+    expect(row.getAttribute("role")).toBe("option");
+    expect(row.hasAttribute("data-palette-item")).toBe(true);
+    expect(row.getAttribute("title")).toBe("Асуух: «Болд»");
+    expect(row.textContent).toContain("Асуух: «Болд»");
+    expect(row.textContent).toContain("Enter дарж хариулт авна");
+  });
+
+  it("is first for a plain word too, before the quick results", () => {
+    const { container } = renderResults({ askText: "Болд" });
+    const texts = optionTexts(container);
+    expect(texts[0]).toContain("Асуух: «Болд»");
+    expect(texts[1]).toContain("Бат");
+  });
+
+  it("is first for a question", () => {
+    const { container } = renderResults({ askText: "ажилтан яаж нэмэх вэ" });
+    expect(optionTexts(container)[0]).toContain("Асуух: «ажилтан яаж нэмэх вэ»");
+  });
+
+  it("does not split a surrogate pair at the 300 character cut", () => {
+    // 299 letters, then an emoji (two UTF-16 units) at positions 299-300, then one more letter.
+    const emoji = String.fromCodePoint(0x1f600);
+    const text = "а".repeat(299) + emoji + "б";
+    const { container } = renderResults({ askText: text });
+    const row = askRow(container) as HTMLElement;
+    expect(row.getAttribute("title")).toBe(`Асуух: «${"а".repeat(299)}${emoji}»`);
+    expect(row.getAttribute("title")).not.toContain("б");
+  });
+
+  it("caps the label at 300 characters", () => {
+    const long = "а".repeat(400);
+    const { container } = renderResults({ askText: long });
+    const row = askRow(container) as HTMLElement;
+    expect(row.getAttribute("title")).toBe(`Асуух: «${"а".repeat(300)}»`);
+    expect(row.textContent).toContain("а".repeat(300) + "»");
+    expect(row.textContent).not.toContain("а".repeat(301));
+  });
+
+  it("is drawn even before the first answer arrives", () => {
+    const { container } = renderResults({ answer: null, askText: "Болд" });
+    expect(askRow(container)).not.toBeNull();
+    expect(container.querySelectorAll('[role="option"]')).toHaveLength(1);
+  });
+
+  it("is never dimmed while a search is in flight, the other rows are", () => {
+    const { container } = renderResults({ busy: true, askText: "Болд" });
+    expect(askRow(container)?.classList.contains("opacity-60")).toBe(false);
+    const others = Array.from(container.querySelectorAll('[role="option"]:not([data-palette-ask])'));
+    expect(others.length).toBeGreaterThan(0);
+    expect(others.every((o) => o.classList.contains("opacity-60"))).toBe(true);
+  });
+
+  it("is selected when selectedKey is the ask key", () => {
+    const { container } = renderResults({ askText: "Болд", selectedKey: ASK_KEY });
+    expect(askRow(container)?.getAttribute("aria-selected")).toBe("true");
+    const selected = Array.from(container.querySelectorAll('[aria-selected="true"]'));
+    expect(selected).toHaveLength(1);
+  });
+
+  it("a click asks; a hover selects the ask key without a click", () => {
+    const onAsk = vi.fn();
+    const onSelect = vi.fn();
+    const { container } = renderResults({ askText: "Болд", onAsk, onSelect });
+    fireEvent.mouseMove(askRow(container) as HTMLElement);
+    expect(onSelect).toHaveBeenCalledWith(ASK_KEY);
+    fireEvent.click(askRow(container) as HTMLElement);
+    expect(onAsk).toHaveBeenCalledTimes(1);
   });
 });

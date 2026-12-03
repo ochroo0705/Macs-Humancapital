@@ -81,18 +81,39 @@ def _firebird_references(table: str) -> list[tuple[str, str]]:
         return [(_firebird_name(t), _firebird_name(col)) for t, col in c.fetchall()]
 
 
-def _usage_count_firebird(table: str, pk: int, skip: set[str]) -> int:
-    references = _firebird_references(table)
-    references += EXTRA_REFERENCES.get(table, [])
-    references += [(t, col) for _, t, col in _declared_references(table)]
+def _qualified(schema: str | None, table: str) -> str:
+    """A table name as SQL text: plain on Firebird, schema-qualified on PostgreSQL."""
+    if schema is None:
+        return connection.ops.quote_name(table)
+    return f'"{schema}"."{table}"'
+
+
+def _reference_columns(table: str, skip: set[str]) -> list[tuple[str | None, str, str]]:
+    """Every (schema, table, column) that references `table`, leaving out the tables in `skip`. The schema is None on
+    Firebird, which has none here. Read once per call; both usage_count and referenced_pks use it."""
+    if is_firebird():
+        references: list[tuple[str | None, str, str]] = [(None, t, col) for t, col in _firebird_references(table)]
+        references += [(None, t, col) for t, col in EXTRA_REFERENCES.get(table, [])]
+        references += [(None, t, col) for _, t, col in _declared_references(table)]
+    else:
+        with connection.cursor() as c:
+            c.execute(REFERENCES_SQL, [table])
+            references = list(c.fetchall())
+        references += [("public", t, col) for t, col in EXTRA_REFERENCES.get(table, [])]
+        references += _declared_references(table)
+    return sorted({ref for ref in references if ref[1] not in skip})
+
+
+def usage_count(model: type[Model], pk: int, *, exclude_tables: Iterable[str] = ()) -> int:
+    """Rows in any table referencing this list entry. `exclude_tables` names tables to leave out,
+    such as the entry's own HR extension row, which is removed together with the entry."""
+    table = model._meta.db_table
     total = 0
     with connection.cursor() as c:
-        for ref_table, column in sorted(set(references)):
-            if ref_table in skip:
-                continue
-            # Both names are validated above and quoted by the backend; the value is a bound parameter.
+        for schema, ref_table, column in _reference_columns(table, set(exclude_tables)):
+            # Names come from the catalogue (checked on Firebird) and are quoted by the backend; the value is bound.
             c.execute(
-                f"select count(*) from {connection.ops.quote_name(ref_table)} "  # noqa: S608
+                f"select count(*) from {_qualified(schema, ref_table)} "  # noqa: S608
                 f"where {connection.ops.quote_name(column)} = %s",
                 [pk],
             )
@@ -100,20 +121,21 @@ def _usage_count_firebird(table: str, pk: int, skip: set[str]) -> int:
     return total
 
 
-def usage_count(model: type[Model], pk: int, *, exclude_tables: Iterable[str] = ()) -> int:
-    """Rows in any table referencing this list entry. `exclude_tables` names tables to leave out,
-    such as the entry's own HR extension row, which is removed together with the entry."""
-    table = model._meta.db_table
-    skip = set(exclude_tables)
-    if is_firebird():
-        return _usage_count_firebird(table, pk, skip)
-    total = 0
+def referenced_pks(model: type[Model], pks: Iterable[int], *, exclude_tables: Iterable[str] = ()) -> set[int]:
+    """The subset of `pks` that some row in another table points at (the entries whose usage_count is above zero).
+    One catalogue read and one UNION query for all the referencing columns together, however many entries there are."""
+    wanted = sorted({int(pk) for pk in pks})
+    if not wanted:
+        return set()
+    references = _reference_columns(model._meta.db_table, set(exclude_tables))
+    if not references:
+        return set()
+    marks = ", ".join(["%s"] * len(wanted))
+    selects = [
+        f"select {connection.ops.quote_name(column)} as ref_value from {_qualified(schema, ref_table)} "  # noqa: S608
+        f"where {connection.ops.quote_name(column)} in ({marks})"
+        for schema, ref_table, column in references
+    ]
     with connection.cursor() as c:
-        c.execute(REFERENCES_SQL, [table])
-        references = [(s, t, col) for s, t, col in c.fetchall() if t not in skip]
-        references += [("public", t, col) for t, col in EXTRA_REFERENCES.get(table, []) if t not in skip]
-        references += [ref for ref in _declared_references(table) if ref[1] not in skip]
-        for schema, ref_table, column in sorted(set(references)):
-            c.execute(f'select count(*) from "{schema}"."{ref_table}" where "{column}" = %s', [pk])  # noqa: S608
-            total += c.fetchone()[0]
-    return total
+        c.execute(" union ".join(selects), wanted * len(selects))
+        return {int(row[0]) for row in c.fetchall() if row[0] is not None}

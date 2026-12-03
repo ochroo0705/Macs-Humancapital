@@ -343,6 +343,22 @@ def _gather_required(tabs: list[dict[str, Any]], required: set[str]) -> None:
         tab["sections"] = [s for s in tab["sections"] if s["kind"] != "fields" or s["names"]]
     if gathered and tabs and tabs[0]["key"] == "basic":
         tabs[0]["sections"].insert(0, {"heading": REQUIRED_HEADING, "kind": "fields", "names": gathered, "note": ""})
+    _order_after_required(tabs)
+
+
+def _order_after_required(tabs: list[dict[str, Any]]) -> None:
+    """The order number is required, so the order block sits right under the required boxes (second section of the
+    basic tab), not at the bottom of the tab."""
+    if not tabs or tabs[0]["key"] != "basic":
+        return
+    sections = tabs[0]["sections"]
+    orders = [s for s in sections if s["kind"] == "order"]
+    if not orders:
+        return
+    rest = [s for s in sections if s["kind"] != "order"]
+    first_is_required = bool(rest) and rest[0]["heading"] == REQUIRED_HEADING
+    at = 1 if first_is_required else 0
+    tabs[0]["sections"] = rest[:at] + orders + rest[at:]
 
 
 def _tabs(page: hire_page.HirePage) -> list[dict[str, Any]]:

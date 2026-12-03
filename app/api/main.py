@@ -1,10 +1,25 @@
 from django.conf import settings
+from django.core.exceptions import SuspiciousOperation
 from django.http import HttpRequest, HttpResponse
+from employees.selfform.answers import MSG_BODY_TOO_LARGE
 from ninja import NinjaAPI
 from ninja.errors import AuthenticationError, HttpError, ValidationError
 from ninja.security import django_auth
 
 from api import checklists as _checklist_routes  # noqa: F401  (adds the checklist routes to checklists_router)
+from api.admin_assistant import admin_assistant_router
+from api.admin_checklists import admin_checklists_router
+from api.admin_company import admin_company_router
+from api.admin_mcp import admin_mcp_router
+from api.admin_order_templates import admin_order_templates_router
+from api.admin_panel import admin_panel_router
+from api.admin_reference import admin_reference_router
+from api.admin_review import admin_review_router
+from api.admin_roles import admin_roles_router
+from api.admin_users import admin_users_router
+from api.apply import apply_router
+from api.assistant import assistant_router
+from api.assistant_workspace import saved_router, workspace_router
 from api.attention import attention_router
 from api.auth import auth_router
 from api.company import company_router
@@ -31,6 +46,7 @@ from api.reports import report_router
 from api.reports_edit import edit_router
 from api.selfforms import selfform_list_router
 from api.slots import slot_router
+from api.staff_import import staff_import_router
 from api.today import today_router
 
 API_VERSION = 1  # bumped when the API changes shape in a way a client must notice (GET /api/v1/meta reports it)
@@ -79,6 +95,15 @@ def authentication_error_handler(request: HttpRequest, exc: AuthenticationError)
     return _error_response(request, 401, ["Нэвтрэх шаардлагатай."], code="not_authenticated")
 
 
+@api.exception_handler(SuspiciousOperation)
+def suspicious_operation_handler(request: HttpRequest, exc: SuspiciousOperation) -> HttpResponse:
+    """A request Django refuses before the view (over the body cap, or over 1000 fields), on the public form's API:
+    the JSON 413 of the form, not Django's HTML 400. Every other path keeps Django's own answer (re-raised)."""
+    if not request.path_info.startswith("/api/v1/apply/"):
+        raise exc
+    return api.create_response(request, {"code": "too_large", "detail": MSG_BODY_TOO_LARGE}, status=413)
+
+
 # The text ninja's APIKeyCookie (django_auth) raises when the CSRF token is missing or stale (ninja/security/apikey.py).
 NINJA_CSRF_FAILED = "CSRF check Failed"
 
@@ -100,6 +125,7 @@ api.add_router("/checklists", checklists_router)
 api.add_router("/employees", hire_router)  # before employee_router: /employees/new is not a pk
 api.add_router("/selfforms", selfform_router)
 api.add_router("/selfforms", selfform_list_router)
+api.add_router("/apply", apply_router)  # the public employee form: no login, the token in the path is the key
 api.add_router("/employees", employee_router)
 api.add_router("/employees", employee_write_router)
 api.add_router("/employees", events_router)
@@ -117,7 +143,21 @@ api.add_router("/leave", leave_pages_router)  # before /leave: "balances" and "c
 api.add_router("/leave", leave_setup_router)  # before /leave: "holidays" and "settings" must not be read as a leave id
 api.add_router("/leave", leave_router)
 api.add_router("/lists", list_router)
+api.add_router("/admin-panel", admin_panel_router)
+api.add_router("/admin-review", admin_review_router)
+api.add_router("/admin-assistant", admin_assistant_router)
+api.add_router("/admin-mcp", admin_mcp_router)
+api.add_router("/admin-roles", admin_roles_router)
+api.add_router("/admin-checklists", admin_checklists_router)
+api.add_router("/admin-reference", admin_reference_router)
+api.add_router("/admin-users", admin_users_router)
+api.add_router("/admin-company", admin_company_router)
+api.add_router("/admin-order-templates", admin_order_templates_router)
+api.add_router("/staff-import", staff_import_router)
 api.add_router("/palette", palette_router)
+api.add_router("/assistant", assistant_router)
+api.add_router("/assistant/workspace", workspace_router)
+api.add_router("/assistant/saved", saved_router)
 
 if "welcome" in settings.INSTALLED_APPS:
     from welcome.api import welcome_router  # imports welcome.models, which needs the app installed

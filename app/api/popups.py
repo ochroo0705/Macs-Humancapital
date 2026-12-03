@@ -12,7 +12,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any, cast
 
 from accounts.models import User
-from django.core.exceptions import NON_FIELD_ERRORS, PermissionDenied
+from django.core.exceptions import NON_FIELD_ERRORS, PermissionDenied, ValidationError
 from django.forms import BaseForm
 from django.forms import Form as DjangoForm
 from django.http import Http404, HttpRequest
@@ -81,6 +81,14 @@ def request_user(request: HttpRequest) -> User:
     return request.user
 
 
+def staff_user(request: HttpRequest) -> User:
+    """The Django admin site's own gate: a signed-in user who is not staff has no admin screens at all (403)."""
+    user = request_user(request)
+    if not user.is_staff:
+        raise ApiError(403, [FORBIDDEN], code="forbidden")
+    return user
+
+
 def hr_popup_out(title: str, hint: str, submit_label: str, form: BaseForm, multipart: bool = False) -> dict[str, Any]:
     """A pop-up as the React page draws it: its title and hint, the button label, whether it posts a file, and its
     fields (money kinds applied)."""
@@ -96,13 +104,16 @@ def hr_popup_out(title: str, hint: str, submit_label: str, form: BaseForm, multi
 @contextmanager
 def service_errors() -> Iterator[None]:
     """A pop-up's rights are 403 (code "forbidden"); an unknown or foreign object is 404 in the API's own shape (the
-    rules raise Http404 or PermissionDenied)."""
+    rules raise Http404 or PermissionDenied). A refused request the service states in Django's ValidationError (an id
+    list over 200, an empty one) is 422 with the message as the form error."""
     try:
         yield
     except Http404:
         raise HttpError(404, NOT_FOUND) from None
     except PermissionDenied:
         raise ApiError(403, [FORBIDDEN], code="forbidden") from None
+    except ValidationError as error:
+        raise ApiError(422, list(error.messages), code="bad_request") from None
 
 
 def plain_amount(value: str) -> str:

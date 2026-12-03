@@ -1,0 +1,579 @@
+/* Journey: one long story, one working day. Dark tone, sitting on the page's fixed background. Static by default: the
+   stations stack, each finished, with no clock. Journey.tsx adds .w-journey--pinned (960px wide, 700px tall, motion
+   allowed): the track gets its scroll length, the stage sticks, and the stations sit on one rail that the scroll pans. */
+
+.welcome .w-journey {
+  position: relative;
+  color: var(--w-text);
+  /* One station is this wide: a third of the window, but no wider than the height lets the tallest frame (the assistant,
+     about 0.71 of its width, measured) fit under the header and the rail, with some air below. Font sizes inside the mock
+     frames follow the frame width. */
+  --station-w: clamp(340px, min(34vw, calc((100vh - 360px) / 0.76)), 680px);
+}
+
+.welcome .w-journey-clock,
+.welcome .w-journey-skips,
+.welcome .w-journey-rail,
+.welcome .w-journey-token,
+.welcome .w-journey-node,
+.welcome .w-journey-progress {
+  display: none;
+}
+
+/* Head: the title and lead. */
+.welcome .w-journey-head {
+  max-width: 1120px;
+  margin-inline: auto;
+  padding: clamp(48px, 8vw, 96px) clamp(16px, 4vw, 40px) 0;
+}
+
+.welcome .w-journey-title {
+  margin: 0;
+  font-size: clamp(1.9rem, 1.4rem + 2vw, 3rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.welcome .w-journey-lead {
+  max-width: 52ch;
+  margin: 14px 0 0;
+  color: var(--w-muted);
+  font-size: clamp(1rem, 0.95rem + 0.3vw, 1.15rem);
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+/* Stacked stations (the static layout). */
+.welcome .w-journey-strip {
+  max-width: 1120px;
+  margin-inline: auto;
+  padding: clamp(32px, 5vw, 56px) clamp(16px, 4vw, 40px) clamp(48px, 8vw, 96px);
+}
+
+.welcome .w-journey-stations {
+  display: grid;
+  gap: clamp(40px, 7vw, 64px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.welcome .w-journey-station {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  max-width: 520px;
+}
+
+.welcome .w-journey-time {
+  color: var(--w-accent);
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.welcome .w-journey-card {
+  min-width: 0;
+}
+
+.welcome .w-journey-station-title {
+  margin: 6px 0 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.welcome .w-journey-station-text {
+  max-width: 36ch;
+  margin: 0;
+  color: var(--w-muted);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+/* ---- The small screens of the morning (request, approval, order, calendar). Sized by the frame width. ---- */
+.welcome .jc {
+  display: grid;
+  gap: 0.9em;
+  font-size: clamp(11px, 2.9cqi, 20px);
+  line-height: 1.35;
+}
+
+.welcome .jc-title {
+  margin: 0;
+  font-size: 1.1em;
+  font-weight: 600;
+}
+
+.welcome .jc-fields {
+  display: grid;
+  gap: 0.5em;
+  margin: 0;
+}
+
+.welcome .jc-field {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1em;
+  padding: 0.5em 0.7em;
+  border: 1px solid #d5dcdf;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.welcome .jc-field dt {
+  color: #5f6b6d;
+}
+
+.welcome .jc-field dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.welcome .jc-person {
+  padding: 0.6em 0.8em;
+  border-radius: 8px;
+  background: #f4f6f7;
+}
+
+.welcome .jc-person-name {
+  margin: 0;
+  font-weight: 600;
+}
+
+.welcome .jc-person-detail {
+  margin: 0.15em 0 0;
+  color: #5f6b6d;
+}
+
+.welcome .jc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6em;
+}
+
+/* A button whose label swaps for its finished label: both sit in one grid cell, so the button never changes size. */
+.welcome .jc-btn {
+  display: inline-grid;
+  justify-self: start;
+  padding: 0.55em 1.3em;
+  border-radius: 8px;
+  background: #c0392b;
+  color: #ffffff;
+  font-weight: 600;
+  text-align: center;
+}
+
+.welcome .jc-btn > * {
+  grid-area: 1 / 1;
+}
+
+.welcome .jc-btn-label {
+  opacity: 0;
+}
+
+.welcome .jc-btn-done {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+}
+
+.welcome .jc-btn--quiet {
+  border: 1px solid #d5dcdf;
+  background: #ffffff;
+  color: #2c3e50;
+}
+
+.welcome .jc-check {
+  width: 1em;
+  height: 1em;
+  flex: none;
+}
+
+.welcome .jc-sheet {
+  position: relative;
+  gap: 0.6em;
+}
+
+.welcome .jc-line {
+  display: block;
+  height: 0.5em;
+  border-radius: 3px;
+  background: #e6ecf1;
+}
+
+.welcome .jc-line--short {
+  width: 60%;
+}
+
+.welcome .jc-seal {
+  position: absolute;
+  right: 0;
+  bottom: -0.2em;
+  display: grid;
+  place-items: center;
+  width: 3em;
+  height: 3em;
+  border: 2px solid #c0392b;
+  border-radius: 50%;
+  color: #c0392b;
+}
+
+.welcome .jc-seal .jc-check {
+  width: 1.4em;
+  height: 1.4em;
+}
+
+.welcome .jc-cal {
+  gap: 0.6em;
+}
+
+.welcome .jc-cal-row {
+  display: grid;
+  grid-template-columns: 7.5em minmax(0, 1fr);
+  align-items: center;
+  gap: 0.6em;
+}
+
+.welcome .jc-cal-name {
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.welcome .jc-cal-days {
+  display: grid;
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.welcome .jc-cal-day {
+  position: relative;
+  height: 2.2em;
+  border: 1px solid #ecf0f1;
+  border-radius: 4px;
+  background: #f4f6f7;
+}
+
+.welcome .jc-cal-fill {
+  position: absolute;
+  inset: 0;
+  border: 1px solid #94a3b8;
+  border-radius: 3px;
+  background: #e6ecf1;
+}
+
+.welcome .jc-cal-fill--lead {
+  border-color: #0c4a6e;
+  background: #e0f2fe;
+}
+
+/* ---- Pinned: one sticky stage over a long track, a rail with seven stations that the scroll pans. ---- */
+.welcome .w-journey--pinned .w-journey-track {
+  height: calc(100vh + var(--journey-length, 450vh));
+}
+
+.welcome .w-journey--pinned .w-journey-stage {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.welcome .w-journey--pinned .w-journey-head {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: clamp(20px, 3vw, 40px);
+  width: 100%;
+  padding-top: clamp(20px, 4vh, 40px);
+  padding-bottom: 0;
+}
+
+/* The clock: the page's one oversized type moment. It counts the day by where the chip is on the rail. */
+.welcome .w-journey--pinned .w-journey-clock {
+  display: block;
+  flex: none;
+  margin: 0;
+  color: var(--w-accent);
+  font-size: clamp(3rem, 1.2rem + 5vw, 5.5rem);
+  font-weight: 700;
+  line-height: 0.85;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.welcome .w-journey--pinned .w-journey-intro {
+  min-width: 0;
+  padding-bottom: 2px;
+}
+
+.welcome .w-journey--pinned .w-journey-title {
+  font-size: clamp(1.25rem, 1rem + 0.9vw, 1.75rem);
+}
+
+.welcome .w-journey--pinned .w-journey-lead {
+  max-width: 56ch;
+  margin-top: 6px;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.welcome .w-journey--pinned .w-journey-skips {
+  position: absolute;
+  top: clamp(6px, 1.5vh, 16px);
+  right: clamp(16px, 4vw, 40px);
+  display: flex;
+  gap: clamp(12px, 2vw, 28px);
+}
+
+.welcome .w-journey--pinned .w-journey-skip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  color: var(--w-muted);
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.welcome .w-journey--pinned .w-journey-skip svg {
+  width: 16px;
+  height: 16px;
+}
+
+.welcome .w-journey--pinned .w-journey-skip:hover {
+  color: var(--w-text);
+}
+
+/* The strip is as wide as the stations plus room on the right for the last one to reach the chip's place. */
+.welcome .w-journey--pinned .w-journey-strip {
+  --label-h: 28px;
+  --node-h: 20px;
+  --strip-top: 8px;
+  --cap-h: clamp(120px, 8vw, 160px);
+  position: relative;
+  align-self: flex-start;
+  width: max-content;
+  max-width: none;
+  /* Centred in the space under the header. The rail and the chip hang from the strip's own top, so they move with it. */
+  margin: auto 0;
+  padding: var(--strip-top) 70vw 0 0;
+  will-change: transform;
+}
+
+.welcome .w-journey--pinned .w-journey-stations {
+  display: flex;
+  align-items: flex-start;
+  gap: clamp(40px, 4vw, 80px);
+}
+
+/* After the morning the day runs on: the gaps before the assistant and the report are longer, and the clock races
+   through them. */
+.welcome .w-journey--pinned .w-journey-station:nth-child(6),
+.welcome .w-journey--pinned .w-journey-station:nth-child(7) {
+  margin-left: clamp(80px, 12vw, 300px);
+}
+
+/* Time, node, caption, then the frame: the captions share one line under the rail and the frames hang from one line
+   below them, whatever their height. */
+.welcome .w-journey--pinned .w-journey-station {
+  display: grid;
+  grid-template-rows: var(--label-h) var(--node-h) var(--cap-h) auto;
+  flex: none;
+  gap: 0;
+  width: var(--station-w);
+  max-width: none;
+}
+
+.welcome .w-journey--pinned .w-journey-caption {
+  grid-row: 3;
+  padding-top: 16px;
+}
+
+.welcome .w-journey--pinned .w-journey-card {
+  grid-row: 4;
+}
+
+.welcome .w-journey--pinned .w-journey-time {
+  align-self: end;
+  justify-self: center;
+  font-size: clamp(16px, 0.9rem + 0.3vw, 20px);
+}
+
+.welcome .w-journey--pinned .w-journey-node {
+  display: block;
+  align-self: center;
+  justify-self: center;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border: 2px solid color-mix(in srgb, var(--w-text) 50%, transparent);
+  border-radius: 50%;
+  background: transparent;
+  transition: background-color 0.3s ease-out, border-color 0.3s ease-out;
+}
+
+.welcome .w-journey--pinned .w-journey-station.is-reached .w-journey-node {
+  border-color: var(--w-primary);
+  background: var(--w-primary);
+}
+
+.welcome .w-journey--pinned .w-journey-card {
+  align-self: start;
+}
+
+.welcome .w-journey--pinned .w-journey-station-title {
+  margin-top: 0;
+  font-size: clamp(1.15rem, 0.9rem + 0.45vw, 1.6rem);
+}
+
+.welcome .w-journey--pinned .w-journey-station-text {
+  margin-top: 4px;
+  font-size: clamp(0.95rem, 0.8rem + 0.3vw, 1.2rem);
+}
+
+/* The rail runs through the nodes: a faint line, and a red one behind the chip. The chip stays at one place on screen. */
+.welcome .w-journey--pinned .w-journey-rail {
+  position: absolute;
+  top: calc(var(--strip-top) + var(--label-h) + var(--node-h) / 2 - 1.5px);
+  display: block;
+  height: 3px;
+  border-radius: 2px;
+  /* The part still ahead: bright enough to read against the beam of light, quieter than the red behind the chip. */
+  background: color-mix(in srgb, var(--w-text) 30%, transparent);
+  pointer-events: none;
+}
+
+.welcome .w-journey--pinned .w-journey-rail-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--w-primary);
+  transform-origin: 0 50%;
+}
+
+.welcome .w-journey--pinned .w-journey-token {
+  position: absolute;
+  top: calc(var(--strip-top) + var(--label-h) + var(--node-h) / 2);
+  left: 0;
+  z-index: 2;
+  display: block;
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: var(--w-primary);
+  color: var(--w-on-primary);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  /* Centred on the rail by GSAP (yPercent: -50 in Journey.tsx): GSAP takes over transform and drops a CSS translate. */
+}
+
+/* The leading edge of the red line: a short, brighter stretch just behind the chip, so the line reads as being drawn. */
+.welcome .w-journey--pinned .w-journey-token::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 100%;
+  width: 72px;
+  height: 3px;
+  margin-top: -1.5px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, #f1948a);
+}
+
+.welcome .w-journey--pinned .w-journey-progress {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 2;
+  display: block;
+  height: 3px;
+  background: var(--w-line);
+}
+
+.welcome .w-journey--pinned .w-journey-progress-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--w-primary);
+  transform-origin: 0 50%;
+}
+
+/* Short windows: the one-line lead goes, which frees about 45px for the frames. The title and the clock stay. */
+@media (max-height: 760px) {
+  .welcome .w-journey--pinned .w-journey-lead {
+    display: none;
+  }
+
+  .welcome .w-journey--pinned .w-journey-strip {
+    --cap-h: 112px;
+  }
+}
+
+/* The Word order card: a letterhead rule, a centred title, label and value rows, and the signed stamp. */
+.welcome .jc-doc {
+  position: relative;
+  gap: 0.35em;
+}
+
+.welcome .jc-doc p {
+  margin: 0;
+}
+
+.welcome .jc-doc-head {
+  padding-bottom: 0.4em;
+  border-bottom: 2px solid #2c3e50;
+  color: #2c3e50;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-align: center;
+}
+
+.welcome .jc-doc-title {
+  margin-top: 0.4em;
+  text-align: center;
+  font-weight: 700;
+}
+
+.welcome .jc-doc-type {
+  text-align: center;
+}
+
+.welcome .jc-doc-row {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.3fr);
+  gap: 0.6em;
+  padding-block: 0.3em;
+  border-bottom: 1px dotted #c3cbcd;
+}
+
+.welcome .jc-doc-row span {
+  color: #5f6b6d;
+}
+
+.welcome .jc-doc-stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  justify-self: end;
+  margin-top: 0.5em;
+  padding: 0.15em 0.7em;
+  border: 2px solid #c0392b;
+  border-radius: 999px;
+  color: #c0392b;
+  font-weight: 700;
+  transform: rotate(-4deg);
+}
+
+.welcome .jc-doc-stamp .jc-check {
+  width: 1em;
+  height: 1em;
+}

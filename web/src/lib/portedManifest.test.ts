@@ -119,6 +119,122 @@ describe("portedManifest", () => {
     expect(isPorted("/reports/staff-list/print/excel/")).toBe(false);
   });
 
+  it("serves the workspace tab page and the saved-table list and page (step 6e), with or without a query", () => {
+    for (const path of ["/assistant/workspace/", "/assistant/workspace/3/", "/assistant/saved/", "/assistant/saved/3/"]) {
+      expect(isPorted(path)).toBe(true);
+      expect(isPorted(`${path}?page=1&sort=-id`)).toBe(true);
+    }
+  });
+
+  it("does not serve the Django-only workspace actions under the same prefix", () => {
+    for (const path of [
+      "/assistant/workspace/new/",
+      "/assistant/workspace/open/5/",
+      "/assistant/workspace/3/rename/",
+      "/assistant/workspace/3/close/",
+      "/assistant/workspace/3/chat/",
+      "/assistant/workspace/3/ask/",
+      "/assistant/workspace/3/undo/",
+      "/assistant/workspace/3/table/",
+      "/assistant/workspace/3/save/",
+      "/assistant/saved/3/delete/",
+      "/assistant/saved/3/table/",
+    ]) {
+      expect(isPorted(path)).toBe(false);
+    }
+  });
+
+  it("serves the print page of a workspace tab and of a saved table, with or without an address", () => {
+    expect(isPorted("/assistant/workspace/3/print/")).toBe(true);
+    expect(isPorted("/assistant/workspace/3/print/?page=0&sort=-id")).toBe(true);
+    expect(isPorted("/assistant/saved/3/print/")).toBe(true);
+    expect(isPorted("/assistant/saved/3/print/?f=x")).toBe(true);
+  });
+
+  it("does not serve the workspace and saved-table outputs, the pages behind them, or the print path without an id", () => {
+    for (const path of [
+      "/assistant/workspace/3/excel/",
+      "/assistant/workspace/tabs/3/print/",
+      "/assistant/workspace/3/copy/",
+      "/assistant/saved/3/excel/",
+      "/assistant/saved/3/print/x/",
+      "/assistant/workspace/print/",
+      "/assistant/saved/print/",
+    ]) {
+      expect(isPorted(path)).toBe(false);
+    }
+  });
+
+  it("serves the staff import upload page and the map, preview and result pages of a draft (step 6f)", () => {
+    const draft = "3f2a9c1e-5b7d-4e8a-9c0d-1a2b3c4d5e6f";
+    expect(isPorted("/employees/import/")).toBe(true);
+    expect(isPorted("/employees/import/?x=1")).toBe(true);
+    for (const step of ["map", "preview", "result"]) {
+      expect(isPorted(`/employees/import/${draft}/${step}/`)).toBe(true);
+    }
+  });
+
+  it("does not serve the staff import run, the template download, the rejected rows or a non-uuid draft id", () => {
+    const draft = "3f2a9c1e-5b7d-4e8a-9c0d-1a2b3c4d5e6f";
+    expect(isPorted(`/employees/import/${draft}/run/`)).toBe(false);
+    expect(isPorted("/employees/import/template.xlsx")).toBe(false);
+    expect(isPorted(`/employees/import/${draft}/rejected.xlsx`)).toBe(false);
+    expect(isPorted("/employees/import/x/map/")).toBe(false);
+  });
+
+  it("serves the admin frame: the home, a list, a new form and an edit form", () => {
+    expect(isPorted("/admin-app/")).toBe(true);
+    expect(isPorted("/admin-app/demo-request/")).toBe(true);
+    expect(isPorted("/admin-app/demo-request/new/")).toBe(true);
+    expect(isPorted("/admin-app/demo-request/12/")).toBe(true);
+  });
+
+  it("serves the users and roles pages of the admin frame (step 7b): the list, the new and edit forms", () => {
+    for (const path of [
+      "/admin-app/users/",
+      "/admin-app/users/new/",
+      "/admin-app/users/12/",
+      "/admin-app/roles/",
+      "/admin-app/roles/new/",
+      "/admin-app/roles/3/",
+    ]) {
+      expect(isPorted(path)).toBe(true);
+    }
+  });
+
+  it("serves the company settings page of the admin frame (step 7c), with or without a trailing query", () => {
+    expect(isPorted("/admin-app/company/")).toBe(true);
+    expect(isPorted("/admin-app/company/?x=1")).toBe(true);
+  });
+
+  it("serves the assistant and MCP admin pages (step 7d): the settings, the review list, the help example forms and the token form", () => {
+    for (const path of [
+      "/admin-app/assistant-settings/",
+      "/admin-app/verified-queries/",
+      "/admin-app/help-examples/new/",
+      "/admin-app/help-examples/12/",
+      "/admin-app/mcp-tokens/new/",
+    ]) {
+      expect(isPorted(path)).toBe(true);
+    }
+  });
+
+  it("serves the checklist template pages and the department and position lists (step 7e)", () => {
+    for (const path of ["/admin-app/checklist-templates/", "/admin-app/departments/", "/admin-app/positions/"]) {
+      expect(isPorted(path)).toBe(true);
+    }
+  });
+
+  it("serves the order template list and editor pages (step 7f), with the editor's numeric pk", () => {
+    for (const path of ["/admin-app/order-templates/", "/admin-app/order-templates/3/"]) {
+      expect(isPorted(path)).toBe(true);
+    }
+  });
+
+  it("does not serve the Django admin, which stays Django", () => {
+    expect(isPorted("/admin/")).toBe(false);
+  });
+
   it("maps the real PORTED list one to one", () => {
     expect(portedManifest(PORTED).length).toBe(PORTED.length);
   });

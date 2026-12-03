@@ -92,7 +92,12 @@ def test_hr_gets_four_tabs_in_django_order(salary_hr: User) -> None:
     assert [tab["key"] for tab in body["tabs"]] == ["basic", "personal", "salary", "login"]
     assert [tab["label"] for tab in body["tabs"]] == ["Үндсэн", "Хувийн", "Цалин, даатгал", "Нэвтрэх эрх"]
     basic = body["tabs"][0]["sections"]
-    assert [section["heading"] for section in basic][:3] == ["Заавал бөглөх", "Үндсэн мэдээлэл", "Ажил, гэрээ"]
+    assert [section["heading"] for section in basic][:4] == [
+        "Заавал бөглөх",
+        "Тушаал",
+        "Үндсэн мэдээлэл",
+        "Ажил, гэрээ",
+    ]
     assert body["title"] == "Ажилтан нэмэх"
 
 
@@ -138,7 +143,9 @@ def test_order_section_present_only_when_hire_orders_required(monkeypatch: pytes
 
     monkeypatch.setattr(orders, "requires_order", lambda order_type: True)
     basic = _body(salary_hr)["tabs"][0]["sections"]
-    order = basic[-1]
+    # the order number is required, so the block is the second section, right under the required boxes
+    assert basic[0]["heading"] == "Заавал бөглөх"
+    order = basic[1]
     assert order["kind"] == "order"
     assert order["heading"] == "Тушаал"
     assert order["names"] == ["order-number", "order-date", "order-summary", "order-issued_by"]

@@ -1,0 +1,127 @@
+/* Hero: dark tone. Colours come from the --w-* variables set by .welcome [data-tone="dark"] in welcome.css. */
+
+.welcome .w-hero {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  min-height: 100dvh;
+  overflow: hidden;
+  background: var(--w-bg);
+  color: var(--w-text);
+}
+
+.welcome .w-hero-inner {
+  width: 100%;
+  display: grid;
+  gap: 40px;
+  align-items: center;
+  padding-block: 56px;
+}
+
+.welcome .w-hero-text {
+  min-width: 0;
+}
+.welcome .w-hero-title {
+  margin: 0;
+  font-size: clamp(2.25rem, 1.3rem + 3.8vw, 4.25rem);
+  font-weight: 700;
+  line-height: 1.06;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.welcome .w-hero-line {
+  display: block;
+}
+
+/* The mask clips the word while it rises; the bottom padding keeps descenders inside it. */
+.welcome .w-hero-mask {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: top;
+  padding-bottom: 0.1em;
+  margin-bottom: -0.1em;
+}
+
+.welcome .w-hero-word {
+  display: inline-block;
+}
+
+.welcome .w-hero-lead {
+  max-width: 36ch;
+  margin: 20px 0 0;
+  text-wrap: balance;
+  color: var(--w-muted);
+  font-size: clamp(1rem, 0.95rem + 0.3vw, 1.2rem);
+  line-height: 1.55;
+}
+
+.welcome .w-hero-macs {
+  max-width: 40ch;
+  margin: 16px 0 0;
+  padding-left: 14px;
+  border-left: 2px solid var(--w-link);
+  text-wrap: pretty;
+  color: var(--w-muted);
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+.welcome .w-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.welcome .w-hero-cta {
+  min-height: 48px;
+  padding-inline: 22px;
+  border-radius: 10px;
+  font-size: 16px;
+}
+
+.welcome .w-hero-hint {
+  max-width: 36ch;
+  margin: 16px 0 0;
+  color: var(--w-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.welcome .w-hero-product {
+  min-width: 0;
+}
+
+/* A crisp 1px edge on the product screen, in the app's line colour: not a glow. */
+.welcome .w-hero-frame {
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px var(--w-line), 0 18px 40px rgb(0 0 0 / 0.28);
+}
+
+@media (min-width: 960px) {
+  .welcome .w-hero-inner {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+    gap: 56px;
+  }
+
+  /* The Orders mock is the hero's product shot: the wide column, up to 820px. */
+  /* Deliberate break of the equal-edges rule: the product screen bleeds past the right content edge to the
+     viewport edge (the hero clips it), so it reads as a large piece of the real product. */
+  .welcome .w-hero-product {
+    justify-self: start;
+    width: calc(100% + max(0px, (100vw - 1120px) / 2) + 24px);
+    max-width: none;
+  }
+
+  .welcome .w-hero-frame {
+    border-radius: 14px 0 0 14px;
+  }
+
+  .welcome .w-hero-frame .mock-frame {
+    border-right: 0;
+    border-radius: 14px 0 0 14px;
+  }
+}

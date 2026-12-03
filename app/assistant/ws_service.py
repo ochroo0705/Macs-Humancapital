@@ -423,6 +423,7 @@ def _attempts(
         outcome = run_question(governed, user, reply.sql, Limits(max_rows=1))
         if isinstance(outcome, Refused):
             refusal = outcome.reason
+            logger.warning("refine_tab: attempt %d refused (%s) sql=%r", _attempt + 1, refusal, reply.sql)
             continue
         if _attempt + 1 < MAX_ATTEMPTS:  # one more try when a LIKE matches nothing (likeprobe.py); never blocks
             missed = missing_like(governed, user, outcome.query.sql)

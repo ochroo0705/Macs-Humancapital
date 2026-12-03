@@ -7,6 +7,7 @@ import { TLink } from "../lib/viewTransition";
 import { ScrollFloat } from "../widgets/Scrollbar";
 import { NavMenu, NavMenuProvider, type NavGroupData } from "./NavMenu";
 import { usePalettePanel } from "./palette/PalettePanelContext";
+import { LogoMark } from "./LogoMark";
 import { ThemeMenu } from "./ThemeMenu";
 import { UserMenu } from "./UserMenu";
 import { useMeta } from "./useMeta";
@@ -50,13 +51,14 @@ export function TopBar() {
   }, [groups, pathname]);
 
   return (
-    <header className="sticky top-0 z-40 bg-slate-800 text-white shadow-sm">
+    <header data-app-header className="sticky top-0 z-40 bg-slate-800 text-white shadow-sm">
       <NavMenuProvider stripRef={stripRef}>
         <nav className="flex flex-wrap items-stretch gap-1 px-4 text-sm sm:h-14 sm:flex-nowrap sm:px-6">
           <TLink
             to="/"
             className="mr-2 flex shrink-0 items-center whitespace-nowrap text-base font-extrabold tracking-tight max-sm:mr-auto max-sm:min-h-14 sm:mr-4 sm:text-lg"
           >
+            <LogoMark variant="bar" size={28} className="mr-2 shrink-0" />
             MACS&nbsp;<span className="text-violet-300">Human Capital</span>
           </TLink>
           {/* The strip scrolls sideways: scrollbars.js gives every scroll box a float rail, so does this. */}

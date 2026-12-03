@@ -1,0 +1,82 @@
+/* RealScreen: screenshots of the product, each beside or under a short text. Colours come from the --w-* variables. */
+
+.welcome .w-real {
+  color: var(--w-text);
+  padding-block: 72px;
+}
+
+.welcome .w-real-title {
+  margin: 0;
+  font-size: clamp(1.6rem, 1.3rem + 1.4vw, 2.5rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.welcome .w-real-lead {
+  max-width: 60ch;
+  margin: 16px 0 0;
+  font-size: 17px;
+  line-height: 1.6;
+}
+
+.welcome .w-real-note {
+  color: var(--w-muted);
+  font-size: 14px;
+}
+
+.welcome .w-real-item {
+  display: grid;
+  gap: 24px;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  margin-top: 56px;
+}
+
+@media (min-width: 900px) {
+  .welcome .w-real-item {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 72px;
+  }
+
+  .welcome .w-real-item--flip .w-real-text {
+    order: 2;
+  }
+
+  .welcome .w-real-item--wide {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+}
+
+.welcome .w-real-item-title {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.welcome .w-real-item-text {
+  max-width: 56ch;
+  margin: 10px 0 0;
+  color: var(--w-muted);
+  font-size: 16px;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+.welcome .w-real-img {
+  display: block;
+  width: 100%;
+  max-width: 560px;
+  height: auto;
+  justify-self: center;
+  border-radius: 12px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
+}
+
+.welcome .w-real-item--wide .w-real-img {
+  max-width: 1000px;
+}

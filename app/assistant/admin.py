@@ -1,26 +1,20 @@
-import json
 from collections.abc import Sequence
 from typing import Any
 
-import sqlglot
 from django.conf import settings
 from django.contrib import admin, messages
-from django.db import transaction
 from django.db.models import Exists, OuterRef, QuerySet
 from django.http import HttpRequest, HttpResponse, HttpResponseNotAllowed, HttpResponseRedirect, JsonResponse
 from django.urls import path, reverse
-from django.utils import timezone
 from django.utils.html import format_html
-from sqlcore.firebird import Firebird
-from sqlglot import exp
 from unfold.admin import ModelAdmin
 
-from . import learning
+from . import learning, review
 from .catalog import PROVIDER_CHOICES
 from .check import check_connection
 from .entries import ENTRY_BY_KEY
 from .forms import AssistantSettingsForm, HelpExampleForm
-from .models import AssistantSettings, HelpExample, HelpQuestion, SavedTable, VerifiedQuery, VerifiedStatus
+from .models import AssistantSettings, HelpExample, HelpQuestion, SavedTable, VerifiedQuery
 
 
 @admin.register(HelpQuestion)
@@ -67,8 +61,8 @@ class HelpQuestionAdmin(ModelAdmin):  # type: ignore[misc]
 
     @admin.display(description="Хэрэглээгүй хэсэг")
     def not_applied_short(self, obj: HelpQuestion) -> str:
-        """The parts the answer could not use, cut to 60 characters in the list; the full text is in the row."""
-        return obj.not_applied if len(obj.not_applied) <= 60 else obj.not_applied[:60] + "…"
+        """The parts the answer could not use, cut for the list (see `review.short_text`)."""
+        return review.short_text(obj.not_applied)
 
     def get_list_display(self, request: HttpRequest) -> Sequence[Any]:
         """Adds the name warning after the question, and the «Засах» link when the user may add corrections.
@@ -77,7 +71,7 @@ class HelpQuestionAdmin(ModelAdmin):  # type: ignore[misc]
 
         @admin.display(description="Анхааруулга")
         def name_flag(obj: HelpQuestion) -> str:
-            return "⚠ Нэр" if learning.name_hits(obj.question, names) else ""
+            return review.NAME_FLAG_TEXT if learning.name_hits(obj.question, names) else ""
 
         columns = list(super().get_list_display(request))
         columns.insert(columns.index("question") + 1, name_flag)
@@ -92,9 +86,10 @@ class HelpQuestionAdmin(ModelAdmin):  # type: ignore[misc]
         return columns
 
 
-def _name_message(hits: list[str]) -> str:
-    """The warning about employee names in a question, shown on the change page and after a save."""
-    return "⚠ Нэр байж магадгүй: " + ", ".join(f"«{hit}»" for hit in hits)
+# The rules live in `assistant.review`; the old private names stay here as aliases (existing tests import them).
+_name_message = review.name_warning_text
+_names_a_person = review.names_a_person
+_approval_check = review.approval_check
 
 
 @admin.register(HelpExample)
@@ -142,17 +137,12 @@ class HelpExampleAdmin(ModelAdmin):  # type: ignore[misc]
 
     @admin.display(description="Зөв хариулт")
     def entry_title(self, obj: HelpExample) -> str:
-        if obj.expected:  # a filter sentence: the filter query it should give, cut for the list
-            return "Шүүлтүүр: " + (obj.expected if len(obj.expected) <= 60 else obj.expected[:60] + "…")
-        if not obj.entry:
-            return "Аль ч хариулт тохирохгүй"
-        entry = ENTRY_BY_KEY.get(obj.entry)
-        return entry.title if entry else "Энэ хариулт байхгүй болсон"
+        return review.entry_title_text(obj)
 
     @admin.display(description="Анхааруулга")
     def name_warning(self, obj: HelpExample) -> str:
         hits = learning.name_hits(obj.question)
-        return _name_message(hits) if hits else "—"
+        return review.name_warning_text(hits) if hits else "—"
 
     @admin.display(description="Асуусан хүн")
     def asker_entries(self, obj: HelpExample) -> str:
@@ -187,45 +177,24 @@ class HelpExampleAdmin(ModelAdmin):  # type: ignore[misc]
 
     @admin.action(description="Идэвхжүүлэх", permissions=["change"])
     def activate(self, request: HttpRequest, queryset: QuerySet[HelpExample]) -> None:
-        """Switch on each inactive row that passes `learning.check`. Rows are checked one by one, so a row switched
-        on here counts against the rows after it. Rows that are already active are left out of the message."""
-        done = 0
-        skipped: list[str] = []
-        for row in queryset.filter(active=False).order_by("created_at", "pk"):
-            problems = learning.check(
-                row.question, row.entry, row.kind, active=True, exclude_pk=row.pk, expected=row.expected
-            )
-            if problems:
-                skipped.append(f"«{row.question}» ({problems[0]})")
-                continue
-            row.active = True
-            row.save(update_fields=["active", "changed_at"])
-            done += 1
-        text = f"{done} идэвхжлээ, {len(skipped)} алгаслаа"
-        if skipped:
-            messages.warning(request, f"{text}: " + "; ".join(skipped))
+        result = review.activate_examples(list(queryset.values_list("pk", flat=True)))
+        text = f"{result['done']} идэвхжлээ, {result['skipped']} алгаслаа"
+        if result["refused"]:
+            messages.warning(request, f"{text}: " + "; ".join(result["refused"]))
         else:
             messages.success(request, text)
 
     @admin.action(description="Идэвхгүй болгох", permissions=["change"])
     def deactivate(self, request: HttpRequest, queryset: QuerySet[HelpExample]) -> None:
-        """Rows are saved one by one, not with `update()`: the audit receivers only run on a save (spec §4).
-        The count is the rows actually switched off (already inactive rows are not counted)."""
-        count = 0
-        with transaction.atomic():
-            for row in queryset.filter(active=True):
-                row.active = False
-                row.save(update_fields=["active", "changed_at"])
-                count += 1
-        messages.success(request, f"{count} идэвхгүй болголоо")
+        result = review.deactivate_examples(list(queryset.values_list("pk", flat=True)))
+        messages.success(request, f"{result['done']} идэвхгүй болголоо")
 
     @admin.action(description="Экспортлох", permissions=["view"])
     def export_json(self, request: HttpRequest, queryset: QuerySet[HelpExample]) -> HttpResponse:
-        """The active corrections as a JSON file for review (see `learning.export_payload`)."""
-        body = json.dumps(learning.export_payload(queryset), ensure_ascii=False)
+        """The active corrections as a JSON file for review (see `review.export_examples`)."""
+        name, body = review.export_examples(list(queryset.values_list("pk", flat=True)))
         response = HttpResponse(body, content_type="application/json; charset=utf-8")
-        filename = f"assistant_export_{timezone.localdate():%Y-%m-%d}.json"
-        response["Content-Disposition"] = f'attachment; filename="{filename}"'
+        response["Content-Disposition"] = f'attachment; filename="{name}"'
         return response
 
     def save_model(self, request: HttpRequest, obj: HelpExample, form: Any, change: bool) -> None:
@@ -234,61 +203,7 @@ class HelpExampleAdmin(ModelAdmin):  # type: ignore[misc]
         super().save_model(request, obj, form, change)
         hits = learning.name_hits(obj.question)
         if hits:
-            messages.warning(request, _name_message(hits))
-
-
-# Column names that hold a person's name, and the ones that hold a person's or a record's number (EMP_ID, CHILD_ID ...).
-_NAME_COLUMNS = frozenset({"FIRST_NAME", "LAST_NAME", "CHILD_NAME", "CHILD_SURNAME"})
-
-
-def _names_a_person(sql: str) -> bool:
-    """True when the SQL compares a name column with a string, or an ..ID column with a whole number, using = IN or
-    LIKE (for a number, = and IN only). Such a literal points at one person, and an approved example is shown to other
-    askers. Gender and status words and numeric thresholds such as AMOUNT > 1000000 are not refused."""
-    root = sqlglot.parse_one(sql, dialect=Firebird)  # the checker has parsed it already: one SELECT
-    for node in root.find_all(exp.EQ, exp.In, exp.Like):
-        if isinstance(node, exp.In):
-            pairs = [(node.this, value) for value in node.expressions]
-        elif isinstance(node, exp.Like):
-            pairs = [(node.this, node.expression)]
-        else:
-            pairs = [(node.this, node.expression), (node.expression, node.this)]
-        for column, value in pairs:
-            if not (isinstance(column, exp.Column) and isinstance(value, exp.Literal)):
-                continue
-            name = column.name.upper()
-            if value.is_string and name in _NAME_COLUMNS:
-                return True
-            if value.is_number and not isinstance(node, exp.Like) and name.endswith("ID"):
-                return True
-    return False
-
-
-def _approval_check(reviewer: Any, row: VerifiedQuery) -> tuple[str, str]:
-    """Why a proposed query may not be approved (the reason, or "" when it may), and the views it uses now.
-
-    The SQL is checked again against the PROPOSER's current catalogue, so a right lost since the proposal counts. The
-    question must name no employee, the SQL must name no person (see `_names_a_person`), and the reviewer must not be
-    the proposer."""
-    from hr_sql.catalogue import catalogue_for  # lazy: the governed catalogue loads the HR descriptions
-    from sqlcore.check import CheckError, check_sql
-
-    # needs native read
-    if row.proposed_by_id is not None and row.proposed_by_id == reviewer.pk:
-        return "өөрийн саналыг өөрөө батлах боломжгүй", ""
-    # needs native read
-    if learning.name_hits(row.question):
-        return "асуултад ажилтны нэр байна", ""
-    if row.proposed_by is None:
-        return "санал болгосон хүн байхгүй", ""  # needs native read
-    try:
-        checked = check_sql(row.sql, catalogue_for(row.proposed_by))
-    except CheckError:
-        return "SQL одоо шалгалтад тэнцэхгүй байна", ""  # needs native read
-    # needs native read
-    if _names_a_person(row.sql):
-        return "SQL-д тодорхой ажилтны нэр эсвэл дугаар заасан байна", ""
-    return "", ",".join(sorted(checked.views))[:200]
+            messages.warning(request, review.name_warning_text(hits))
 
 
 @admin.register(VerifiedQuery)
@@ -325,36 +240,17 @@ class VerifiedQueryAdmin(ModelAdmin):  # type: ignore[misc]
 
     @admin.action(description="Зөвшөөрөх", permissions=["change"])  # needs native read
     def approve(self, request: HttpRequest, queryset: QuerySet[VerifiedQuery]) -> None:
-        done = 0
-        refused: list[str] = []
-        for row in queryset.filter(status=VerifiedStatus.PROPOSED).select_related("proposed_by"):
-            problem, views = _approval_check(request.user, row)
-            if problem:
-                refused.append(f"#{row.pk} ({problem})")
-                continue
-            row.status = VerifiedStatus.APPROVED
-            row.views = views
-            row.reviewed_by = request.user  # type: ignore[assignment]
-            row.reviewed_at = timezone.now()
-            row.save(update_fields=["status", "views", "reviewed_by", "reviewed_at"])
-            done += 1
-        text = f"{done} зөвшөөрлөө, {len(refused)} алгаслаа"  # needs native read
-        if refused:
-            messages.warning(request, f"{text}: " + "; ".join(refused))
+        result = review.approve_rows(request.user, list(queryset.values_list("pk", flat=True)))  # type: ignore[arg-type]
+        text = f"{result['done']} зөвшөөрлөө, {result['skipped']} алгаслаа"  # needs native read
+        if result["refused"]:
+            messages.warning(request, f"{text}: " + "; ".join(result["refused"]))
         else:
             messages.success(request, text)
 
     @admin.action(description="Татгалзах", permissions=["change"])  # needs native read
     def reject(self, request: HttpRequest, queryset: QuerySet[VerifiedQuery]) -> None:
-        count = 0
-        with transaction.atomic():
-            for row in queryset.filter(status=VerifiedStatus.PROPOSED):
-                row.status = VerifiedStatus.REJECTED
-                row.reviewed_by = request.user  # type: ignore[assignment]
-                row.reviewed_at = timezone.now()
-                row.save(update_fields=["status", "reviewed_by", "reviewed_at"])
-                count += 1
-        messages.success(request, f"{count} татгалзлаа")  # needs native read
+        result = review.reject_rows(request.user, list(queryset.values_list("pk", flat=True)))  # type: ignore[arg-type]
+        messages.success(request, f"{result['done']} татгалзлаа")  # needs native read
 
 
 @admin.register(SavedTable)

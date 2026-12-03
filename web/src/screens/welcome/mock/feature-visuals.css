@@ -1,0 +1,329 @@
+/* Pictures for the feature sections. Like the other mocks they use the app colours, not the page tone, so they
+   read as screens of the product. Sizes follow the frame width (container query units), as in mock.css. */
+
+.fv-template,
+.fv-import,
+.fv-law {
+  font-size: clamp(11px, 2.7cqi, 17px);
+  line-height: 1.4;
+}
+
+.fv-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4em;
+}
+
+.fv-pick-item {
+  min-height: 32px;
+  padding: 0.3em 0.8em;
+  border: 1px solid #d5dcdf;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #2c3e50;
+  font: inherit;
+  cursor: pointer;
+}
+
+.fv-pick-item.is-on {
+  border-color: #2c3e50;
+  background: #2c3e50;
+  color: #ffffff;
+}
+
+.fv-sheet {
+  margin: 0.9em 0 0;
+  padding: 1.1em 1.3em;
+  border: 1px solid #d5dcdf;
+  background: #fbfcfc;
+  box-shadow: 0 2px 8px rgba(44, 62, 80, 0.1);
+}
+
+.fv-sheet p {
+  margin: 0;
+}
+
+.fv-sheet .fv-sheet-head {
+  padding-bottom: 0.5em;
+  border-bottom: 2px solid #2c3e50;
+  color: #2c3e50;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-align: center;
+}
+
+.fv-sheet .fv-sheet-title {
+  margin-top: 0.8em;
+  text-align: center;
+  font-weight: 700;
+}
+
+.fv-sheet .fv-sheet-type {
+  margin-top: 0.2em;
+  text-align: center;
+  color: #5f6b6d;
+}
+
+.fv-sheet-rows {
+  margin: 1em 0 0;
+}
+
+.fv-sheet-rows > div {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.3fr);
+  gap: 0.6em;
+  padding-block: 0.35em;
+  border-bottom: 1px dotted #c3cbcd;
+}
+
+.fv-sheet-rows dt {
+  color: #5f6b6d;
+}
+
+.fv-sheet-rows dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.fv-sheet .fv-sheet-sign {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8em;
+  margin-top: 1.1em;
+  color: #5f6b6d;
+}
+
+.fv-stamp {
+  padding: 0.15em 0.7em;
+  border: 2px solid #c0392b;
+  border-radius: 999px;
+  color: #c0392b;
+  font-weight: 700;
+  transform: rotate(-4deg);
+}
+
+.fv-sheet .fv-formats {
+  display: flex;
+  gap: 0.4em;
+  margin-top: 0.9em;
+}
+
+.fv-formats span {
+  padding: 0.1em 0.6em;
+  border-radius: 4px;
+  background: #e6ecf1;
+  color: #2c3e50;
+  font-size: 0.85em;
+  font-weight: 600;
+}
+
+.fv-map p,
+.fv-preview p {
+  margin: 0;
+}
+
+.fv-map-head,
+.fv-map-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 0.7em;
+  align-items: center;
+  padding: 0.4em 0.5em;
+}
+
+.fv-map-head {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  border-radius: 4px;
+  background: #f4f6f7;
+  color: #5f6b6d;
+}
+
+.fv-map-row {
+  border-bottom: 1px solid #ecf0f1;
+}
+
+.fv-map-from {
+  justify-self: start;
+  padding: 0.1em 0.5em;
+  border-radius: 4px;
+  background: #e8f3ea;
+  color: #1f6b3a;
+}
+
+.fv-map-to {
+  font-weight: 600;
+}
+
+.fv-preview {
+  display: grid;
+  gap: 0.6em;
+  margin-top: 1em;
+  padding: 0.9em 1em;
+  border: 1px solid #d5dcdf;
+  border-radius: 6px;
+  background: #f9fafb;
+}
+
+.fv-preview .fv-preview-title {
+  color: #5f6b6d;
+}
+
+.fv-preview .fv-preview-count {
+  font-weight: 700;
+}
+
+.fv-confirm {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8em;
+  color: #5f6b6d;
+}
+
+.fv-confirm-box {
+  min-width: 3.2em;
+  padding: 0.2em 0.6em;
+  border: 1px solid #2c3e50;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #2c3e50;
+  font-weight: 700;
+  text-align: center;
+}
+
+.fv-run {
+  display: inline-block;
+  justify-self: start;
+  padding: 0.4em 1.1em;
+  border-radius: 4px;
+  background: #c0392b;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.fv-phone {
+  display: grid;
+  gap: 10px;
+  width: min(100%, 300px);
+  margin-inline: auto;
+  padding: 18px 16px 16px;
+  border: 8px solid #2c3e50;
+  border-radius: 28px;
+  background: #ffffff;
+  color: #2c3e50;
+  font-size: 14px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+
+.fv-phone p {
+  margin: 0;
+}
+
+.fv-phone .fv-phone-title {
+  font-weight: 700;
+  font-size: 16px;
+}
+
+.fv-field {
+  display: grid;
+  gap: 2px;
+}
+
+.fv-field-label {
+  color: #5f6b6d;
+  font-size: 12px;
+}
+
+.fv-field-value {
+  padding: 8px 10px;
+  border: 1px solid #d5dcdf;
+  border-radius: 6px;
+}
+
+.fv-stages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+
+.fv-stages li {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #ecf0f1;
+  color: #5f6b6d;
+}
+
+.fv-stages li.is-done {
+  background: #e8f3ea;
+  color: #1f6b3a;
+}
+
+.fv-stages li.is-on {
+  background: #fdf0d5;
+  color: #8a5a00;
+  font-weight: 700;
+}
+
+.fv-law {
+  display: grid;
+  gap: 0.8em;
+}
+
+.fv-rule {
+  padding: 0.8em 1em;
+  border: 1px solid #d5dcdf;
+  border-radius: 6px;
+  background: #f9fafb;
+}
+
+.fv-rule.is-new {
+  border-color: #2c3e50;
+  background: #ffffff;
+}
+
+.fv-rule p {
+  margin: 0;
+}
+
+.fv-rule .fv-rule-title {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.4em;
+  font-weight: 700;
+}
+
+.fv-rule-title span {
+  color: #5f6b6d;
+  font-weight: 400;
+}
+
+.fv-rule .fv-rule-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 0.8em;
+  align-items: center;
+  margin-top: 0.3em;
+  padding-block: 0.3em;
+  border-top: 1px solid #ecf0f1;
+}
+
+.fv-rule-bar {
+  height: 0.7em;
+  border-radius: 3px;
+  background: #d5dcdf;
+}
+
+.fv-add {
+  justify-self: start;
+  padding: 0.3em 0.9em;
+  border: 1px dashed #2c3e50;
+  border-radius: 4px;
+  color: #2c3e50;
+  font-weight: 600;
+}

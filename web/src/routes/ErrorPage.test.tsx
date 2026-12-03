@@ -78,3 +78,14 @@ describe("error pages", () => {
     expect(screen.getByRole("link", { name: "Нүүр хуудас руу буцах" }).getAttribute("href")).toBe("/");
   });
 });
+
+describe("ErrorView marker", () => {
+  it("the 403 view carries data-error-page, which hides the floating assistant button", () => {
+    const { container } = render(
+      <MemoryRouter>
+        <Forbidden />
+      </MemoryRouter>,
+    );
+    expect(container.querySelector("[data-error-page]")).not.toBeNull();
+  });
+});
