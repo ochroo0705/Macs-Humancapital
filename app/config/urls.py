@@ -16,6 +16,7 @@ urlpatterns = [
     path("me/", me_page, name="me"),
     path("me/notice/", dismiss_notice, name="me_notice"),
     path("api/v1/", api.urls),
+    path("api/autoservice/", include("autoservice.urls")),
     path("employees/", include("employees.urls")),
     path("apply/", include("employees.urls_apply")),
     path("assistant/", include("assistant.urls")),
