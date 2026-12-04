@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { components } from "../../../api/schema";
-import { buildOption, THEMES } from "./chartTheme";
+import { buildOption, type ChartData, THEMES } from "./chartTheme";
 
 type ChartOut = components["schemas"]["ReportChartOut"];
 
@@ -134,5 +134,34 @@ describe("buildOption", () => {
     const percent = buildOption(chart({ percent: true }), "light");
     const percentText = tooltipText(percent, [{ name: "A", value: 12.5, marker: "" }]);
     expect(percentText).toContain("12.5%");
+  });
+});
+
+describe("chart motion and data", () => {
+  it("test_animation_is_300_ms", () => {
+    const option = buildOption(chart(), "light");
+    expect(option.animation).toBe(true);
+    expect(option.animationDuration).toBe(300);
+  });
+
+  it("test_reduced_motion_turns_animation_off", () => {
+    const option = buildOption(chart(), "light", { reduced: true });
+    expect(option.animation).toBe(false);
+  });
+
+  it("test_option_accepts_chart_data_without_rows", () => {
+    const data: ChartData = {
+      kind: "bar",
+      labels: ["A", "B"],
+      values: [3, 5],
+      money: false,
+      percent: false,
+      value_label: "Тоо",
+      series: [],
+      hrefs: [],
+    };
+    const option = buildOption(data, "light");
+    expect(option.series[0].data).toEqual([3, 5]);
+    expect(option.xAxis?.type).toBe("category");
   });
 });

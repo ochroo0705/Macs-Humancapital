@@ -1,0 +1,329 @@
+/* /welcome palette: the app's own tokens (styles/tokens.css): navy-grey ink, seal red for the one main action, brass
+   for the warn colour. Scoped to .welcome only. Dark tone: the hero, the showcase, the demo form and the footer (the app's
+   dark-theme navy). Light tone: the "MACS", "More" and FAQ bands (the app's page mist). --w-link is the red used as text
+   and outlines: the deeper seal on light, the lighter seal on dark, so both pass 4.5:1; --w-primary is only for fills. */
+.welcome {
+  --w-bg: #f4f6f7;
+  --w-surface: #ffffff;
+  --w-text: #2c3e50;
+  --w-primary: #c0392b;
+  --w-link: #c0392b;
+  --w-accent: #92400e;
+  --w-tint: #fdf0ee;
+  --w-danger: #b91c1c;
+  --w-on-primary: #ffffff;
+  /* Derived lines and muted text are declared in each tone block too: a custom property resolves where it is
+     declared, so a dark element must not inherit a value built from the light text colour. */
+  --w-line: color-mix(in srgb, #2c3e50 16%, transparent);
+  --w-muted: color-mix(in srgb, #2c3e50 78%, transparent);
+
+  font-family: "Golos Text", ui-sans-serif, system-ui, sans-serif;
+  color: var(--w-text);
+  background: var(--w-bg);
+}
+
+.welcome [data-tone="dark"] {
+  --w-bg: #1e2b38;
+  --w-surface: #25364a;
+  --w-text: #ecf0f1;
+  --w-primary: #c0392b;
+  --w-link: #f1948a;
+  --w-accent: #f7c948;
+  --w-tint: #3a2024;
+  --w-danger: #ff8b88;
+  --w-on-primary: #ffffff;
+  --w-line: color-mix(in srgb, #ecf0f1 16%, transparent);
+  --w-muted: color-mix(in srgb, #ecf0f1 78%, transparent);
+}
+
+.welcome [data-tone="light"] {
+  --w-bg: #f4f6f7;
+  --w-surface: #ffffff;
+  --w-text: #2c3e50;
+  --w-primary: #c0392b;
+  --w-link: #c0392b;
+  --w-accent: #92400e;
+  --w-tint: #fdf0ee;
+  --w-danger: #b91c1c;
+  --w-on-primary: #ffffff;
+  --w-line: color-mix(in srgb, #2c3e50 16%, transparent);
+  --w-muted: color-mix(in srgb, #2c3e50 78%, transparent);
+}
+
+/* Layout helpers: equal side gutters, 16 px minimum on phones, no horizontal scroll at 375 px. */
+.welcome .w-container {
+  max-width: 1120px;
+  margin-inline: auto;
+  padding-inline: clamp(16px, 4vw, 40px);
+}
+
+.welcome :focus-visible {
+  outline: 2px solid var(--w-link);
+  outline-offset: 2px;
+}
+
+/* Touch targets: links and buttons are at least 44 px tall. */
+.welcome .w-brand,
+.welcome .w-link,
+.welcome .w-button,
+.welcome .w-footer-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: none;
+}
+
+.welcome .w-topbar {
+  background: var(--w-bg);
+  color: var(--w-text);
+  border-bottom: 1px solid var(--w-line);
+}
+
+.welcome .w-topbar-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+}
+
+.welcome .w-brand {
+  min-width: 0;
+  color: var(--w-text);
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: 0.02em;
+}
+
+.welcome .w-topbar-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  row-gap: 8px;
+  column-gap: 8px;
+}
+
+.welcome .w-link {
+  color: var(--w-text);
+  padding-inline: 10px;
+  font-size: 14px;
+}
+
+.welcome .w-link-section {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .welcome .w-link-section {
+    display: inline-flex;
+  }
+}
+
+.welcome .w-button {
+  color: var(--w-on-primary);
+  background: var(--w-primary);
+  border-radius: 8px;
+  padding-inline: 16px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* Narrow phones: the top bar stays on one row. Gaps and padding shrink, the brand drops to 14 px and never wraps.
+   The links and the button keep their 44 px height; only their side padding and font size get smaller. */
+@media (max-width: 480px) {
+  .welcome .w-topbar-inner {
+    gap: 8px;
+  }
+
+  .welcome .w-brand {
+    font-size: 14px;
+    white-space: nowrap;
+  }
+
+  .welcome .w-topbar-nav {
+    flex-wrap: nowrap;
+    column-gap: 2px;
+  }
+
+  .welcome .w-link {
+    padding-inline: 8px;
+    font-size: 13px;
+  }
+
+  .welcome .w-button {
+    padding-inline: 12px;
+    font-size: 13px;
+  }
+}
+
+/* Below 360 px the brand steps down to 13 px so the row can still hold one line at 340 px. */
+@media (max-width: 359.98px) {
+  .welcome .w-brand {
+    font-size: 13px;
+  }
+}
+
+/* Only below 340 px may the bar wrap onto two rows. This is the fallback from the earlier fix. */
+@media (max-width: 339.98px) {
+  .welcome .w-brand {
+    white-space: normal;
+  }
+
+  .welcome .w-topbar-nav {
+    flex-wrap: wrap;
+  }
+}
+
+.welcome .w-footer {
+  background: var(--w-bg);
+  color: var(--w-text);
+  border-top: 1px solid var(--w-line);
+  padding-block: 32px;
+}
+
+.welcome .w-footer-inner {
+  display: grid;
+  gap: 12px;
+}
+
+.welcome .w-footer-company {
+  font-weight: 700;
+  margin: 0;
+}
+
+.welcome .w-footer-contacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.welcome .w-footer-link {
+  color: var(--w-link);
+  padding-inline: 0;
+}
+
+.welcome .w-footer-privacy {
+  margin: 0;
+  max-width: 60ch;
+  color: var(--w-muted);
+  font-size: 14px;
+}
+
+.welcome .w-footer-hours {
+  color: var(--w-muted);
+  align-self: center;
+  font-size: 14px;
+}
+
+/* Back-to-top button: fixed to the corner, above the sections. It sits outside every data-tone block, so it uses the
+   page's own primary colours and reads on both the dark and the light sections. */
+.welcome .w-top {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  z-index: 50;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 0.25);
+  border-radius: 999px;
+  color: var(--w-on-primary);
+  background: var(--w-primary);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.3);
+  cursor: pointer;
+}
+
+.welcome .w-top:hover {
+  filter: brightness(1.1);
+}
+
+/* Experiment (continuous scroll): one fixed background behind the page, driven by WelcomePage's FlowBackground.
+   .welcome becomes its own stacking context so the layer (z-index -1) paints above the page colour and below every
+   section. Sections, top bar and footer paint transparent, so there are no hard edges between tones. */
+.welcome {
+  isolation: isolate;
+  background: #17212c;
+}
+
+/* The page background: four palette layers (dawn is the base; midday, afternoon and dusk fade in on top of it), a beam
+   of light and a grain. WelcomePage's FlowBackground sets the layers' opacity and the beam's place from the story clock.
+   Every stop stays dark enough for the light text on it (4.5:1). */
+.welcome .w-flow-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background: #15212e;
+}
+
+.welcome .w-flow-layer {
+  position: absolute;
+  inset: 0;
+}
+
+.welcome .w-flow-layer--0 {
+  background: linear-gradient(180deg, #131f2d, #1d2f42);
+}
+
+.welcome .w-flow-layer--1 {
+  background: linear-gradient(180deg, #12303a, #1c4550);
+  opacity: 0;
+}
+
+.welcome .w-flow-layer--2 {
+  background: linear-gradient(180deg, #2a241f, #46372a);
+  opacity: 0;
+}
+
+.welcome .w-flow-layer--3 {
+  background: linear-gradient(180deg, #211e37, #382a46);
+  opacity: 0;
+}
+
+/* Sun through a window: two panes of light with a bar between them, tilted and soft at both ends. It hangs from its top
+   edge, so rotating it swings it like a ray; the transform and colour (--beam, "r g b") come from the story clock. */
+.welcome .w-flow-beam {
+  --beam: 255 236 205;
+  position: absolute;
+  top: -30vmax;
+  left: -30vmax;
+  width: 64vmax;
+  height: 170vmax;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgb(var(--beam) / 0.075) 14%,
+    rgb(var(--beam) / 0.075) 44%,
+    transparent 47%,
+    transparent 53%,
+    rgb(var(--beam) / 0.075) 56%,
+    rgb(var(--beam) / 0.075) 86%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(180deg, transparent 0%, #000 28%, #000 62%, transparent 100%);
+  transform-origin: 50% 0;
+  will-change: transform, opacity;
+}
+
+/* Film grain: fixed noise in the background only, so the text above it stays crisp. */
+.welcome .w-flow-grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.07;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 220px 220px;
+}
+
+.welcome main > section[data-tone],
+.welcome header.w-topbar[data-tone],
+.welcome footer.w-footer[data-tone] {
+  background: transparent;
+}

@@ -1,0 +1,36 @@
+/* The <style> of app/assistant/templates/assistant/ws_print.html, every selector under .ws-print (the page wrapper), so the
+   app's Tailwind base does not change the table. The @page size (A4 landscape) is written by PrintPage, not here: a global
+   @page rule in this file would change every print of the app. */
+.ws-print {
+  font-family: Arial, sans-serif;
+  font-size: 11px;
+  line-height: normal;
+  margin: 16px;
+  color: #000;
+}
+/* Arial is deliberate: parity with the Django print page (ws_print.html), not the app's font. */
+.ws-print .top { display: flex; justify-content: space-between; align-items: baseline; }
+.ws-print h1 { font-size: 16px; font-weight: bold; text-align: center; margin: 8px 0; }
+.ws-print .filters { margin-bottom: 8px; }
+.ws-print .note { font-style: italic; color: #444; margin: 0 0 8px; }
+.ws-print table { width: 100%; border-collapse: collapse; }
+.ws-print th, .ws-print td { border: 1px solid #444; padding: 3px 5px; text-align: left; vertical-align: top; }
+.ws-print th { background: #eee; }
+.ws-print .text-right { text-align: right; }
+.ws-print .total { margin-top: 8px; }
+.ws-print .noprint { margin-bottom: 8px; }
+/* The browser's own button look, as Django's page shows it (the app's preflight would make it a flat text). */
+.ws-print .noprint button { all: revert; }
+/* Django's page is white; the app's body background and min-height are not used on this page. Scoped like the rules above. */
+body:has(.ws-print) { background: #fff; min-height: 0; }
+html:has(.ws-print) { scrollbar-gutter: auto; }
+@media print {
+  .ws-print .noprint { display: none; }
+  body:has(.ws-print) { margin: 0; }
+  .ws-print { margin: 0; }
+  .ws-print tr { page-break-inside: avoid; }
+  .ws-print thead { display: table-header-group; }
+  /* Only the page is printed: the top loading bar (body::before) and anything outside #root are hidden. */
+  body:has(.ws-print)::before { display: none; }
+  body:has(.ws-print) > *:not(#root) { display: none; }
+}

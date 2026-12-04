@@ -340,17 +340,19 @@ function AttachmentList({
 
   return (
     <>
-      <ul className="space-y-1">
+      <ul className="divide-y divide-slate-100">
         {attachments.map((item) => (
-          <li key={item.url} className="flex flex-wrap items-baseline gap-x-2">
-            <a href={item.url} target="_blank" rel="noopener" className={LINK}>
-              {item.name}
-            </a>
-            <span className={`${GREY} text-xs`}>{item.meta}</span>
+          <li key={item.url} className="flex items-start justify-between gap-3 py-1.5 first:pt-0 last:pb-0">
+            <div className="min-w-0">
+              <a href={item.url} target="_blank" rel="noopener" className={`${LINK} break-all`}>
+                {item.name}
+              </a>
+              <div className={`${GREY} text-xs`}>{item.meta}</div>
+            </div>
             {item.delete_url ? (
               <button
                 type="button"
-                className="text-xs text-red-700 hover:underline"
+                className="shrink-0 rounded px-1.5 py-0.5 text-xs text-red-700 hover:bg-red-50"
                 onClick={() => void onDelete(item.name, item.delete_url)}
               >
                 Устгах

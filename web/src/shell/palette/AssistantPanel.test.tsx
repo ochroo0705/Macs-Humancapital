@@ -8,6 +8,7 @@ import { MemoryRouter, useLocation } from "react-router";
 import { api } from "../../api/client";
 import type { PaletteOut, PaletteRowOut } from "../../api/palette";
 import { metaQueryOptions } from "../../api/meta";
+import { askAssistant, pickAssistant, type AssistantCard, type AssistantPickBody } from "../../api/assistant";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { ConfirmProvider, confirm } from "../../widgets/confirm";
@@ -24,6 +25,14 @@ vi.mock("../../api/client", () => ({
   getCsrf: vi.fn(() => ""),
   redirectToLogin: vi.fn(),
   nav: { assign: vi.fn() },
+}));
+
+// The assistant's requests. The thread's behaviour is tested in useAssistantThread.test.tsx and Thread.test.tsx; here the
+// panel only needs to send the right request and draw the answer.
+vi.mock("../../api/assistant", () => ({
+  askAssistant: vi.fn(),
+  pickAssistant: vi.fn(),
+  verifyAssistant: vi.fn(),
 }));
 
 const META = {
@@ -71,6 +80,8 @@ let currentAnswer: PaletteOut = ANSWER;
 let metaGate: Promise<void> | null = null;
 // When set, the palette answer waits for this promise (a slow server: the request stays in flight).
 let paletteGate: Promise<void> | null = null;
+// The meta's assistant_enabled. False by default: the assistant tests turn it on before they render the panel.
+let assistantOn = false;
 // The pop-up openers the panel gets. A stub: PalettePopups itself is tested in PalettePopups.test.tsx.
 let popupsStub: { open: ReturnType<typeof vi.fn> } = { open: vi.fn() };
 
@@ -88,7 +99,7 @@ function mockApi() {
   vi.mocked(api.GET).mockImplementation((async (url: string) => {
     if (url === "/api/v1/meta") {
       if (metaGate) await metaGate;
-      return { data: META, response: { status: 200, ok: true } };
+      return { data: { ...META, assistant_enabled: assistantOn }, response: { status: 200, ok: true } };
     }
     if (url === "/api/v1/palette") {
       if (paletteGate) await paletteGate;
@@ -168,6 +179,7 @@ describe("AssistantPanel", () => {
     sessionStorage.clear();
     localStorage.clear();
     currentAnswer = ANSWER;
+    assistantOn = false;
     metaGate = null;
     paletteGate = null;
     popupsStub = { open: vi.fn() };
@@ -678,5 +690,297 @@ describe("AssistantPanel", () => {
     expect(aside().classList.contains("max-sm:top-0")).toBe(true);
     expect(aside().classList.contains("max-sm:w-full")).toBe(true);
     expect(box().classList.contains("max-sm:min-h-11")).toBe(true);
+  });
+});
+
+// A full card with every field empty; a test overrides only what it draws.
+function makeCard(overrides: Partial<AssistantCard> = {}): AssistantCard {
+  return {
+    kind: "message",
+    question_id: 0,
+    context: null,
+    headline: "",
+    lead: "",
+    lines: [],
+    note: "",
+    chips: [],
+    people: [],
+    people_more: false,
+    links: [],
+    choices: [],
+    not_applied: [],
+    sql: null,
+    workspace_ok: false,
+    can_verify: false,
+    people_heading: "",
+    hint: "",
+    ask_note: "",
+    ask_more: "",
+    open_parts: [],
+    more_note: "",
+    ...overrides,
+  };
+}
+
+const PICK: AssistantPickBody = {
+  query: "",
+  param: "employee",
+  id: 3,
+  rest: [],
+  want: "list",
+  chart_kind: "",
+  chart_by: "",
+};
+
+const askMock = vi.mocked(askAssistant);
+const pickMock = vi.mocked(pickAssistant);
+
+// Opens the panel with the assistant on and waits for the first search answer (the recents of the empty box).
+async function openAssistant() {
+  assistantOn = true;
+  renderPanel("/");
+  await ready();
+  ctrlK();
+  await screen.findByText("Нэг");
+}
+
+const askRow = () => document.querySelector<HTMLElement>("[data-palette-ask]");
+const sendButton = () => screen.queryByRole("button", { name: "Асуух" }) as HTMLButtonElement | null;
+const newButton = () => screen.queryByRole("button", { name: "Шинэ яриа" }) as HTMLButtonElement | null;
+const threadBox = () => document.querySelector<HTMLElement>("[data-assistant-thread-box]");
+
+// Types the text and presses the send button.
+function askTyped(text: string) {
+  fireEvent.change(box(), { target: { value: text } });
+  fireEvent.click(sendButton() as HTMLButtonElement);
+}
+
+describe("AssistantPanel with the assistant", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    sessionStorage.clear();
+    localStorage.clear();
+    currentAnswer = ANSWER;
+    assistantOn = false;
+    metaGate = null;
+    paletteGate = null;
+    popupsStub = { open: vi.fn() };
+    mockApi();
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  it("the «Асуух» row shows only with a non-empty box and the assistant on", async () => {
+    await openAssistant();
+    expect(askRow()).toBeNull();
+    fireEvent.change(box(), { target: { value: "Болд" } });
+    expect(askRow()).not.toBeNull();
+    fireEvent.change(box(), { target: { value: "   " } });
+    expect(askRow()).toBeNull();
+  });
+
+  it("with the assistant off nothing of the assistant is drawn", async () => {
+    renderPanel("/");
+    await ready();
+    ctrlK();
+    await screen.findByText("Нэг");
+    fireEvent.change(box(), { target: { value: "ажилтан яаж нэмэх вэ" } });
+    expect(askRow()).toBeNull();
+    expect(sendButton()).toBeNull();
+    expect(newButton()).toBeNull();
+    expect(threadBox()).toBeNull();
+  });
+
+  it("the row is first for a question and for a plain word", async () => {
+    await openAssistant();
+    fireEvent.change(box(), { target: { value: "ажилтан яаж нэмэх вэ" } });
+    let options = Array.from(document.querySelectorAll<HTMLElement>("[data-palette-item]"));
+    expect(options[0].hasAttribute("data-palette-ask")).toBe(true);
+    fireEvent.change(box(), { target: { value: "Болд" } });
+    options = Array.from(document.querySelectorAll<HTMLElement>("[data-palette-item]"));
+    expect(options[0].hasAttribute("data-palette-ask")).toBe(true);
+  });
+
+  it("the row is the default selection: Enter on a plain word asks, not opens the first result", async () => {
+    askMock.mockResolvedValue(makeCard({ headline: "Болдын хариу." }));
+    await openAssistant();
+    fireEvent.change(box(), { target: { value: "Болд" } });
+    expect(askRow()?.getAttribute("aria-selected")).toBe("true");
+    fireEvent.keyDown(box(), { key: "Enter" });
+    expect(askMock).toHaveBeenCalledWith(expect.anything(), "Болд", null, expect.anything());
+    expect(location()).toBe("/");
+    await screen.findByText("Болдын хариу.");
+  });
+
+  it("while a search is pending, Enter on the row still asks", async () => {
+    askMock.mockResolvedValue(makeCard({ headline: "Ожидалт." }));
+    await openAssistant();
+    paletteGate = new Promise<void>(() => {});
+    fireEvent.change(box(), { target: { value: "Болд" } });
+    // The debounce sends the held search; the row stays the selected one.
+    await waitFor(() => expect(paletteCalls("Болд")).toHaveLength(1));
+    fireEvent.keyDown(box(), { key: "Enter" });
+    expect(askMock).toHaveBeenCalledWith(expect.anything(), "Болд", null, expect.anything());
+    await screen.findByText("Ожидалт.");
+  });
+
+  it("the placeholder asks with the assistant on and is the search one with it off", async () => {
+    await openAssistant();
+    expect(box().getAttribute("placeholder")).toBe("Хайх эсвэл асуух…");
+    cleanup();
+    assistantOn = false;
+    renderPanel("/");
+    await ready();
+    ctrlK();
+    expect(box().getAttribute("placeholder")).toBe("Ажилтан, хуудас хайх…");
+  });
+
+  it("Enter on the row asks, clears the box, shows the waiting line, then the card", async () => {
+    let answer!: (card: AssistantCard) => void;
+    askMock.mockImplementation(() => new Promise<AssistantCard>((resolve) => (answer = resolve)));
+    await openAssistant();
+    fireEvent.change(box(), { target: { value: "ажилтан яаж нэмэх вэ" } });
+    fireEvent.keyDown(box(), { key: "Enter" });
+    expect(askMock).toHaveBeenCalledWith(expect.anything(), "ажилтан яаж нэмэх вэ", null, expect.anything());
+    expect(box().value).toBe("");
+    expect(screen.getByText("Хариулт хайж байна…")).toBeTruthy();
+    await act(async () => answer(makeCard({ headline: "Ажилтныг нэмнэ." })));
+    await screen.findByText("Ажилтныг нэмнэ.");
+  });
+
+  it("a failed question shows the failure line and «Дахин асуух»", async () => {
+    askMock.mockRejectedValue(Object.assign(new Error("boom"), { code: "server" }));
+    await openAssistant();
+    askTyped("Болд");
+    await screen.findByText("Хариулт авч чадсангүй. Дахин оролдоно уу.");
+    expect(screen.getByRole("button", { name: "Дахин асуух" })).toBeTruthy();
+  });
+
+  it("the send button asks the typed text even when another row is highlighted", async () => {
+    askMock.mockResolvedValue(makeCard({ headline: "Болдын хариу." }));
+    await openAssistant();
+    fireEvent.change(box(), { target: { value: "Болд" } });
+    // The row is the default selection; two moves down reach the second quick result.
+    fireEvent.keyDown(box(), { key: "ArrowDown" });
+    fireEvent.keyDown(box(), { key: "ArrowDown" });
+    expect(selectedText()).toContain("Хоёр");
+    fireEvent.click(sendButton() as HTMLButtonElement);
+    expect(askMock).toHaveBeenCalledWith(expect.anything(), "Болд", null, expect.anything());
+    await screen.findByText("Болдын хариу.");
+  });
+
+  it("Enter still opens the highlighted row, not the question", async () => {
+    await openAssistant();
+    fireEvent.change(box(), { target: { value: "Болд" } });
+    // Flush the waiting debounce first: the search is sent and its answer lands. Then one ArrowDown and one Enter.
+    await waitFor(() => expect(paletteCalls("Болд")).toHaveLength(1));
+    await act(async () => {});
+    fireEvent.keyDown(box(), { key: "ArrowDown" });
+    expect(selectedText()).toContain("Нэг");
+    fireEvent.keyDown(box(), { key: "Enter" });
+    expect(askMock).not.toHaveBeenCalled();
+    expect(location()).toBe("/employees/today/");
+  });
+
+  it("the send button is disabled for an empty box and enabled for a typed one", async () => {
+    await openAssistant();
+    expect(sendButton()?.disabled).toBe(true);
+    fireEvent.change(box(), { target: { value: "Болд" } });
+    expect(sendButton()?.disabled).toBe(false);
+  });
+
+  it("the thread shows with an empty box and is hidden while the user types", async () => {
+    askMock.mockResolvedValue(makeCard({ headline: "Нэг хариу." }));
+    await openAssistant();
+    askTyped("Болд");
+    await screen.findByText("Нэг хариу.");
+    expect(threadBox()?.hidden).toBe(false);
+    fireEvent.change(box(), { target: { value: "Гурав" } });
+    expect(threadBox()?.hidden).toBe(true);
+  });
+
+  it("«Шинэ яриа» clears the thread and keeps the panel open; with an empty thread it writes nothing to the thread key", async () => {
+    askMock.mockResolvedValue(makeCard({ headline: "Нэг хариу." }));
+    await openAssistant();
+    // No disabled state (Django has none): clicking with an empty thread changes nothing.
+    expect(newButton()?.disabled).toBe(false);
+    const setItem = vi.spyOn(Storage.prototype, "setItem");
+    fireEvent.click(newButton() as HTMLButtonElement);
+    const threadWrites = setItem.mock.calls.filter((call) => String(call[0]).startsWith("assistant-thread-v2-"));
+    setItem.mockRestore();
+    expect(threadWrites).toHaveLength(0);
+    expect(aside().hidden).toBe(false);
+    askTyped("Болд");
+    await screen.findByText("Нэг хариу.");
+    fireEvent.click(newButton() as HTMLButtonElement);
+    expect(screen.queryByText("Нэг хариу.")).toBeNull();
+    expect(aside().hidden).toBe(false);
+  });
+
+  it("a follow click calls pickAssistant once, even on a double click", async () => {
+    askMock.mockResolvedValue(
+      makeCard({ kind: "table", headline: "Ажилтнууд", choices: [{ name: "Бүгд", pick: PICK }] }),
+    );
+    pickMock.mockImplementation(() => new Promise<AssistantCard>(() => {}));
+    await openAssistant();
+    askTyped("Жагсаалт");
+    await screen.findByRole("button", { name: "Бүгд" });
+    const follow = screen.getByRole("button", { name: "Бүгд" });
+    fireEvent.click(follow);
+    fireEvent.click(follow);
+    expect(pickMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("the thread survives closing and reopening the panel, and is kept in sessionStorage", async () => {
+    askMock.mockResolvedValue(makeCard({ headline: "Хадгалагдана." }));
+    await openAssistant();
+    askTyped("Болд");
+    await screen.findByText("Хадгалагдана.");
+    ctrlK();
+    await waitFor(() => expect(aside().hidden).toBe(true));
+    ctrlK();
+    expect(aside().hidden).toBe(false);
+    expect(screen.getByText("Хадгалагдана.")).toBeTruthy();
+    expect(sessionStorage.getItem("assistant-thread-v2-1")).not.toBeNull();
+  });
+});
+
+describe("AssistantPanel selection after a stale choice", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    sessionStorage.clear();
+    localStorage.clear();
+    currentAnswer = ANSWER;
+    assistantOn = false;
+    metaGate = null;
+    paletteGate = null;
+    popupsStub = { open: vi.fn() };
+    mockApi();
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  it("a hovered ask row, then an emptied box: Enter opens the first result, not an ask", async () => {
+    await openAssistant();
+    fireEvent.change(box(), { target: { value: "Болд" } });
+    fireEvent.mouseMove(askRow() as HTMLElement);
+    expect(askRow()?.getAttribute("aria-selected")).toBe("true");
+    fireEvent.change(box(), { target: { value: "" } });
+    await screen.findByText("Нэг");
+    fireEvent.keyDown(box(), { key: "Enter" });
+    await waitFor(() => expect(location()).toBe("/employees/today/"));
+    expect(askMock).not.toHaveBeenCalled();
+  });
+
+  it("the thread box and the results list carry the hooks the panel CSS reads", async () => {
+    await openAssistant();
+    expect(threadBox()?.hidden).toBe(false);
+    expect(document.querySelector("[data-palette-results]")).not.toBeNull();
+    fireEvent.change(box(), { target: { value: "Болд" } });
+    expect(threadBox()?.hidden).toBe(true);
   });
 });

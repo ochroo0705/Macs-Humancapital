@@ -178,13 +178,15 @@ export function HrPopup({ pk, target, open, onClose }: HrPopupProps) {
           {target.kind === "order-edit" ? (
             <OrderFields fields={fields} values={values.values} errors={errors} onChange={onFieldChange} />
           ) : shown.multipart ? (
-            <div className="grid gap-3 md:grid-cols-2">
+            <div className={fields.length > 1 ? "grid gap-3 md:grid-cols-2" : "grid gap-3"}>
               {fields.map((item) => {
                 const itemErrors = errors[item.name] ?? [];
                 return (
                   <label key={item.name} className="block text-sm">
-                    {item.label}
-                    {item.required ? " *" : null}
+                    <span className="block font-medium text-slate-700">
+                      {item.label}
+                      {item.required ? " *" : null}
+                    </span>
                     <span className={FILE_BOX_CLASS}>
                       Файл сонгох
                       <input
@@ -196,11 +198,16 @@ export function HrPopup({ pk, target, open, onClose }: HrPopupProps) {
                         onChange={(event) => onFileChange(item.name, Array.from(event.target.files ?? []))}
                       />
                     </span>
-                    <span data-file-name="" className="ml-2 text-xs text-slate-500">
+                    <span
+                      data-file-name=""
+                      className={`mt-2 block break-all rounded-md bg-slate-50 px-2 py-1.5 text-xs text-slate-600 ${
+                        files.length === 0 ? "hidden" : ""
+                      }`}
+                    >
                       {files.map((chosen) => chosen.name).join(", ")}
                     </span>
                     {itemErrors.map((message, i) => (
-                      <span key={i} className="text-xs text-red-600">
+                      <span key={i} className="mt-1 block text-xs text-red-600">
                         {message}
                       </span>
                     ))}

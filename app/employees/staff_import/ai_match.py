@@ -85,13 +85,26 @@ def suggest_columns(
     provider: Any | None = None,
 ) -> dict[str, str]:
     """Return new {column index as str: field key} suggestions for the columns that `mapping` does not cover.
+    suggest_columns_checked gives the same answer and also says whether the provider failed."""
+    return suggest_columns_checked(headings, mapping, allow_salary=allow_salary, provider=provider)[0]
+
+
+def suggest_columns_checked(
+    headings: list[str],
+    mapping: dict[str, str],
+    *,
+    allow_salary: bool,
+    provider: Any | None = None,
+) -> tuple[dict[str, str], bool]:
+    """Return (suggestions, failed): the suggestions as suggest_columns gives them, and True only when the provider
+    raised ProviderError, so the page can say the AI did not answer (a malformed or empty reply is not a failure).
 
     Callers pass the header row only, never data rows. Blank headings are never sent. Each heading is cut to
     MAX_HEADING_CHARS and at most MAX_COLUMNS columns are asked about (lowest indexes first). Fields already in
     `mapping` and, unless `allow_salary`, salary-gated fields are never offered.
 
     ProviderError is the only exception caught (providers wrap every failure in it); it is logged without heading
-    text and gives {}. A malformed reply also gives {}. No provider configured gives {}.
+    text and gives ({}, True). A malformed reply gives {}. No provider configured gives {}.
     """
     from assistant.providers import ProviderError, get_provider
 
@@ -101,24 +114,24 @@ def suggest_columns(
         if str(index) not in mapping and heading.strip()
     ][:MAX_COLUMNS]
     if not candidates:
-        return {}
+        return {}, False
 
     taken = set(mapping.values())
     fields = [field for field in FIELDS if field.key not in taken and (allow_salary or not field.needs_salary)]
     if not fields:
-        return {}
+        return {}, False
 
     if provider is None:
         provider = get_provider()
         if provider is None:
-            return {}
+            return {}, False
 
     payload = [{"column": index, "heading": heading} for index, heading in candidates]
     try:
         reply = provider.complete_json(_system_text(fields), _user_text(payload))
     except ProviderError:
         logger.warning("AI column matching skipped: the provider failed.", exc_info=True)
-        return {}
+        return {}, True
 
     candidate_columns = {index for index, _ in candidates}
     candidate_keys = {field.key for field in fields}
@@ -132,4 +145,4 @@ def suggest_columns(
             continue
         result[str(column)] = key
         used.add(key)
-    return result
+    return result, False

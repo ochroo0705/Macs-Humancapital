@@ -338,6 +338,7 @@ UNFOLD = {
     },
     "STYLES": [lambda request: static("css/admin_polish.css")],  # tabs, checkbox grids, focus rings
     "SCRIPTS": [
+        lambda request: static("js/admin_theme_sync.js"),  # one theme choice with the app (must load before Alpine)
         lambda request: static("js/admin_related_modal.js"),  # "+" opens a modal, not a window
         lambda request: static("js/admin_effective_perms.js"),  # role permissions shown ticked on the user page
         lambda request: static("js/admin_row_click.js"),  # whole list row opens the record

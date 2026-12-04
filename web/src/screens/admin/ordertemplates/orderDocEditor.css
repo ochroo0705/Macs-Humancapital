@@ -1,0 +1,58 @@
+/* The order template page's pseudo-element rules (a counter and a note). Everything else is Tailwind classes in
+   OrderDocEditor.tsx. The page itself stays white paper in both themes, as the printed sheet is. */
+
+.ote-page .ProseMirror {
+  outline: none;
+  min-height: 18rem;
+  counter-reset: ote-item;
+}
+.ote-page .ProseMirror p {
+  margin: 0 0 0.5rem;
+  min-height: 1.5em;
+}
+
+/* A numbered item counts up in the editor too (a condition may hide it in the printed order). */
+.ote-page .ProseMirror p[data-numbered]::before {
+  counter-increment: ote-item;
+  content: counter(ote-item) ". ";
+}
+
+/* A conditional paragraph carries an amber tint and a note under it. */
+.ote-page .ProseMirror p[data-show-if] {
+  background: rgb(185 119 14 / 0.08);
+  border-radius: 0.25rem;
+  padding: 0.1rem 0.4rem;
+}
+.ote-page .ProseMirror p[data-show-if]::after {
+  content: "Зөвхөн «" attr(data-show-if-label) "» утгатай үед харагдана";
+  display: block;
+  font-size: 10px;
+  font-weight: 400;
+  font-style: normal;
+  color: #7a5a14;
+  text-align: left;
+}
+
+/* A field chip inside the paper: the field's short label in a soft pill. Warn = the field does not fill for this
+   order type (dashed amber). Colours are fixed: the paper is white in both themes. */
+.ote-page .ote-chip {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 0 0.5rem;
+  margin: 0 0.05rem;
+  font-size: 0.9em;
+  background: #e6ecf1;
+  color: #2c3e50;
+  border: 1px solid #9db4c8;
+  white-space: nowrap;
+  user-select: none;
+}
+.ote-page .ote-chip--warn {
+  background: #fef3c7;
+  color: #78350f;
+  border-color: #d97706;
+  border-style: dashed;
+}
+.ote-page .ProseMirror .ProseMirror-selectednode.ote-chip {
+  outline: 2px solid #2563eb;
+}

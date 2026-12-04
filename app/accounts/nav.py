@@ -300,7 +300,7 @@ def top_nav(request: HttpRequest, own_record: bool, leave_requests: dict[str, An
             )
             if user.has_perm("employees.manage_position_slots")
             else None,
-            NavItem("Админ хэсэг", reverse("admin:index"), icon="gear", hint="Хэрэглэгч, эрх, тохиргоо")
+            NavItem("Админ хэсэг", "/admin-app/", icon="gear", hint="Хэрэглэгч, эрх, тохиргоо")
             if getattr(user, "is_staff", False)
             else None,
         ),

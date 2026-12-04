@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { TLink } from "../../../lib/viewTransition";
 import {
   buildOption,
+  type ChartData,
   type ChartOut,
   type ChartTheme,
   horizontalHeight,
@@ -61,6 +62,14 @@ export function resetChartLibraryForTests(): void {
   library = null;
 }
 
+// The reduced-motion preference, read when the figure is drawn (the caller passes it to buildOption).
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
+
 function readTheme(): ChartTheme {
   return document.documentElement.getAttribute("data-theme") === "dark"
     ? "dark"
@@ -77,7 +86,7 @@ export function ChartLayout({ chart }: ChartLayoutProps) {
   }
   return (
     <>
-      <ChartFigure chart={chart} />
+      <ChartFigure chart={chart} ariaLabel={`${chart.kind_label}: ${chart.value_label}`} />
       <ChartTable chart={chart} />
       {chart.masked ? (
         <p className="mt-2 text-sm text-slate-500">{chart.note}</p>
@@ -86,7 +95,8 @@ export function ChartLayout({ chart }: ChartLayoutProps) {
   );
 }
 
-function ChartFigure({ chart }: { chart: ChartOut }) {
+// The drawing of a chart (ECharts, SVG). `ariaLabel` is the figure's accessible name; the numbers are not drawn here.
+export function ChartFigure({ chart, ariaLabel }: { chart: ChartData; ariaLabel: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const [theme, setTheme] = useState<ChartTheme>(readTheme);
   const [failed, setFailed] = useState(false);
@@ -116,7 +126,7 @@ function ChartFigure({ chart }: { chart: ChartOut }) {
         // svg, as charts.js draws: the labels are text nodes, not pixels, and the figure prints and copies like the page.
         instance = echarts.init(el, undefined, { renderer: "svg" });
         instance.setOption(
-          buildOption(chart, theme) as unknown as EChartsOption,
+          buildOption(chart, theme, { reduced: prefersReducedMotion() }) as unknown as EChartsOption,
         );
         if (linked) {
           instance.on("click", (params: { dataIndex?: number }) => {
@@ -148,7 +158,7 @@ function ChartFigure({ chart }: { chart: ChartOut }) {
         <div
           ref={ref}
           role="img"
-          aria-label={`${chart.kind_label}: ${chart.value_label}`}
+          aria-label={ariaLabel}
           hidden={failed}
           className={`h-80 w-full${linked ? " cursor-pointer" : ""}`}
           style={

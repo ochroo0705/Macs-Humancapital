@@ -1,12 +1,10 @@
 from typing import Any, cast
-from urllib.parse import urlsplit
 
 from accounts import modules
 from accounts.audit import Category, record_export, record_safe
 from accounts.models import User
 from django import forms
 from django.contrib import admin, messages
-from django.core.exceptions import FieldDoesNotExist
 from django.core.files.uploadedfile import UploadedFile
 from django.db import transaction
 from django.db.models import Model
@@ -16,17 +14,26 @@ from django.urls import path, reverse
 from django.utils.html import format_html
 from django.utils.safestring import SafeString, mark_safe
 from lists.usage import usage_count
-from PIL import Image
 from unfold.admin import ModelAdmin
 
 from . import order_template_editor_views
+from .company_form import (  # noqa: F401  # the moved names stay importable from here
+    BIRTH_PLACE_LABELS,
+    LETTERHEAD_FORMATS,
+    LETTERHEAD_MAX_BYTES,
+    LETTERHEAD_MAX_CHARS,
+    LETTERHEAD_MAX_LINES,
+    MODULE_FIELDS,
+    SECTIONS,
+    CompanySettingsForm,
+    approval_field_label,
+)
 from .models import (
     ActivityEntry,
     CompanySettings,
     Department,
     DepartmentExt,
     Employee,
-    EmployeeExt,
     JobRecord,
     OrderTemplate,
     OrderType,
@@ -34,8 +41,8 @@ from .models import (
     PositionExt,
     SalaryRecord,
 )
-from .self_edit import ELIGIBLE
 from .services import macs_writes, order_docs
+from .services.order_template_admin import MAX_TEMPLATE_BYTES, upload_problems  # noqa: F401  # MAX stays importable
 
 
 class _RefForm(forms.ModelForm):  # type: ignore[type-arg]
@@ -145,170 +152,17 @@ class ActivityAdmin(ReadOnlyAdmin):
     list_display = ("employee", "at", "kind", "message", "personal", "sensitive")
 
 
-def _module_field(module: modules.Module) -> forms.BooleanField:
-    help_text = module.description + " Унтраахад алга болох: " + "; ".join(module.effects) + "."
-    return forms.BooleanField(label=module.label, required=False, help_text=help_text)
-
-
-MODULE_FIELDS = {f"module_{m.key}": _module_field(m) for m in modules.MODULES}
-
-
-LETTERHEAD_MAX_BYTES = 2 * 1024 * 1024
-LETTERHEAD_FORMATS = ("PNG", "JPEG")
-LETTERHEAD_MAX_LINES = 8  # the letterhead must fit the top of the page (see order_docs.LETTERHEAD_MAX_SHARE)
-LETTERHEAD_MAX_CHARS = 120  # per line
-
-
-# The birth-place fields are form-only (EmployeeForm), so their labels are not on a model.
-BIRTH_PLACE_LABELS = {
-    "birth_city": "Төрсөн аймаг, хот",
-    "birth_district": "Төрсөн сум, дүүрэг",
-    "birth_place_text": "Төрсөн газар",
-}
-
-
-def approval_field_label(name: str) -> str:
-    """The Mongolian label of an eligible personal field: the model's verbose name, the form label for the birth place
-    fields, and the raw name only when neither exists."""
-    if name in BIRTH_PLACE_LABELS:
-        return BIRTH_PLACE_LABELS[name]
-    for model in (Employee, EmployeeExt):
-        try:
-            return str(model._meta.get_field(name).verbose_name)
-        except FieldDoesNotExist:
-            continue
-    return name
-
-
-class CompanySettingsForm(forms.ModelForm):  # type: ignore[type-arg]
-    """The limits and help of the self-form settings. They live in the form, not on the model fields, so the
-    migrations do not change. The module switches are form-only checkboxes (module_<key>); the admin saves them
-    through accounts.modules.set_state."""
-
-    vars().update(MODULE_FIELDS)  # declared fields: one checkbox per module in accounts.modules.MODULES
-
-    # Own-info edit: which eligible personal fields wait for an HR approval. Only ELIGIBLE names can be chosen.
-    self_edit_approval_fields = forms.MultipleChoiceField(
-        label="Баталгаажуулалт шаардах талбарууд",
-        required=False,
-        choices=[(name, approval_field_label(name)) for name in sorted(ELIGIBLE)],
-        widget=forms.CheckboxSelectMultiple,
-        help_text="Сонгосон талбарыг ажилтан засахад HR батлах хүсэлт болно. Сонгоогүй талбар шууд хадгалагдана.",
-    )
-
-    class Meta:
-        model = CompanySettings
-        fields = [
-            "soon_days",
-            "governed_sql_enabled",
-            "report_corrections",
-            "selfform_base_url",
-            "selfform_notice",
-            "selfform_retention_days",
-            "selfform_default_hours",
-            "self_edit_approval_fields",
-            "letterhead_logo",
-            "letterhead_lines",
-            "letterhead_logo_place",
-            "letterhead_text_align",
-            "letterhead_logo_size",
-            "letterhead_rule",
-            "letterhead_every_page",
-        ]
-        help_texts = {
-            "selfform_base_url": (
-                "Ажилтанд илгээх холбоосын эхлэл хэсэг, жишээ нь https://hr.example.mn. "
-                "Хоосон бол маягтыг үүсгэж буй хөтчийн хаягийг ашиглана."
-            ),
-            "selfform_retention_days": (
-                "Ажилтны хувийн мэдээлэл (хариулт, зураг) баталгаажуулсан, татгалзсан, цуцалсан эсвэл "
-                "хугацаа дууссанаас хойш энэ хоногийн дараа автоматаар устгана. Нэр, огноо, үр дүн хадгалагдана. "
-                "1-3650 хоног."
-            ),
-            "selfform_default_hours": ("Холбоос үүсгэхэд анхдагчаар хүчинтэй байх цаг. 1-8760 цаг (нэг жил) хооронд."),
+def _company_fieldsets() -> tuple[tuple[str | None, dict[str, Any]], ...]:
+    """The company settings sections, from company_form.SECTIONS: one table for the Django admin and the React page."""
+    result: list[tuple[str | None, dict[str, Any]]] = []
+    for section in SECTIONS:
+        options: dict[str, Any] = {
+            "fields": section.fields + ("letterhead_mock",) if section.key == "letterhead" else section.fields
         }
-
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
-        super().__init__(*args, **kwargs)
-        current = modules.state()
-        for module in modules.MODULES:
-            self.fields[f"module_{module.key}"].initial = current[module.key]
-        notice = self.fields["selfform_notice"]
-        notice.help_text = (
-            "Ажилтан маягт илгээхдээ хүлээн зөвшөөрөх мэдэгдэл. {company} гэж бичвэл байгууллагын нэр, "
-            "{days} гэж бичвэл хадгалах хоног орно."
-        )
-        if not self.instance.selfform_notice.strip():
-            notice.help_text += (
-                " Одоо хоосон тул загвар текст ашиглагдана. Энэ загварын үгийг байгууллага хэрэглэхээс өмнө "
-                "өөрөө уншиж, хууль зүйн хувьд баталгаажуулсан байх ёстой."
-            )
-
-    def clean_self_edit_approval_fields(self) -> list[str]:
-        names: list[str] = sorted(set(self.cleaned_data.get("self_edit_approval_fields") or []))
-        return names
-
-    def clean_soon_days(self) -> int:
-        days: int = self.cleaned_data["soon_days"]
-        if not 1 <= days <= 365:
-            raise forms.ValidationError("«Дөхсөн» гэж тооцох хоног 1-365 хоногийн хооронд байх ёстой.")
-        return days
-
-    def clean_selfform_default_hours(self) -> int:
-        hours: int = self.cleaned_data["selfform_default_hours"]
-        if not 1 <= hours <= 8760:
-            raise forms.ValidationError("Холбоосын хугацаа 1-8760 цагийн хооронд байх ёстой.")
-        return hours
-
-    def clean_selfform_retention_days(self) -> int:
-        days: int = self.cleaned_data["selfform_retention_days"]
-        if not 1 <= days <= 3650:
-            raise forms.ValidationError("Хадгалах хугацаа 1-3650 хоногийн хооронд байх ёстой.")
-        return days
-
-    def clean_selfform_base_url(self) -> str:
-        url: str = self.cleaned_data["selfform_base_url"].strip()
-        if not url:
-            return url
-        parts = urlsplit(url)
-        if parts.scheme not in ("http", "https") or not parts.netloc:
-            raise forms.ValidationError("Хаяг http:// эсвэл https:// -ээр эхэлсэн, домэйнтэй байх ёстой.")
-        if len(url) > 200:
-            raise forms.ValidationError("Хаяг 200 тэмдэгтээс хэтрэхгүй байх ёстой.")
-        return url
-
-    def clean_letterhead_lines(self) -> str:
-        """At most LETTERHEAD_MAX_LINES non-empty lines of at most LETTERHEAD_MAX_CHARS characters: a longer letterhead
-        would not fit the top of the order's page. Blank lines do not count."""
-        text: str = self.cleaned_data.get("letterhead_lines") or ""
-        lines = [line.strip() for line in text.splitlines() if line.strip()]
-        if len(lines) > LETTERHEAD_MAX_LINES:
-            raise forms.ValidationError(f"Бланкны текст {LETTERHEAD_MAX_LINES} мөрөөс хэтрэхгүй байх ёстой.")
-        if any(len(line) > LETTERHEAD_MAX_CHARS for line in lines):
-            raise forms.ValidationError(f"Бланкны мөр {LETTERHEAD_MAX_CHARS} тэмдэгтээс хэтрэхгүй байх ёстой.")
-        return text
-
-    def clean_letterhead_logo(self) -> Any:
-        """Only a newly uploaded file is checked; a logo already stored (or a cleared one) passes unchanged."""
-        upload = self.cleaned_data.get("letterhead_logo")
-        if not isinstance(upload, UploadedFile):
-            return upload
-        if (upload.size or 0) > LETTERHEAD_MAX_BYTES:
-            raise forms.ValidationError("Лого 2 МБ-аас ихгүй байх ёстой.")
-        try:
-            with Image.open(upload) as image:
-                fmt = image.format
-                pixels = image.width * image.height  # known from the header, before the picture is decoded
-                image.verify()
-        except Exception:  # Pillow raises several error types for a broken or truncated picture
-            raise forms.ValidationError("Лого зургийг уншиж чадсангүй. PNG эсвэл JPG файл оруулна уу.") from None
-        finally:
-            upload.seek(0)
-        if fmt not in LETTERHEAD_FORMATS:
-            raise forms.ValidationError("Лого зөвхөн PNG эсвэл JPG форматтай байх ёстой.")
-        if pixels > order_docs.LETTERHEAD_MAX_PIXELS:
-            raise forms.ValidationError("Лого зургийн хэмжээ 25 мегапикселээс хэтрэхгүй байх ёстой.")
-        return upload
+        if section.description:
+            options["description"] = section.description
+        result.append((section.title, options))
+    return tuple(result)
 
 
 @admin.register(CompanySettings)
@@ -322,78 +176,7 @@ class CompanySettingsAdmin(ModelAdmin):  # type: ignore[misc]
         css = {"all": ("css/order_template_editor.css",)}  # the .lh-* rules that draw the letterhead mock
         js = ("js/letterhead_preview.js",)  # redraws the letterhead mock while the presets change
 
-    fieldsets = (
-        (None, {"fields": ("name", "director_name")}),
-        (
-            "Бланк (толгой хэсэг)",
-            {
-                "description": (
-                    "Тушаалын PDF-ийн дээд хэсгийн бланк: лого, байгууллагын мэдээлэл. Бланк нь Word загварт "
-                    "орохгүй, PDF хэвлэх үед автоматаар нэмэгдэнэ."
-                ),
-                "fields": (
-                    "letterhead_logo",
-                    "letterhead_lines",
-                    "letterhead_logo_place",
-                    "letterhead_text_align",
-                    "letterhead_logo_size",
-                    "letterhead_rule",
-                    "letterhead_every_page",
-                    "letterhead_mock",
-                ),
-            },
-        ),
-        (
-            "Тушаал шаардах өөрчлөлтүүд",
-            {
-                "description": (
-                    "Сонгоогүй төрлийн өөрчлөлтийг тушаалгүйгээр хадгалж, хүчинтэй өдрөөс нь мөрдөнө "
-                    "(тушаалыг цаасаар хөтөлнө). Өмнө гарсан тушаал, гарын үсэг хүлээж буй өөрчлөлт хэвээр үлдэнэ."
-                ),
-                "fields": tuple(CompanySettings.ORDER_FLAGS.values()),
-            },
-        ),
-        ("Орон тоо", {"fields": ("enforce_position_slots",)}),
-        ("Гэрээ, туршилтын хугацаа", {"fields": ("soon_days",)}),
-        ("Туслах: SQL хариулт", {"fields": ("governed_sql_enabled",)}),  # needs native read
-        ("Тайлан", {"fields": ("report_corrections",)}),
-        (
-            "Өөрийн мэдээлэл",
-            {
-                "description": (
-                    "Ажилтан өөрийн хувийн мэдээллээ өөрөө засах боломжтой. Энд сонгосон талбарыг засахад HR-ийн "
-                    "батлах хүсэлт үүснэ; сонгоогүй талбар шууд хадгалагдана. "
-                    "Зөвхөн жагсаалтад байгаа талбар сонгогдоно."
-                ),
-                "fields": ("self_edit_approval_fields",),
-            },
-        ),
-        (
-            "Модулиуд",
-            {
-                "description": (
-                    "Байгууллагадаа хэрэггүй хэсгийг унтрааж болно. Унтраахад цэс, хайлт, туслах, хуудаснаас алга "
-                    "болно. Өгөгдөл устахгүй: дахин асаахад бүгд эргэж гарна."
-                ),
-                "fields": tuple(MODULE_FIELDS),
-            },
-        ),
-        (
-            "Өөрөө бөглөх анкет",
-            {
-                "description": (
-                    "Ажилтан өөрөө маягтаа бөглөх холбоосын тохиргоо. Хувийн мэдээллийг хадгалах хугацаа "
-                    "энд тохируулагдана; хугацаа өнгөрөхөд хариулт, зургийг автоматаар устгана."
-                ),
-                "fields": (
-                    "selfform_base_url",
-                    "selfform_notice",
-                    "selfform_retention_days",
-                    "selfform_default_hours",
-                ),
-            },
-        ),
-    )
+    fieldsets = _company_fieldsets()
 
     def save_model(self, request: HttpRequest, obj: CompanySettings, form: Any, change: bool) -> None:
         super().save_model(request, obj, form, change)  # only reached with the change permission
@@ -435,7 +218,10 @@ class CompanySettingsAdmin(ModelAdmin):  # type: ignore[misc]
         return False
 
 
-MAX_TEMPLATE_BYTES = 5 * 1024 * 1024
+def _read_rewound(value: UploadedFile) -> bytes:
+    data = value.read()
+    value.seek(0)
+    return data
 
 
 def _placeholder_help(order_type: int) -> SafeString:
@@ -473,12 +259,7 @@ class OrderTemplateForm(forms.ModelForm):  # type: ignore[type-arg]
         value = self.cleaned_data.get("file")
         if not isinstance(value, UploadedFile):  # unchanged, or «Clear» ticked: back to the starter
             return value
-        if not (value.name or "").lower().endswith(".docx"):
-            raise forms.ValidationError("Зөвхөн Word (.docx) файл оруулна уу.")
-        if (value.size or 0) > MAX_TEMPLATE_BYTES:
-            raise forms.ValidationError("Файл 5 MB-аас хэтрэхгүй байх ёстой.")
-        problems = order_docs.check_template(value.read())
-        value.seek(0)
+        problems = upload_problems(value.name or "", value.size or 0, lambda: _read_rewound(value))
         if problems:
             raise forms.ValidationError(problems)
         return value

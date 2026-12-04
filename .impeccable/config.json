@@ -101,6 +101,21 @@
         ],
         "createdAt": "2026-11-25T10:30:26.257Z",
         "reason": "controller: verbatim port of the Django _cards_batch.html photo-initial tile (flat bg-violet-100 text-violet-700, the product's existing accent); plan requires Django classes; not a gradient"
+      },
+      {
+        "rule": "overused-font",
+        "value": "arial",
+        "createdAt": "2026-12-01T01:37:53.604Z",
+        "reason": "Claude decided: print.css copies the Django ws_print.html print stylesheet verbatim (plain Arial for paper output, parity with Django); not a screen design choice"
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "web/src/screens/welcome-flow/mock/mock.css"
+        ],
+        "createdAt": "2026-12-01T08:15:15.765Z",
+        "reason": "Builder judgment, not user-confirmed: .mock-today-card replicates the real app's Today card (brass left edge on a warm tint), copied unchanged from web/src/screens/welcome/mock/mock.css; product mocks keep the app palette. Not authored this session and not rendered by the journey."
       }
     ]
   }

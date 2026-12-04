@@ -9,11 +9,20 @@ agent draft and needs a native read.
 
 from __future__ import annotations
 
+import json
+import logging
+from typing import TYPE_CHECKING
+
 import sqlglot
 from sqlcore.firebird import Firebird
 from sqlglot import exp
 
+if TYPE_CHECKING:
+    from assistant.models import WorkspaceVersion
+
 MAX_CHIPS = 4
+
+logger = logging.getLogger(__name__)
 
 STARTERS: tuple[tuple[str, str], ...] = (
     ("Хэлтэс бүрийн ажилтны тоо", "хэлтэс бүрийн ажиллаж байгаа ажилтны тоог харуул"),
@@ -54,3 +63,18 @@ def suggestions(sql: str, group: str, has_chart: bool) -> list[tuple[str, str]]:
     if group and not has_chart:
         chips.append(CHART)
     return chips[:MAX_CHIPS]
+
+
+def chips_of(version: WorkspaceVersion | None) -> list[tuple[str, str]]:
+    """The follow-up chips for a tab's current version: the starters for an empty tab (None), else `suggestions` on the
+    version's SQL, the grouping saved in its settings and whether it has a chart. Never raises: the chat shows none on a
+    failure, and the failure is logged by its exception name only."""
+    try:
+        if version is None:
+            return suggestions("", "", False)
+        saved = json.loads(version.settings) if version.settings else {}
+        group = str(saved.get("group_by") or "") if isinstance(saved, dict) else ""
+        return suggestions(version.sql, group, bool(version.chart))
+    except Exception as exc:
+        logger.warning("workspace chips failed: %s", type(exc).__name__)
+        return []

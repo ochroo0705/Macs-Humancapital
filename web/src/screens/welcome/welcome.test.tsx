@@ -75,11 +75,11 @@ describe("WelcomePage", () => {
     expect(screen.getByText(copy.footer.email)).toBeTruthy();
   });
 
-  it("places the sections in order inside main: hero, macs, showcase, more, fit, faq, demo", () => {
+  it("places the sections in order inside main: hero, template, import, macs, self-form, law, story, showcase, faq, demo", () => {
     render(<WelcomePage />);
 
     const main = screen.getByTestId("welcome-page");
-    const ids = ["hero", "macs", "showcase", "more", "fit", "faq", "demo"];
+    const ids = ["hero", "template", "import", "macs", "self-form", "law", "story", "showcase", "faq", "demo"];
     let previous: Element = main;
     for (const id of ids) {
       const section = document.getElementById(id);

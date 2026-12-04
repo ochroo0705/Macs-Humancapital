@@ -376,13 +376,20 @@ export function ScrollHost({
   off = false,
   fit = false,
   children,
+  boxRef: outerRef,
 }: {
   className?: string;
   off?: boolean;
   fit?: boolean;
   children: ReactNode;
+  // The caller's own ref to the scrolling box (the workspace page refits the space under it).
+  boxRef?: { current: HTMLDivElement | null };
 }) {
   const boxRef = useRef<HTMLDivElement>(null);
+  const setBox = (el: HTMLDivElement | null) => {
+    boxRef.current = el;
+    if (outerRef) outerRef.current = el;
+  };
   useEffect(() => {
     const box = boxRef.current;
     if (!fit || off || !box) return;
@@ -429,7 +436,7 @@ export function ScrollHost({
   }
   return (
     <div className="sbar-host">
-      <div ref={boxRef} className={cn(className, "sbar-on")}>
+      <div ref={setBox} className={cn(className, "sbar-on")}>
         {children}
       </div>
       <div ref={lRef} className="sbar-fade sbar-fade-l" aria-hidden="true" />

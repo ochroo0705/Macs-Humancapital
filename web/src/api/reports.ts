@@ -7,6 +7,7 @@ import {
   type QueryClient,
 } from "@tanstack/react-query";
 import { api } from "./client";
+import { fileName } from "./download";
 import { retryMe } from "./me";
 import { postWithCsrfRetry, unwrapQuery, type Settled } from "./mutate";
 import type { components } from "./schema";
@@ -323,21 +324,6 @@ export const SELECTION_FAIL_ERROR = "Татаж чадсангүй. Дахин �
 // these three fields are sent.
 function selectionBody(body: ReportSelectionIn): ReportSelectionIn {
   return { query: body.query, ids: body.ids, all: body.all };
-}
-
-// The file name the server gives: the RFC 5987 `filename*` when present, else the plain `filename`, else `fallback`.
-function fileName(disposition: string | null, fallback: string): string {
-  const header = disposition ?? "";
-  const encoded = /filename\*=UTF-8''([^;]+)/i.exec(header);
-  if (encoded) {
-    try {
-      return decodeURIComponent(encoded[1].trim());
-    } catch {
-      // A broken escape falls through to the plain name.
-    }
-  }
-  const plain = /filename="?([^";]+)"?/i.exec(header);
-  return plain ? plain[1].trim() : fallback;
 }
 
 // Runs one selection POST through postWithCsrfRetry, so a stale CSRF token is refreshed and the request sent once more.

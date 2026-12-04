@@ -1,11 +1,10 @@
 from typing import Any, cast
 
 from django import forms
-from django.apps import apps
 from django.contrib import admin, messages
 from django.contrib.auth.admin import GroupAdmin as BaseGroupAdmin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
-from django.contrib.auth.models import Group, Permission
+from django.contrib.auth.models import Group
 from django.core.exceptions import PermissionDenied
 from django.db.models import ManyToManyField
 from django.forms.models import BaseInlineFormSet
@@ -22,14 +21,24 @@ from unfold.admin import ModelAdmin, StackedInline
 from unfold.forms import UserChangeForm
 from unfold.widgets import UnfoldAdminCheckboxSelectMultiple, UnfoldAdminTextInputWidget
 
+from .admin_rules import (
+    CARD_ORDER,  # noqa: F401 (re-exported: the rules live in admin_rules)
+    HIDDEN_PERMISSION_APPS,  # noqa: F401 (re-exported)
+    LAST_ADMIN_MESSAGE,
+    _admins,
+    card_rank,
+    is_default_permission,  # noqa: F401 (re-exported)
+    is_last_admin,
+    log_reset,
+    permission_group,
+    permission_label,
+    permission_queryset,
+)
 from .audit import Category, record_safe
 from .models import AccessScope, User
 from .passwords import set_temp_password
 
 admin.site.unregister(Group)
-
-# Apps whose permissions never appear in the role editor (Django internals).
-HIDDEN_PERMISSION_APPS = ("admin", "auth", "contenttypes", "sessions")
 
 
 class GroupedCheckboxes(UnfoldAdminCheckboxSelectMultiple):  # type: ignore[misc]
@@ -51,50 +60,6 @@ class UserPermissionCheckboxes(GroupedCheckboxes):
         return context
 
 
-def _card_app_label(permission: Permission) -> str:
-    # The employee switches sit on the production table model (macs.Employee), so they show under Ажилтан.
-    app_label = permission.content_type.app_label
-    return {"macs": "employees"}.get(app_label, app_label)
-
-
-# The order of the module cards after the Switches card. Fixed here, because the database's content type ids
-# (which the permission rows arrive in) differ between databases: the Firebird template orders them otherwise.
-CARD_ORDER = ("accounts", "employees", "checklists", "leave", "lists", "recruitment", "reports")
-
-
-def permission_group(permission: Permission) -> str:
-    """Card title: one card per module (app). The accounts app holds the cross-module switches."""
-    app_label = _card_app_label(permission)
-    if app_label == "accounts":
-        return _("Switches")
-    return str(apps.get_app_config(app_label).verbose_name)
-
-
-def _card_rank(permission: Permission) -> int:
-    app_label = _card_app_label(permission)
-    return CARD_ORDER.index(app_label) if app_label in CARD_ORDER else len(CARD_ORDER)
-
-
-def is_default_permission(permission: Permission) -> bool:
-    """Django's own add/change/delete/view_<model>; custom switches like view_salary are not."""
-    model_class = permission.content_type.model_class()
-    action, _sep, model = permission.codename.partition("_")
-    return (
-        model_class is not None
-        and action in model_class._meta.default_permissions
-        and model == model_class._meta.model_name
-    )
-
-
-def permission_label(permission: Permission) -> str:
-    """Translated label. Django stores default names ("Can add user") in English; those show
-    just the verb, because the card title already names the model."""
-    if is_default_permission(permission):
-        verbs = {"add": _("Add"), "change": _("Change"), "delete": _("Delete"), "view": _("View")}
-        return verbs[permission.codename.partition("_")[0]]
-    return permission.name
-
-
 class PermissionField(forms.ModelMultipleChoiceField):  # type: ignore[type-arg]
     """Permissions grouped into cards: switches first, then one card per model.
 
@@ -107,22 +72,11 @@ class PermissionField(forms.ModelMultipleChoiceField):  # type: ignore[type-arg]
 
     def _get_grouped_choices(self) -> list[tuple[str, list[tuple[int, str]]]]:
         grouped: dict[str, list[tuple[int, str]]] = {_("Switches"): []}
-        for permission in sorted(self.queryset or [], key=_card_rank):  # stable: keeps the order inside a card
+        for permission in sorted(self.queryset or [], key=card_rank):  # stable: keeps the order inside a card
             grouped.setdefault(permission_group(permission), []).append((permission.pk, permission_label(permission)))
         return [(group, options) for group, options in grouped.items() if options]
 
     choices = property(_get_grouped_choices, vars(forms.ChoiceField)["choices"].fset)
-
-
-def permission_queryset() -> Any:
-    """Business-action permissions only (COWORK T-002): Django's default add/change/delete/view
-    per model and internal apps are hidden, and so are leftovers of a removed app or model (payroll, D-038),
-    whose rows stay in the database but have no card to go in."""
-    candidates = Permission.objects.exclude(content_type__app_label__in=HIDDEN_PERMISSION_APPS).select_related(
-        "content_type"
-    )
-    keep = [p.pk for p in candidates if p.content_type.model_class() is not None and not is_default_permission(p)]
-    return Permission.objects.filter(pk__in=keep).select_related("content_type").order_by("content_type", "id")
 
 
 def permission_formfield(widget: type[GroupedCheckboxes] = GroupedCheckboxes, **kwargs: Any) -> PermissionField:
@@ -168,18 +122,6 @@ SWITCH_LABELS = {
 }
 
 
-LAST_ADMIN_MESSAGE = "Сүүлийн супер админы эрхийг хасах боломжгүй: дор хаяж нэг идэвхтэй супер админ үлдэнэ."
-
-
-def _admins() -> Any:
-    """Users who can still run the back office: active, admin console access and every permission."""
-    return User.objects.filter(is_active=True, is_staff=True, is_superuser=True)
-
-
-def is_last_admin(user: User) -> bool:
-    return user.pk is not None and not _admins().exclude(pk=user.pk).exists() and _admins().filter(pk=user.pk).exists()
-
-
 class TempPasswordUserChangeForm(UserChangeForm):  # type: ignore[misc]
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
@@ -217,14 +159,6 @@ def _show_once(request: HttpRequest, user: User, password: str) -> None:
             password,
         ),
     )
-
-
-def _log_reset(user: User, by: User) -> None:
-    from employees.models import ActivityEntry, ActivityKind, Employee
-
-    employee = Employee.objects.filter(ext__user=user).first()
-    if employee is not None:
-        ActivityEntry.objects.create(employee=employee, by=by, kind=ActivityKind.CHANGED, message="Нууц үг шинэчилсэн")
 
 
 class AccessScopeForm(StyledModelForm):
@@ -349,7 +283,7 @@ class UserAdmin(BaseUserAdmin[User], ModelAdmin):  # type: ignore[misc]
         if request.method == "POST":
             password = set_temp_password(user)
             assert isinstance(request.user, User)
-            _log_reset(user, request.user)
+            log_reset(user, request.user)
             record_safe(
                 Category.ACCESS,
                 "password_reset",

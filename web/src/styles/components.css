@@ -90,3 +90,99 @@
 .rl-card-panel{margin:.5rem 0 0;padding:.5rem .75rem;border-width:1px;border-style:solid;border-radius:.75rem;font-size:.75rem;line-height:1rem;text-align:left}
 .rl-card-row{display:grid;grid-template-columns:5.5rem minmax(0,1fr);gap:.5rem;padding:.125rem 0}
 .rl-card dd{margin:0;min-width:0;overflow-wrap:anywhere}
+
+/* input.css 326-339, 341-346 and 719-727: the workspace table (Task 9). Unlayered, as in input.css, so they beat the .ptable rules.
+   Below md each row is a card: the header row is hidden and every cell shows its label (data-label) in front of the value.
+   Grouped tables: the heading row of a group, its muted state, and the caret that turns when the group is folded. */
+@media (max-width: 767px) {
+  .ptable.ws-cards { overflow: visible; max-height: none !important; border: 0; }
+  .ws-cards thead { display: none; }
+  .ws-cards table, .ws-cards tbody { display: block; }
+  .ws-cards tbody tr { display: block; margin-bottom: .5rem; padding: .5rem .75rem; border: 1px solid var(--color-slate-200); border-radius: .5rem; }
+  .ws-cards tbody tr:not(.is-picked) { background: var(--color-surface); }
+  .ws-cards tbody td { display: flex; justify-content: space-between; gap: .75rem; padding: .125rem 0 !important; border: 0; text-align: right; overflow-wrap: anywhere; }
+  .ws-cards tbody td[data-label]::before { content: attr(data-label); flex: none; max-width: 45%; font-size: var(--text-xs); line-height: 1.5; color: var(--color-slate-600); text-align: left; overflow-wrap: normal; }
+  .ws-cards tbody tr.ws-group-row { border: 0; padding: .75rem 0 .25rem; background: transparent; }
+  .ws-cards tbody tr.ws-group-row th { display: block; padding: 0; }
+}
+/* input.css 727: the grouped rows of a section are indented under their heading. The tick column is column 1, so the
+   first data cell is nth-child(2). */
+#ws-table-pane tbody[data-ws-group] tr:not(.ws-group-row) td:nth-child(2) { padding-left: 1.75rem; }
+#ws-table-pane tr.ws-group-row th { background: var(--color-slate-100); padding: .5rem .75rem; font-weight: 600; text-align: left; color: var(--color-slate-800); }
+#ws-table-pane tbody.ws-group-empty tr.ws-group-row th { color: var(--color-slate-500); font-style: italic; font-weight: 500; }
+#ws-table-pane tr.ws-group-row button[aria-expanded="false"] .ws-group-caret { display: inline-block; transform: rotate(-90deg); }
+
+/* input.css 310-330 (the workspace part): the row and header boxes take the pick colour, a checked box gets its edge, a
+   row hovers like a report row, and while anything is ticked the whole row is the click target (body[data-ws-selecting],
+   set by useSelection). The tint and the 3px edge of a picked row are in motion.css. */
+input[data-ws-row], input[data-ws-all] { accent-color: var(--color-pick-bright); }
+input[data-ws-row]:checked { outline: 2px solid var(--color-pick-edge); outline-offset: 1px; }
+@media screen {
+  #ws-table-pane tbody tr:has(input[data-ws-row]):not(.is-picked):hover > td { background-color: var(--color-slate-50); }
+}
+body[data-ws-selecting] #ws-table-pane tbody tr:has(input[data-ws-row]) { cursor: pointer; -webkit-user-select: none; user-select: none; }
+
+/* input.css 341-346: the workspace pane on a phone (below sm) has touch-sized controls. Scoped to #ws-table-pane, the pane
+   section of WorkspacePage and SavedPage, as Django scopes it. The chat pane (#ws-chat-pane) is not ported here. */
+@media (max-width: 639px) {
+  #ws-table-pane button, #ws-table-pane summary, #ws-table-pane select, #ws-table-pane input[type="text"],
+  #ws-table-pane [class*="inline-flex"] > a { min-height: 2.75rem; }
+  #ws-table-pane li a { display: inline-flex; align-items: center; justify-content: center; min-width: 2rem; min-height: 2rem; }
+}
+
+/* ws-dock: the workspace chat dock (ChatDock.tsx, dock/useDock.ts). Ported from app/static/css/input.css 729-755; the
+   React component draws the grip and the handles itself, so the selectors below match the same elements. */
+/* Chat dock of the workspace (dock.js): a grip to drag it by, edge and corner handles to resize it, and a short settle
+   motion on release. The grip and handles are drawn by dock.js (htmx swaps the pane's children, so they are re-added);
+   below 640 px the dock is a full-width bar and none of them show. */
+#ws-chat-pane { transition: box-shadow var(--dur-in) var(--ease-out), scale var(--dur-in) var(--ease-out); }
+#ws-chat-pane .ws-dock-grip { position: absolute; z-index: 2; top: 0; left: 15%; right: 15%; height: 22px; display: flex; align-items: center; justify-content: center; cursor: grab; touch-action: none; border: 0; background: transparent; padding: 0; }
+#ws-chat-pane .ws-dock-grip > span { display: block; width: 56px; height: 5px; border-radius: 9999px; background: var(--color-slate-300); transition: background-color var(--dur-hover) var(--ease-out), width var(--dur-hover) var(--ease-out); }
+#ws-chat-pane .ws-dock-grip:hover > span, #ws-chat-pane .ws-dock-grip:focus-visible > span { background: var(--color-slate-500); width: 72px; }
+#ws-chat-pane .ws-dock-grip:focus-visible { outline: 2px solid var(--color-violet-500); outline-offset: -2px; border-radius: 6px; }
+#ws-chat-pane .ws-dock-handle { position: absolute; z-index: 2; touch-action: none; }
+#ws-chat-pane .ws-dock-handle-n { top: 0; left: 12px; right: 12px; height: 6px; cursor: ns-resize; }
+#ws-chat-pane .ws-dock-handle-w { top: 12px; bottom: 12px; left: 0; width: 6px; cursor: ew-resize; }
+#ws-chat-pane .ws-dock-handle-e { top: 12px; bottom: 12px; right: 0; width: 6px; cursor: ew-resize; }
+#ws-chat-pane .ws-dock-handle-nw { top: 0; left: 0; width: 14px; height: 14px; cursor: nwse-resize; }
+#ws-chat-pane .ws-dock-handle-ne { top: 0; right: 0; width: 14px; height: 14px; cursor: nesw-resize; }
+@media (max-width: 639px) { #ws-chat-pane .ws-dock-grip, #ws-chat-pane .ws-dock-handle { display: none; } }
+/* A dock the viewer has sized fills its own height: the log takes the room, no 70vh cap. */
+#ws-chat-pane[data-sized] { max-height: none; }
+#ws-chat-pane[data-sized] > div:not(.ws-dock-handle) { flex: 1 1 auto; min-height: 0; }
+#ws-chat-pane[data-sized] #ws-chat-log { max-height: none; flex: 1 1 auto; }
+/* Short messages sit at the bottom of the log, next to the question box: the first message takes the free room above it
+   (auto margins are 0 once the log overflows, so a long log still scrolls from its first message). */
+#ws-chat-log > :first-child { margin-top: auto; }
+/* Lifted while it is dragged, then it settles: left, top and size ease to their resting place (snap, clamp, reset). */
+#ws-chat-pane[data-dragging] { transition: none; scale: 1.012; box-shadow: 0 28px 56px -14px rgb(15 23 42 / .38); user-select: none; }
+#ws-chat-pane[data-dragging] .ws-dock-grip { cursor: grabbing; }
+#ws-chat-pane[data-settling] { transition: left 240ms var(--ease-out), top 240ms var(--ease-out), width 240ms var(--ease-out), height 240ms var(--ease-out), box-shadow var(--dur-in) var(--ease-out), scale var(--dur-in) var(--ease-out); }
+@media (prefers-reduced-motion: reduce) {
+  #ws-chat-pane, #ws-chat-pane[data-settling], #ws-chat-pane[data-dragging] { transition: none; }
+  #ws-chat-pane[data-dragging] { scale: none; }
+}
+
+/* The letterhead mock (LetterheadMock.tsx). Ported from app/static/css/order_template_editor.css (the lh- rules). The
+   paper is white and its text dark in both themes on purpose: it stands for paper. The lh-size-* presets have no rule
+   of their own: the logo width is set inline from the preset (mockStyle). */
+.lh-mock {
+  display: flex; gap: .75rem; align-items: center; background: #fff; color: #111; padding: .75rem 1rem;
+  border-radius: .25rem; border: 1px dashed rgb(127 127 127 / .5);
+}
+.lh-mock.lh-place-right { flex-direction: row-reverse; }
+.lh-mock.lh-place-top { flex-direction: column; align-items: stretch; }
+.lh-logo {
+  flex: 0 0 auto; min-height: 2.5rem; display: grid; place-items: center; border: 1px dashed #888;
+  background: #f1f5f9; color: #555; font-size: .75rem; border-radius: .25rem; max-width: 100%;
+}
+.lh-text { flex: 1 1 auto; min-width: 0; font-size: .8125rem; line-height: 1.35; }
+.lh-text p { margin: 0; }
+.lh-empty { color: #64748b; font-style: italic; }
+.lh-align-left .lh-text { text-align: left; }
+.lh-align-center .lh-text { text-align: center; }
+.lh-align-right .lh-text { text-align: right; }
+.lh-mock.lh-place-top.lh-align-center .lh-logo { margin: 0 auto; }
+.lh-mock.lh-place-top.lh-align-right .lh-logo { margin-left: auto; }
+.lh-mock.lh-rule { border-bottom: 2px solid #111; }
+.lh-mock.lh-place-logo_only .lh-text { display: none; }

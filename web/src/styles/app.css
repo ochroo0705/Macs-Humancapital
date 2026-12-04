@@ -47,3 +47,21 @@ body:has(.fixed.inset-0.z-50) { overflow: hidden; }
 @supports not selector(::-webkit-scrollbar) {
   * { scrollbar-width: thin; scrollbar-color: var(--color-slate-300) transparent; }
 }
+
+/* The floating assistant button is not shown on the error pages (Django hides it there too). */
+body:has([data-error-page]) [data-assistant-fab] {
+  display: none;
+}
+
+/* The floating «Асуух» button moves left of the open assistant panel on wider screens, and is hidden on a phone while the
+   panel is open (Django: app/static/css/input.css). The panel's aside is #assistant-panel, hidden while closed. Unlayered,
+   so it beats the button's right-4 utility. */
+@media (min-width: 640px) {
+  body:has(#assistant-panel:not([hidden])) [data-assistant-fab] { right: calc(26rem + 1rem); }
+}
+@media (max-width: 639.98px) {
+  body:has(#assistant-panel:not([hidden])) [data-assistant-fab] { display: none; }
+}
+/* With an empty box the recents list sits above the thread: keep it short. While the user types the thread is hidden
+   (its box carries the hidden attribute) and the list keeps its normal height. */
+#assistant-panel:has([data-assistant-thread-box]:not([hidden])) [data-palette-results] { max-height: 8rem; }

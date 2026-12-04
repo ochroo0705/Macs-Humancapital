@@ -111,7 +111,7 @@ describe("order detail, sign and signature API", () => {
     expect(JSON.parse(await request.text())).toEqual(body);
   });
 
-  it("a successful sign invalidates the same keys as an event write", async () => {
+  it("a successful sign refetches the open order detail and invalidates the same keys as an event write", async () => {
     fetchMock.mockResolvedValue(jsonResponse(200, SIGN_OK));
     const spy = vi.spyOn(client, "invalidateQueries");
 
@@ -121,6 +121,7 @@ describe("order detail, sign and signature API", () => {
     });
 
     expect(invalidatedKeys(spy)).toEqual([
+      { queryKey: ["employee", 5, "order-detail", 12] },
       { queryKey: ["employee", 5], exact: true },
       { queryKey: ["employee", 5, "work"], exact: true },
       { queryKey: ["employee", 5, "salary"], exact: true },

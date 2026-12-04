@@ -37,6 +37,8 @@ class MetaOut(Schema):
     csrf: str
     user: UserOut | None
     welcome_enabled: bool  # the public welcome page and its demo-request form are on (PUBLIC_WELCOME)
+    assistant_enabled: bool  # the help assistant is on for this signed-in user (false for anonymous callers)
+    workspace_enabled: bool  # the assistant workspace gate is open for this signed-in user (false for anonymous)
 
 
 def _company() -> dict[str, object]:
@@ -62,6 +64,22 @@ def _user_out(user: User, request: HttpRequest) -> dict[str, object]:
     }
 
 
+def _assistant_enabled(user: User | None) -> bool:
+    if user is None or not user.is_authenticated:
+        return False
+    from assistant.providers import is_enabled  # local import: the assistant app loads its models
+
+    return is_enabled()
+
+
+def _workspace_enabled(user: User | None) -> bool:
+    if user is None or not user.is_authenticated:
+        return False
+    from assistant.ws_views import can_use_workspace  # local import: the assistant app loads its models
+
+    return can_use_workspace(user)
+
+
 @meta_router.get("", auth=None, response=MetaOut)  # anonymous on purpose: the SPA reads it before login
 def meta(request: HttpRequest) -> dict[str, object]:
     from api.main import API_VERSION  # local import: api.main imports this module
@@ -76,4 +94,6 @@ def meta(request: HttpRequest) -> dict[str, object]:
         "csrf": get_token(request),
         "user": _user_out(user, request) if signed_in else None,
         "welcome_enabled": settings.PUBLIC_WELCOME,
+        "assistant_enabled": _assistant_enabled(user if signed_in else None),
+        "workspace_enabled": _workspace_enabled(user if signed_in else None),
     }

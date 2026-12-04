@@ -25,9 +25,10 @@ export function UserMenu() {
   const onMe = pathname === "/me/" || pathname === "/me";
   const userId = user.id;
 
-  // Ends the session, drops this user's assistant thread (thread_store.js, key "assistant-thread-<id>"), then leaves.
-  // openapi-fetch does not throw on an HTTP error, so the answer is checked. When the logout did not happen, the
-  // thread is kept and the page stays, with a message in the menu.
+  // Ends the session, then drops this user's assistant thread, then leaves. Two keys are cleared: the current one
+  // ("assistant-thread-v2-<id>", the React thread store) and the old one ("assistant-thread-<id>", thread_store.js), so
+  // an old thread left in the browser does not outlive the session. openapi-fetch does not throw on an HTTP error, so
+  // the answer is checked. When the logout did not happen, both keys are kept and the page stays, with a message.
   async function logout() {
     setLogoutFailed(false);
     try {
@@ -41,6 +42,7 @@ export function UserMenu() {
       return;
     }
     try {
+      sessionStorage.removeItem(`assistant-thread-v2-${userId}`);
       sessionStorage.removeItem(`assistant-thread-${userId}`);
     } catch {
       // Storage blocked: nothing to clear.

@@ -61,7 +61,11 @@ export function useSubmitOrderSign(pk: number, orderId: number) {
       ),
     onSuccess: (result) => {
       if (result.ok) {
-        return invalidateEventWrites(queryClient, pk);
+        // The order pop-up behind the sign pop-up shows the state, the scan and the signature: refetch it too.
+        return Promise.all([
+          queryClient.invalidateQueries({ queryKey: ["employee", pk, "order-detail", orderId] }),
+          invalidateEventWrites(queryClient, pk),
+        ]);
       }
     },
   });

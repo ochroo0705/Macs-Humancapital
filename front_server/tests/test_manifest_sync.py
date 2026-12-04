@@ -10,8 +10,50 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 DIST_DIR = REPO_ROOT / "web" / "dist"
 MANIFEST = DIST_DIR / "ported.json"
 
-PORTED_SAMPLES = ["/employees/orders/print/", "/", "/employees/12/", "/me/"]
-UNPORTED_SAMPLES = ["/employees/12/edit/", "/leave/", "/api/v1/meta", "/employees/orders/print/x"]
+PORTED_SAMPLES = [
+    "/employees/orders/print/",
+    "/",
+    "/employees/12/",
+    "/me/",
+    "/assistant/workspace/3/",
+    "/assistant/saved/",
+    "/employees/import/",
+    "/employees/import/3f2a9c1e-5b7d-4e8a-9c0d-1a2b3c4d5e6f/map/",
+    "/employees/import/3f2a9c1e-5b7d-4e8a-9c0d-1a2b3c4d5e6f/preview/",
+    "/employees/import/3f2a9c1e-5b7d-4e8a-9c0d-1a2b3c4d5e6f/result/",
+    "/admin-app/",
+    "/admin-app/demo-request/",
+    "/admin-app/demo-request/new/",
+    "/admin-app/demo-request/12/",
+    "/admin-app/users/",
+    "/admin-app/users/new/",
+    "/admin-app/users/12/",
+    "/admin-app/roles/",
+    "/admin-app/roles/new/",
+    "/admin-app/roles/3/",
+    "/admin-app/company/",
+    "/admin-app/assistant-settings/",
+    "/admin-app/verified-queries/",
+    "/admin-app/help-examples/new/",
+    "/admin-app/help-examples/12/",
+    "/admin-app/mcp-tokens/new/",
+    "/admin-app/checklist-templates/",
+    "/admin-app/departments/",
+    "/admin-app/positions/",
+    "/admin-app/order-templates/",
+]
+UNPORTED_SAMPLES = [
+    "/employees/12/edit/",
+    "/leave/new/",
+    "/api/v1/meta",
+    "/employees/orders/print/x",
+    "/assistant/workspace/new/",
+    "/assistant/workspace/open/5/",
+    "/employees/import/3f2a9c1e-5b7d-4e8a-9c0d-1a2b3c4d5e6f/run/",
+    "/employees/import/template.xlsx",
+    "/admin/",
+    "/employees/import/3f2a9c1e-5b7d-4e8a-9c0d-1a2b3c4d5e6f/rejected.xlsx",
+]
 
 
 @pytest.mark.skipif(

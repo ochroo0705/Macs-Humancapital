@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router";
 import type { components } from "../../../api/schema";
 import { THEMES, type ChartOption } from "./chartTheme";
-import { ChartLayout, resetChartLibraryForTests } from "./ChartLayout";
+import { ChartFigure, ChartLayout, resetChartLibraryForTests } from "./ChartLayout";
 
 // The ECharts modules are replaced, so no canvas is needed. The loader's use() and the instance are spies.
 const mocks = vi.hoisted(() => {
@@ -158,5 +158,41 @@ describe("ChartLayout", () => {
     expect(option.textStyle.color).toBe(THEMES.dark.text);
     expect(option.color).toEqual(THEMES.dark.series);
     expect(mocks.instance.dispose).toHaveBeenCalled();
+  });
+});
+
+describe("ChartFigure", () => {
+  it("test_figure_aria_label_is_the_given_text", async () => {
+    const { getByRole } = render(<ChartFigure chart={chart()} ariaLabel="График: Нийлбэр" />);
+    expect(getByRole("img", { name: "График: Нийлбэр" })).toBeTruthy();
+    await waitFor(() => expect(mocks.init).toHaveBeenCalled());
+  });
+
+  it("test_chart_figure_exports_and_draws", async () => {
+    render(<ChartFigure chart={chart()} ariaLabel="График: Нийлбэр" />);
+    await waitFor(() => expect(mocks.instance.setOption).toHaveBeenCalled());
+    expect(mocks.use).toHaveBeenCalled();
+  });
+
+  it("test_reduced_motion_reaches_the_option", async () => {
+    window.matchMedia = ((query: string) => ({
+      matches: query === "(prefers-reduced-motion: reduce)",
+      media: query,
+      onchange: null,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
+    try {
+      render(<ChartFigure chart={chart()} ariaLabel="График: Нийлбэр" />);
+      await waitFor(() => expect(mocks.instance.setOption).toHaveBeenCalled());
+      const calls = mocks.instance.setOption.mock.calls;
+      const option = calls[calls.length - 1][0] as ChartOption;
+      expect(option.animation).toBe(false);
+    } finally {
+      delete (window as { matchMedia?: unknown }).matchMedia;
+    }
   });
 });

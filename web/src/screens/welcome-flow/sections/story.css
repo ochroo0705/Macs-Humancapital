@@ -1,0 +1,308 @@
+/* Story: "one day in one place". Dark tone, a shade deeper than the showcase below it. Static by default: every card
+   shows its finished state and the clock reads the last time. Story.tsx plays it when motion is allowed. */
+
+.welcome .w-story {
+  --w-bg: #17212c;
+  position: relative;
+  overflow: hidden;
+  background: var(--w-bg);
+  color: var(--w-text);
+  padding-block: clamp(56px, 9vw, 112px);
+}
+
+.welcome .w-story-head {
+  display: grid;
+  gap: 24px;
+  align-items: end;
+}
+
+.welcome .w-story-title {
+  margin: 0;
+  font-size: clamp(1.9rem, 1.4rem + 2vw, 3rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.welcome .w-story-lead {
+  max-width: 44ch;
+  margin: 14px 0 0;
+  color: var(--w-muted);
+  font-size: clamp(1rem, 0.95rem + 0.3vw, 1.15rem);
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+.welcome .w-story-replay {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 16px;
+  padding: 0 18px;
+  border: 1px solid var(--w-line);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--w-text);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+  transition: background-color 0.15s ease-out, transform 0.15s ease-out;
+}
+
+.welcome .w-story-replay[hidden] {
+  display: none;
+}
+
+.welcome .w-story-replay:hover {
+  background: color-mix(in srgb, var(--w-text) 10%, transparent);
+}
+
+.welcome .w-story-replay:active {
+  transform: scale(0.97);
+}
+
+/* The big clock: the page's one oversized type moment. */
+.welcome .w-story-clock {
+  margin: 0;
+  color: var(--w-accent);
+  font-size: clamp(4.5rem, 2rem + 13vw, 10rem);
+  font-weight: 700;
+  line-height: 0.9;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.welcome .w-story-stage {
+  position: relative;
+  margin-top: clamp(32px, 5vw, 64px);
+}
+
+/* The rail and its travelling chip exist only where the four steps sit in one row. */
+.welcome .w-story-rail {
+  display: none;
+}
+
+.welcome .w-story-track {
+  display: grid;
+  gap: 28px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.welcome .w-story-step {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.welcome .w-story-time {
+  color: var(--w-accent);
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The mini screens use the app's own light colours, like the other product mocks. */
+.welcome .w-story-card {
+  min-height: 148px;
+  padding: 14px 16px;
+  border: 1px solid #d5dcdf;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #2c3e50;
+  box-shadow: 0 14px 32px rgb(0 0 0 / 0.28);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.welcome .w-story-card-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.welcome .w-story-card-sub {
+  margin: 4px 0 12px;
+  color: #5f6b6d;
+}
+
+.welcome .w-story-chip-cell,
+.welcome .w-story-btn {
+  display: inline-grid;
+}
+
+.welcome .w-story-chip-cell > *,
+.welcome .w-story-btn > * {
+  grid-area: 1 / 1;
+}
+
+.welcome .w-story-chip {
+  justify-self: start;
+  padding: 2px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.welcome .w-story-chip--approved {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.welcome .w-story-chip--pending {
+  background: #fffbeb;
+  color: #92400e;
+  opacity: 0;
+}
+
+.welcome .w-story-btn {
+  padding: 8px 18px;
+  border-radius: 8px;
+  background: #c0392b;
+  color: #ffffff;
+  font-weight: 600;
+  text-align: center;
+}
+
+.welcome .w-story-btn-label {
+  opacity: 0;
+}
+
+.welcome .w-story-sheet {
+  position: relative;
+  display: grid;
+  gap: 9px;
+}
+
+.welcome .w-story-sheet-line {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: #e6ecf1;
+}
+
+.welcome .w-story-sheet-line--short {
+  width: 60%;
+}
+
+.welcome .w-story-seal {
+  position: absolute;
+  right: 0;
+  bottom: -2px;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 2px solid #c0392b;
+  border-radius: 50%;
+  color: #c0392b;
+  font-weight: 700;
+}
+
+.welcome .w-story-days {
+  display: grid;
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+  gap: 3px;
+  margin-top: 14px;
+}
+
+.welcome .w-story-day {
+  position: relative;
+  height: 34px;
+  border: 1px solid #ecf0f1;
+  border-radius: 4px;
+  background: #f4f6f7;
+}
+
+.welcome .w-story-day-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: 3px;
+  background: #e0f2fe;
+  border: 1px solid #0c4a6e;
+}
+
+.welcome .w-story-step-title {
+  margin: 4px 0 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.welcome .w-story-step-text {
+  margin: 0;
+  max-width: 30ch;
+  color: var(--w-muted);
+  line-height: 1.5;
+}
+
+@media (min-width: 700px) {
+  .welcome .w-story-track {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 40px 28px;
+  }
+}
+
+@media (min-width: 960px) {
+  .welcome .w-story-head {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 48px;
+  }
+
+  .welcome .w-story-track {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 24px;
+  }
+
+  /* The rail runs through the centres of the four columns, above the cards: line, fill and the travelling chip. */
+  .welcome .w-story-rail {
+    position: relative;
+    display: block;
+    height: 36px;
+    margin-bottom: 8px;
+  }
+
+  .welcome .w-story-rail-line,
+  .welcome .w-story-rail-fill {
+    position: absolute;
+    top: 17px;
+    left: 12.5%;
+    width: 75%;
+    height: 2px;
+    border-radius: 1px;
+    background: var(--w-line);
+  }
+
+  .welcome .w-story-rail-fill {
+    background: var(--w-primary);
+    /* Static: the whole rail is filled, since the story is finished. */
+  }
+
+  .welcome .w-story-token {
+    position: absolute;
+    top: 3px;
+    left: 87.5%;
+    transform: translateX(-50%);
+    padding: 3px 12px;
+    border-radius: 999px;
+    background: var(--w-primary);
+    color: var(--w-on-primary);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  /* Keep the time labels above their cards aligned with the rail. */
+  .welcome .w-story-time {
+    justify-self: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .welcome .w-story-replay {
+    transition: none;
+  }
+}

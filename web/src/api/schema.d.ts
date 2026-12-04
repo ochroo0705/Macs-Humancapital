@@ -4,6 +4,1132 @@
  */
 
 export interface paths {
+    "/api/v1/admin-assistant/examples/form": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Example Form */
+        get: operations["api_admin_assistant_example_form"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin-assistant/examples/save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Example Save */
+        post: operations["api_admin_assistant_example_save"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin-assistant/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Settings Page */
+        get: operations["api_admin_assistant_settings_page"];
+        put?: never;
+        /** Settings Save */
+        post: operations["api_admin_assistant_settings_save"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin-assistant/settings/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Settings Test */
+        post: operations["api_admin_assistant_settings_test"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin-checklists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Templates List */
+        get: operations["api_admin_checklists_templates_list"];
+        put?: never;
+        /** Template Add */
+        post: operations["api_admin_checklists_template_add"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin-checklists/form": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Templates Form */
+        get: operations["api_admin_checklists_templates_form"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin-checklists/{pk}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Template Edit */
+        post: operations["api_admin_checklists_template_edit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin-checklists/{pk}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Template Delete */
+        post: operations["api_admin_checklists_template_delete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin-company": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Company Form */
+        get: operations["api_admin_company_company_form"];
+        put?: never;
+        /** Company Save */
+        post: operations["api_admin_company_company_save"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin-mcp/tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Token Issue */
+        post: operations["api_admin_mcp_token_issue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin-mcp/tokens/form": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Token Form */
+        get: operations["api_admin_mcp_token_form"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin-order-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Templates List */
+        get: operations["api_admin_order_templates_templates_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin-order-templates/{pk}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Template Page */
+        get: operations["api_admin_order_templates_template_page"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin-order-templates/{pk}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Template Download File */
+        get: operations["api_admin_order_templates_template_download_file"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin-order-templates/{pk}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Template Preview */
+        post: operations["api_admin_order_templates_template_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin-order-templates/{pk}/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Template Reset */
+        post: operations["api_admin_order_templates_template_reset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin-order-templates/{pk}/save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Template Save */
+        post: operations["api_admin_order_templates_template_save"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin-order-templates/{pk}/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Template Upload */
+        post: operations["api_admin_order_templates_template_upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin-panel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin Home */
+        get: operations["api_admin_panel_admin_home"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin-panel/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin List */
+        get: operations["api_admin_panel_admin_list"];
+        put?: never;
+        /** Admin Add */
+        post: operations["api_admin_panel_admin_add"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin-panel/{slug}/form": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin Form */
+        get: operations["api_admin_panel_admin_form"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin-panel/{slug}/{pk}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Admin Edit */
+        post: operations["api_admin_panel_admin_edit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin-panel/{slug}/{pk}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Admin Delete */
+        post: operations["api_admin_panel_admin_delete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin-reference/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reference List */
+        get: operations["api_admin_reference_reference_list"];
+        put?: never;
+        /** Reference Add */
+        post: operations["api_admin_reference_reference_add"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin-reference/{kind}/{pk}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reference Edit */
+        post: operations["api_admin_reference_reference_edit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin-reference/{kind}/{pk}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reference Delete */
+        post: operations["api_admin_reference_reference_delete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin-review/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Review Page */
+        get: operations["api_admin_review_review_page"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin-review/{slug}/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Review Action */
+        post: operations["api_admin_review_review_action"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin-review/{slug}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Review Export */
+        post: operations["api_admin_review_review_export"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin-roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Roles List */
+        get: operations["api_admin_roles_roles_list"];
+        put?: never;
+        /** Role Add */
+        post: operations["api_admin_roles_role_add"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin-roles/form": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Roles Form */
+        get: operations["api_admin_roles_roles_form"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin-roles/{pk}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Role Edit */
+        post: operations["api_admin_roles_role_edit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin-roles/{pk}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Role Delete */
+        post: operations["api_admin_roles_role_delete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin-users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Users List */
+        get: operations["api_admin_users_users_list"];
+        put?: never;
+        /** User Add */
+        post: operations["api_admin_users_user_add"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin-users/form": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Users Form */
+        get: operations["api_admin_users_users_form"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin-users/{pk}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** User Edit */
+        post: operations["api_admin_users_user_edit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin-users/{pk}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** User Delete */
+        post: operations["api_admin_users_user_delete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin-users/{pk}/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** User Password */
+        post: operations["api_admin_users_user_password"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apply/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Apply Get
+         * @description The form for this link: open with its page (the stored answers and the HR note), or closed with no page.
+         *     404 (not_found) for an unknown token, 429 (too_many) after too many unknown lookups from one IP.
+         */
+        get: operations["api_apply_apply_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apply/{token}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply Draft
+         * @description Save what the employee has typed so far (JSON `answers`); 204 when saved. 409 (closed) when the link is closed,
+         *     413 (too_large) when the body is over the cap (checked from Content-Length before it is read), 400 with
+         *     `errors` by answers_path for a refused list or value, and 400 for a body that is not the JSON shape.
+         */
+        post: operations["api_apply_apply_draft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apply/{token}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply Submit
+         * @description The final send (multipart). done, closed, or a refusal (state open, ok false, errors by answers_path, whole
+         *     messages, and the page again with the posted answers; the draft is kept). 413 (too_large) when the posted text is
+         *     over the cap, or when the request had too many fields. A refused photo gives its line and stores nothing.
+         */
+        post: operations["api_apply_apply_submit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistant/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask */
+        post: operations["api_assistant_ask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistant/pick": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pick */
+        post: operations["api_assistant_pick"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistant/saved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Saved List */
+        get: operations["api_assistant_workspace_saved_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistant/saved/{pk}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Saved Table */
+        get: operations["api_assistant_workspace_saved_table"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistant/saved/{pk}/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Saved Copy */
+        get: operations["api_assistant_workspace_saved_copy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistant/saved/{pk}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Saved Delete */
+        post: operations["api_assistant_workspace_saved_delete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistant/saved/{pk}/excel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Saved Excel */
+        get: operations["api_assistant_workspace_saved_excel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistant/saved/{pk}/print": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Saved Print */
+        get: operations["api_assistant_workspace_saved_print"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistant/saved/{pk}/table": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Saved Table Pane */
+        get: operations["api_assistant_workspace_saved_table_pane"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistant/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Verify */
+        post: operations["api_assistant_verify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistant/workspace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Workspace List */
+        get: operations["api_assistant_workspace_workspace_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistant/workspace/tabs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Workspace New */
+        post: operations["api_assistant_workspace_workspace_new"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistant/workspace/tabs/from-question/{question_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Workspace From Question */
+        post: operations["api_assistant_workspace_workspace_from_question"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistant/workspace/tabs/{pk}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Workspace Tab */
+        get: operations["api_assistant_workspace_workspace_tab"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistant/workspace/tabs/{pk}/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Workspace Ask */
+        post: operations["api_assistant_workspace_workspace_ask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistant/workspace/tabs/{pk}/chart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Workspace Chart */
+        get: operations["api_assistant_workspace_workspace_chart"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistant/workspace/tabs/{pk}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Workspace Close */
+        post: operations["api_assistant_workspace_workspace_close"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistant/workspace/tabs/{pk}/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Workspace Copy */
+        get: operations["api_assistant_workspace_workspace_copy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistant/workspace/tabs/{pk}/excel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Workspace Excel */
+        get: operations["api_assistant_workspace_workspace_excel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistant/workspace/tabs/{pk}/print": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Workspace Print */
+        get: operations["api_assistant_workspace_workspace_print"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistant/workspace/tabs/{pk}/rename": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Workspace Rename */
+        post: operations["api_assistant_workspace_workspace_rename"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistant/workspace/tabs/{pk}/save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Workspace Save */
+        post: operations["api_assistant_workspace_workspace_save"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistant/workspace/tabs/{pk}/table": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Workspace Table */
+        get: operations["api_assistant_workspace_workspace_table"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistant/workspace/tabs/{pk}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Workspace Undo */
+        post: operations["api_assistant_workspace_workspace_undo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/attention": {
         parameters: {
             query?: never;
@@ -3274,6 +4400,211 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/staff-import/recent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Staff Import Recent
+         * @description The user's last finished imports. Needs the manage right (403 without it).
+         */
+        get: operations["api_staff_import_staff_import_recent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff-import/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Staff Import Template
+         * @description The import template as an .xlsx. Salary columns are in it only for the salary right. Needs the manage right.
+         */
+        get: operations["api_staff_import_staff_import_template"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff-import/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Staff Import Upload
+         * @description Store the uploaded workbook as a draft. A missing, non-.xlsx, oversize or staff-less file answers 400 with the
+         *     Mongolian line under field_errors.file; nothing is stored then.
+         */
+        post: operations["api_staff_import_staff_import_upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff-import/{pk}/map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Staff Import Map
+         * @description The column map of an uploaded draft: the guesses of a first visit, or the map as saved.
+         */
+        get: operations["api_staff_import_staff_import_map"];
+        put?: never;
+        /**
+         * Staff Import Map Save
+         * @description Checks and saves the column map. Nothing is saved on an error; ok true means saved.
+         */
+        post: operations["api_staff_import_staff_import_map_save"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff-import/{pk}/map/ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Staff Import Map Ai
+         * @description The AI's column guesses for the columns the plain match left empty. A provider failure is 200, failed true.
+         */
+        get: operations["api_staff_import_staff_import_map_ai"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff-import/{pk}/map/reread": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Staff Import Map Reread
+         * @description Another sheet or another number of heading rows. The old mapping is dropped when it is saved.
+         */
+        post: operations["api_staff_import_staff_import_map_reread"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff-import/{pk}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Staff Import Preview
+         * @description What the import would do, row by row (the first 100). A running draft answers the busy line with no counts.
+         */
+        get: operations["api_staff_import_staff_import_preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff-import/{pk}/rejected": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Staff Import Rejected
+         * @description The rejected rows of a finished import, as an .xlsx. Writes one export line to the audit log.
+         */
+        get: operations["api_staff_import_staff_import_rejected"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff-import/{pk}/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Staff Import Result
+         * @description What the finished import did: the counts, the list sheets, and whether the rejected rows can be downloaded.
+         */
+        get: operations["api_staff_import_staff_import_result"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff-import/{pk}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Staff Import Run
+         * @description Runs the import. A refused run answers 200 with ok false and the line; an imported draft is 409.
+         */
+        post: operations["api_staff_import_staff_import_run"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/today": {
         parameters: {
             query?: never;
@@ -3392,6 +4723,493 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AdminChoiceOut */
+        AdminChoiceOut: {
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+        };
+        /** AdminColumnOut */
+        AdminColumnOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "text" | "textarea" | "number" | "date" | "datetime" | "checkbox" | "choice" | "json" | "email";
+            /** Label */
+            label: string;
+            /** Name */
+            name: string;
+        };
+        /** AdminFieldOut */
+        AdminFieldOut: {
+            /** Choices */
+            choices: components["schemas"]["AdminChoiceOut"][];
+            /** Help */
+            help: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "text" | "textarea" | "number" | "date" | "datetime" | "checkbox" | "choice" | "json" | "email";
+            /** Label */
+            label: string;
+            /** Name */
+            name: string;
+            /** Readonly */
+            readonly: boolean;
+            /** Required */
+            required: boolean;
+            /** Value */
+            value: string;
+        };
+        /** AdminFormOut */
+        AdminFormOut: {
+            /** Can Change */
+            can_change: boolean;
+            /** Can Delete */
+            can_delete: boolean;
+            /** Fields */
+            fields: components["schemas"]["AdminFieldOut"][];
+            /** Id */
+            id: number | null;
+            /** Is New */
+            is_new: boolean;
+            /** Title */
+            title: string;
+        };
+        /** AdminGroupOut */
+        AdminGroupOut: {
+            /** Label */
+            label: string;
+            /** Tiles */
+            tiles: components["schemas"]["AdminTileOut"][];
+        };
+        /** AdminHomeOut */
+        AdminHomeOut: {
+            /** Groups */
+            groups: components["schemas"]["AdminGroupOut"][];
+            /** Recent */
+            recent: components["schemas"]["AdminRecentDayOut"][];
+        };
+        /** AdminListOut */
+        AdminListOut: {
+            /** Can Add */
+            can_add: boolean;
+            /** Can Change */
+            can_change: boolean;
+            /** Columns */
+            columns: components["schemas"]["AdminColumnOut"][];
+            /** Label */
+            label: string;
+            /** Page */
+            page: number;
+            /** Pages */
+            pages: number;
+            /** Q */
+            q: string;
+            /** Rows */
+            rows: components["schemas"]["AdminRowOut"][];
+            /** Searchable */
+            searchable: boolean;
+            /** Slug */
+            slug: string;
+            /** Total */
+            total: number;
+        };
+        /** AdminOkOut */
+        AdminOkOut: {
+            /** Ok */
+            ok: boolean;
+        };
+        /** AdminRecentDayOut */
+        AdminRecentDayOut: {
+            /** Day */
+            day: string;
+            /** Items */
+            items: components["schemas"]["AdminRecentItemOut"][];
+        };
+        /** AdminRecentItemOut */
+        AdminRecentItemOut: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "add" | "change" | "delete";
+            /** Text */
+            text: string;
+            /** Time */
+            time: string;
+            /** Url */
+            url: string | null;
+        };
+        /** AdminRowOut */
+        AdminRowOut: {
+            /** Cells */
+            cells: string[];
+            /** Id */
+            id: number;
+        };
+        /** AdminSaveOut */
+        AdminSaveOut: {
+            /** Field Errors */
+            field_errors: {
+                [key: string]: string[];
+            };
+            /** Form Errors */
+            form_errors: string[];
+            /** Id */
+            id: number | null;
+            /** Ok */
+            ok: boolean;
+        };
+        /** AdminTileOut */
+        AdminTileOut: {
+            /** Count */
+            count: number | null;
+            /** External */
+            external: boolean;
+            /** Label */
+            label: string;
+            /** Url */
+            url: string;
+        };
+        /** AdminValuesIn */
+        AdminValuesIn: {
+            /**
+             * Values
+             * @default {}
+             */
+            values: {
+                [key: string]: string;
+            };
+        };
+        /** ApplyChoiceOut */
+        ApplyChoiceOut: {
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+        };
+        /** ApplyFieldOut */
+        ApplyFieldOut: {
+            /** Answers Path */
+            answers_path: string;
+            /** Choices */
+            choices: components["schemas"]["ApplyChoiceOut"][] | null;
+            /** Errors */
+            errors: string[];
+            /** Input Type */
+            input_type: string;
+            /** Label */
+            label: string;
+            /** Max Length */
+            max_length: number | null;
+            /** Name */
+            name: string;
+            /** Required */
+            required: boolean;
+            /** Value */
+            value: string;
+        };
+        /** ApplyOut */
+        ApplyOut: {
+            page: components["schemas"]["ApplyPageOut"] | null;
+            /** State */
+            state: string;
+        };
+        /** ApplyPageOut */
+        ApplyPageOut: {
+            /** Agreed Correct */
+            agreed_correct: boolean;
+            /** Consent */
+            consent: boolean;
+            /** Contact Fields */
+            contact_fields: components["schemas"]["ApplyFieldOut"][];
+            /** Education Rows */
+            education_rows: components["schemas"]["ApplyRowOut"][];
+            education_template: components["schemas"]["ApplyRowOut"];
+            /** Errors */
+            errors: string[];
+            /** Family Rows */
+            family_rows: components["schemas"]["ApplyRowOut"][];
+            family_template: components["schemas"]["ApplyRowOut"];
+            /** Has Photo */
+            has_photo: boolean;
+            /** Hr Note */
+            hr_note: string;
+            /** Max Education */
+            max_education: number;
+            /** Max Family */
+            max_family: number;
+            /** Notice */
+            notice: string;
+            /** Notice Digest */
+            notice_digest: string;
+            /** Person Fields */
+            person_fields: components["schemas"]["ApplyFieldOut"][];
+        };
+        /** ApplyRowOut */
+        ApplyRowOut: {
+            /** Fields */
+            fields: components["schemas"]["ApplyFieldOut"][];
+            /** Index */
+            index: number | string;
+        };
+        /** ApplySubmitOut */
+        ApplySubmitOut: {
+            /** Errors */
+            errors?: {
+                [key: string]: string[];
+            } | null;
+            /** Ok */
+            ok?: boolean | null;
+            page?: components["schemas"]["ApplyPageOut"] | null;
+            /** State */
+            state: string;
+            /** Whole */
+            whole?: string[] | null;
+        };
+        /** AssistantAskIn */
+        AssistantAskIn: {
+            /**
+             * Prev
+             * @default
+             */
+            prev: string;
+            /** Q */
+            q: string;
+        };
+        /** AssistantCardOut */
+        AssistantCardOut: {
+            /** Ask More */
+            ask_more: string;
+            /** Ask Note */
+            ask_note: string;
+            /** Can Verify */
+            can_verify: boolean;
+            /** Chips */
+            chips: string[];
+            /** Choices */
+            choices: components["schemas"]["AssistantChoiceOut"][];
+            /** Context */
+            context: string | null;
+            /** Headline */
+            headline: string;
+            /** Hint */
+            hint: string;
+            /** Kind */
+            kind: string;
+            /** Lead */
+            lead: string;
+            /** Lines */
+            lines: string[];
+            /** Links */
+            links: components["schemas"]["AssistantLinkOut"][];
+            /** More Note */
+            more_note: string;
+            /** Not Applied */
+            not_applied: string[];
+            /** Note */
+            note: string;
+            /** Open Parts */
+            open_parts: string[];
+            /** People */
+            people: components["schemas"]["AssistantPersonOut"][];
+            /** People Heading */
+            people_heading: string;
+            /** People More */
+            people_more: boolean;
+            /** Question Id */
+            question_id: number;
+            sql: components["schemas"]["AssistantSqlOut"] | null;
+            /** Workspace Ok */
+            workspace_ok: boolean;
+        };
+        /** AssistantChoiceOut */
+        AssistantChoiceOut: {
+            /** Name */
+            name: string;
+            pick: components["schemas"]["AssistantPickBodyOut"];
+        };
+        /** AssistantConnectionOut */
+        AssistantConnectionOut: {
+            /** Message */
+            message: string;
+            /** Ok */
+            ok: boolean;
+        };
+        /** AssistantFieldOut */
+        AssistantFieldOut: {
+            /** Choices */
+            choices: [
+                string,
+                string
+            ][];
+            /** Help */
+            help: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "choice" | "password" | "text" | "number";
+            /** Label */
+            label: string;
+            /** Name */
+            name: string;
+            /** Required */
+            required: boolean;
+            /** Value */
+            value: string;
+        };
+        /** AssistantLinkOut */
+        AssistantLinkOut: {
+            /** Label */
+            label: string;
+            open: components["schemas"]["PaletteOpenOut"] | null;
+            /** Path */
+            path: string;
+        };
+        /** AssistantPersonOut */
+        AssistantPersonOut: {
+            /** Initials */
+            initials: string;
+            /** Job */
+            job: string;
+            /** Left */
+            left: boolean;
+            link: components["schemas"]["AssistantLinkOut"] | null;
+            /** Name */
+            name: string;
+        };
+        /** AssistantPickBodyOut */
+        AssistantPickBodyOut: {
+            /** Chart By */
+            chart_by: string;
+            /** Chart Kind */
+            chart_kind: string;
+            /** Id */
+            id: number;
+            /** Param */
+            param: string;
+            /** Query */
+            query: string;
+            /** Rest */
+            rest: [
+                string,
+                string
+            ][];
+            /** Want */
+            want: string;
+        };
+        /** AssistantPickIn */
+        AssistantPickIn: {
+            /**
+             * Chart By
+             * @default
+             */
+            chart_by: string;
+            /**
+             * Chart Kind
+             * @default
+             */
+            chart_kind: string;
+            /** Id */
+            id: number | string;
+            /** Param */
+            param: string;
+            /** Query */
+            query: string;
+            /**
+             * Rest
+             * @default []
+             */
+            rest: string[][];
+            /**
+             * Want
+             * @default
+             */
+            want: string;
+        };
+        /** AssistantProviderOut */
+        AssistantProviderOut: {
+            /** Label */
+            label: string;
+            /** Models */
+            models: string[];
+            /** Value */
+            value: string;
+        };
+        /** AssistantSaveOut */
+        AssistantSaveOut: {
+            /** Field Errors */
+            field_errors: {
+                [key: string]: string[];
+            };
+            /** Form Errors */
+            form_errors: string[];
+            /** Id */
+            id: number | null;
+            /** Ok */
+            ok: boolean;
+        };
+        /** AssistantSettingsFormOut */
+        AssistantSettingsFormOut: {
+            /** Can Change */
+            can_change: boolean;
+            /** Fields */
+            fields: components["schemas"]["AssistantFieldOut"][];
+            /** Has Key */
+            has_key: boolean;
+            /** Is New */
+            is_new: boolean;
+            /** Providers */
+            providers: components["schemas"]["AssistantProviderOut"][];
+        };
+        /** AssistantSqlOut */
+        AssistantSqlOut: {
+            /** Caution */
+            caution: string;
+            /** Columns */
+            columns: [
+                string,
+                boolean
+            ][];
+            /** Rows */
+            rows: [
+                string,
+                boolean
+            ][][];
+            /** Salary */
+            salary: boolean;
+            /** Shown */
+            shown: number;
+            /** Sql */
+            sql: string;
+            /** Total */
+            total: number;
+        };
+        /** AssistantValuesIn */
+        AssistantValuesIn: {
+            /**
+             * Values
+             * @default {}
+             */
+            values: {
+                [key: string]: string;
+            };
+        };
+        /** AssistantVerifyIn */
+        AssistantVerifyIn: {
+            /** Question Id */
+            question_id: string;
+        };
+        /** AssistantVerifyOut */
+        AssistantVerifyOut: {
+            /** Ok */
+            ok: boolean;
+        };
         /** AttentionBoxOut */
         AttentionBoxOut: {
             /** Gap Count */
@@ -3518,6 +5336,63 @@ export interface components {
             /** Tone */
             tone: string;
         };
+        /** CompanyFieldOut */
+        CompanyFieldOut: {
+            /** Choices */
+            choices: [
+                string,
+                string
+            ][];
+            /** Help */
+            help: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "text" | "textarea" | "number" | "url" | "checkbox" | "choice" | "multichoice" | "file";
+            /** Label */
+            label: string;
+            /** Max */
+            max: number | null;
+            /** Min */
+            min: number | null;
+            /** Name */
+            name: string;
+            /** Required */
+            required: boolean;
+            /** Value */
+            value: string | boolean | string[];
+        };
+        /** CompanyFormOut */
+        CompanyFormOut: {
+            /** Can Change */
+            can_change: boolean;
+            /** Has Logo */
+            has_logo: boolean;
+            /** Is New */
+            is_new: boolean;
+            /** Logo Name */
+            logo_name: string;
+            /** Modules */
+            modules: components["schemas"]["CompanyModuleOut"][];
+            /** Sections */
+            sections: components["schemas"]["CompanySectionOut"][];
+            /** Title */
+            title: string;
+        };
+        /** CompanyModuleOut */
+        CompanyModuleOut: {
+            /** Description */
+            description: string;
+            /** Effects */
+            effects: string[];
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** On */
+            on: boolean;
+        };
         /** CompanyOut */
         CompanyOut: {
             /** Logo Url */
@@ -3600,6 +5475,28 @@ export interface components {
             turnover: components["schemas"]["CompanyPageLineOut"];
             /** Turnover Note */
             turnover_note: string;
+        };
+        /** CompanySaveOut */
+        CompanySaveOut: {
+            /** Field Errors */
+            field_errors: {
+                [key: string]: string[];
+            };
+            /** Form Errors */
+            form_errors: string[];
+            /** Ok */
+            ok: boolean;
+        };
+        /** CompanySectionOut */
+        CompanySectionOut: {
+            /** Description */
+            description: string;
+            /** Fields */
+            fields: components["schemas"]["CompanyFieldOut"][];
+            /** Key */
+            key: string;
+            /** Title */
+            title: string;
         };
         /** CsrfOut */
         CsrfOut: {
@@ -4206,6 +6103,21 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /** ErrorOut */
+        ErrorOut: {
+            /**
+             * Field Errors
+             * @default {}
+             */
+            field_errors: {
+                [key: string]: string[];
+            };
+            /**
+             * Form Errors
+             * @default []
+             */
+            form_errors: string[];
+        };
         /** EventFormIn */
         EventFormIn: {
             /**
@@ -4293,6 +6205,64 @@ export interface components {
             summary: string;
             /** When */
             when: string;
+        };
+        /** ExampleFormOut */
+        ExampleFormOut: {
+            /** Can Change */
+            can_change: boolean;
+            /** Fields */
+            fields: components["schemas"]["AdminFieldOut"][];
+            /** Id */
+            id: number | null;
+            /** Is New */
+            is_new: boolean;
+            readonly: components["schemas"]["ExampleReadonlyOut"];
+            /** Title */
+            title: string;
+        };
+        /** ExampleReadonlyOut */
+        ExampleReadonlyOut: {
+            /** Asker Entries */
+            asker_entries: string;
+            /** Changed At */
+            changed_at: string;
+            /** Created At */
+            created_at: string;
+            /** Created By */
+            created_by: string;
+            /** Name Warning */
+            name_warning: string;
+            /** Source Id */
+            source_id: number | null;
+            /** Source Label */
+            source_label: string;
+        };
+        /** ExampleSaveIn */
+        ExampleSaveIn: {
+            /** Pk */
+            pk?: number | null;
+            /**
+             * Values
+             * @default {}
+             */
+            values: {
+                [key: string]: string | boolean;
+            };
+        };
+        /** ExampleSaveOut */
+        ExampleSaveOut: {
+            /** Field Errors */
+            field_errors: {
+                [key: string]: string[];
+            };
+            /** Form Errors */
+            form_errors: string[];
+            /** Id */
+            id: number | null;
+            /** Ok */
+            ok: boolean;
+            /** Warning */
+            warning: string;
         };
         /** FactsOut */
         FactsOut: {
@@ -5671,6 +7641,44 @@ export interface components {
             /** Ok */
             ok: boolean;
         };
+        /** McpIssuedOut */
+        McpIssuedOut: {
+            /** Field Errors */
+            field_errors: {
+                [key: string]: string[];
+            };
+            /** Form Errors */
+            form_errors: string[];
+            /** Id */
+            id: number | null;
+            /** Ok */
+            ok: boolean;
+            /** Prefix */
+            prefix: string | null;
+            /** Token */
+            token: string | null;
+        };
+        /** McpTokenFormOut */
+        McpTokenFormOut: {
+            /** Can Add */
+            can_add: boolean;
+            /** Users */
+            users: components["schemas"]["McpUserChoiceOut"][];
+        };
+        /** McpTokenIn */
+        McpTokenIn: {
+            /** Name */
+            name: string;
+            /** User Id */
+            user_id: number;
+        };
+        /** McpUserChoiceOut */
+        McpUserChoiceOut: {
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+        };
         /** MeOut */
         MeOut: {
             balance: components["schemas"]["BalanceOut"];
@@ -5699,6 +7707,8 @@ export interface components {
         MetaOut: {
             /** Api Version */
             api_version: number;
+            /** Assistant Enabled */
+            assistant_enabled: boolean;
             /** Backend Version */
             backend_version: string;
             company: components["schemas"]["CompanyOut"];
@@ -5711,6 +7721,15 @@ export interface components {
             user: components["schemas"]["UserOut"] | null;
             /** Welcome Enabled */
             welcome_enabled: boolean;
+            /** Workspace Enabled */
+            workspace_enabled: boolean;
+        };
+        /** NamedOptionOut */
+        NamedOptionOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
         };
         /** NavGroupOut */
         NavGroupOut: {
@@ -6137,6 +8156,80 @@ export interface components {
             /** Ok */
             ok: boolean;
         };
+        /** OrderTemplateEditorPageOut */
+        OrderTemplateEditorPageOut: {
+            /** Can Change */
+            can_change: boolean;
+            /** Doc */
+            doc: {
+                [key: string]: unknown;
+            } | null;
+            /** Employee Choices */
+            employee_choices: {
+                [key: string]: unknown;
+            }[];
+            /** Fields */
+            fields: {
+                [key: string]: unknown;
+            }[];
+            /** Id */
+            id: number;
+            /** Label */
+            label: string;
+            /** Letterhead */
+            letterhead: {
+                [key: string]: unknown;
+            };
+            /** Other Fields */
+            other_fields: {
+                [key: string]: unknown;
+            }[];
+            /** Panel Groups */
+            panel_groups: {
+                [key: string]: unknown;
+            }[];
+            /** Show Letterhead */
+            show_letterhead: boolean;
+            /** Updated At */
+            updated_at: string;
+            /** Uses Starter */
+            uses_starter: boolean;
+        };
+        /** OrderTemplateListOut */
+        OrderTemplateListOut: {
+            /** Can Change */
+            can_change: boolean;
+            /** Rows */
+            rows: components["schemas"]["OrderTemplateRowOut"][];
+        };
+        /** OrderTemplateRowOut */
+        OrderTemplateRowOut: {
+            /** Id */
+            id: number;
+            /** Label */
+            label: string;
+            /** Letterhead */
+            letterhead: boolean;
+            /** Needed */
+            needed: boolean;
+            /** Order Type */
+            order_type: number;
+            /** Source */
+            source: string;
+            /** Updated At */
+            updated_at: string;
+        };
+        /** OrderTemplateSaveOut */
+        OrderTemplateSaveOut: {
+            /** Errors */
+            errors: string[];
+            /** Ok */
+            ok: boolean;
+            /** Stale */
+            stale: boolean;
+            /** Updated At */
+            updated_at: string | null;
+        };
         /** OtherOrderOut */
         OtherOrderOut: {
             /** Can Edit */
@@ -6296,6 +8389,15 @@ export interface components {
              */
             old_password: string;
         };
+        /** PasswordResetOut */
+        PasswordResetOut: {
+            /** Ok */
+            ok: boolean;
+            /** Temp Password */
+            temp_password: string;
+            /** Username */
+            username: string;
+        };
         /** PeriodOut */
         PeriodOut: {
             /** Current */
@@ -6312,6 +8414,20 @@ export interface components {
             start: string;
             /** Taken */
             taken: string;
+        };
+        /** PermCardOut */
+        PermCardOut: {
+            /** Items */
+            items: components["schemas"]["PermItemOut"][];
+            /** Label */
+            label: string;
+        };
+        /** PermItemOut */
+        PermItemOut: {
+            /** Id */
+            id: number;
+            /** Label */
+            label: string;
         };
         /** ProfileRequestItemOut */
         ProfileRequestItemOut: {
@@ -6855,6 +8971,55 @@ export interface components {
             };
             /** Form Errors */
             form_errors: string[];
+            /** Ok */
+            ok: boolean;
+        };
+        /** RefDeleteOut */
+        RefDeleteOut: {
+            /** Form Errors */
+            form_errors: string[];
+            /** Ok */
+            ok: boolean;
+        };
+        /** RefListOut */
+        RefListOut: {
+            /** Can Add */
+            can_add: boolean;
+            /** Can Change */
+            can_change: boolean;
+            /** Can Delete */
+            can_delete: boolean;
+            /** Rows */
+            rows: components["schemas"]["RefRowOut"][];
+        };
+        /** RefRowOut */
+        RefRowOut: {
+            /** Active */
+            active: boolean;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Used */
+            used: boolean;
+        };
+        /** RefSaveIn */
+        RefSaveIn: {
+            /** Active */
+            active: boolean;
+            /** Name */
+            name: string;
+        };
+        /** RefSaveOut */
+        RefSaveOut: {
+            /** Field Errors */
+            field_errors: {
+                [key: string]: string[];
+            };
+            /** Form Errors */
+            form_errors: string[];
+            /** Id */
+            id: number | null;
             /** Ok */
             ok: boolean;
         };
@@ -8039,6 +10204,232 @@ export interface components {
             /** Working Days */
             working_days: number;
         };
+        /** ReviewActionIn */
+        ReviewActionIn: {
+            /** Action */
+            action: string;
+            /** Ids */
+            ids: number[];
+        };
+        /** ReviewActionOut */
+        ReviewActionOut: {
+            /** Confirm */
+            confirm: string;
+            /** Label */
+            label: string;
+            /** Name */
+            name: string;
+        };
+        /** ReviewActionResultOut */
+        ReviewActionResultOut: {
+            /** Done */
+            done: number;
+            /** Refused */
+            refused: string[];
+            /** Skipped */
+            skipped: number;
+        };
+        /** ReviewChoiceOut */
+        ReviewChoiceOut: {
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+        };
+        /** ReviewColumnOut */
+        ReviewColumnOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "text" | "textarea" | "number" | "date" | "datetime" | "checkbox" | "choice" | "json" | "email";
+            /** Label */
+            label: string;
+            /** Name */
+            name: string;
+        };
+        /** ReviewExportIn */
+        ReviewExportIn: {
+            /** Ids */
+            ids: number[];
+        };
+        /** ReviewFilterOut */
+        ReviewFilterOut: {
+            /** Choices */
+            choices: components["schemas"]["ReviewChoiceOut"][];
+            /** Label */
+            label: string;
+            /** Name */
+            name: string;
+        };
+        /** ReviewListOut */
+        ReviewListOut: {
+            /** Actions */
+            actions: components["schemas"]["ReviewActionOut"][];
+            /** Can Add */
+            can_add: boolean;
+            /** Columns */
+            columns: components["schemas"]["ReviewColumnOut"][];
+            /** Filter Values */
+            filter_values: {
+                [key: string]: string;
+            };
+            /** Filters */
+            filters: components["schemas"]["ReviewFilterOut"][];
+            /** Label */
+            label: string;
+            /** Page */
+            page: number;
+            /** Pages */
+            pages: number;
+            /** Q */
+            q: string;
+            /** Rows */
+            rows: components["schemas"]["ReviewRowOut"][];
+            /** Slug */
+            slug: string;
+            /** Total */
+            total: number;
+        };
+        /** ReviewRowOut */
+        ReviewRowOut: {
+            /** Cells */
+            cells: string[];
+            /** Flags */
+            flags: string[];
+            /** Id */
+            id: number;
+        };
+        /** RoleFormOut */
+        RoleFormOut: {
+            /** Builtin */
+            builtin: boolean;
+            /** Can Change */
+            can_change: boolean;
+            /** Can Delete */
+            can_delete: boolean;
+            /** Cards */
+            cards: components["schemas"]["PermCardOut"][];
+            /** Id */
+            id: number | null;
+            /** Is New */
+            is_new: boolean;
+            /** Label */
+            label: string;
+            /** Name */
+            name: string;
+            /** Permission Ids */
+            permission_ids: number[];
+            /** User Count */
+            user_count: number;
+        };
+        /** RoleListOut */
+        RoleListOut: {
+            /** Can Add */
+            can_add: boolean;
+            /** Rows */
+            rows: components["schemas"]["RoleRowOut"][];
+        };
+        /** RoleOkOut */
+        RoleOkOut: {
+            /** Ok */
+            ok: boolean;
+        };
+        /** RoleRowOut */
+        RoleRowOut: {
+            /** Builtin */
+            builtin: boolean;
+            /** Id */
+            id: number;
+            /** Label */
+            label: string;
+            /** Name */
+            name: string;
+            /** Permission Count */
+            permission_count: number;
+            /** User Count */
+            user_count: number;
+        };
+        /** RoleSaveIn */
+        RoleSaveIn: {
+            /** Name */
+            name: string;
+            /** Permission Ids */
+            permission_ids: number[];
+        };
+        /** RoleSaveOut */
+        RoleSaveOut: {
+            /** Field Errors */
+            field_errors: {
+                [key: string]: string[];
+            };
+            /** Form Errors */
+            form_errors: string[];
+            /** Id */
+            id: number | null;
+            /** Ok */
+            ok: boolean;
+        };
+        /** SavedDeleteOut */
+        SavedDeleteOut: {
+            /** Text */
+            text: string;
+        };
+        /** SavedTableListOut */
+        SavedTableListOut: {
+            /** Q */
+            q: string;
+            /** Rows */
+            rows: components["schemas"]["SavedTableRowOut"][];
+            /** Visibility */
+            visibility: string;
+        };
+        /** SavedTableOut */
+        SavedTableOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Visibility */
+            visibility: string;
+            /** Visibility Label */
+            visibility_label: string;
+        };
+        /** SavedTableRowOut */
+        SavedTableRowOut: {
+            /** Author */
+            author: string;
+            /** Can Delete */
+            can_delete: boolean;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /**
+             * Updated
+             * Format: date-time
+             */
+            updated: string;
+            /** Updated On */
+            updated_on: string;
+            /** Visibility */
+            visibility: string;
+            /** Visibility Label */
+            visibility_label: string;
+        };
+        /** ScopeIO */
+        ScopeIO: {
+            /** Branch Ids */
+            branch_ids: number[];
+            /** Department Ids */
+            department_ids: number[];
+            /** Include Sub Departments */
+            include_sub_departments: boolean;
+            /** Limited */
+            limited: boolean;
+            /** Own Team */
+            own_team: boolean;
+        };
         /** SelfFormActionNoticeOut */
         SelfFormActionNoticeOut: {
             /** Text */
@@ -8359,6 +10750,290 @@ export interface components {
             /** Ok */
             ok: boolean;
         };
+        /** StaffImportAiOut */
+        StaffImportAiOut: {
+            /**
+             * Failed
+             * @default false
+             */
+            failed: boolean;
+            /** Suggestions */
+            suggestions: {
+                [key: string]: string;
+            };
+        };
+        /** StaffImportChoices */
+        StaffImportChoices: {
+            /** Branches */
+            branches: string[];
+            /** Countries */
+            countries: string[];
+            /** Departments */
+            departments: string[];
+            /** Positions */
+            positions: string[];
+        };
+        /** StaffImportConflictOut */
+        StaffImportConflictOut: {
+            /** Code */
+            code: string;
+            /** Detail */
+            detail?: string | null;
+            /** Step */
+            step?: string | null;
+        };
+        /** StaffImportDateFormat */
+        StaffImportDateFormat: {
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+        };
+        /** StaffImportListSheet */
+        StaffImportListSheet: {
+            /** Notes */
+            notes: string[];
+            /** Ok */
+            ok: number;
+            /** Refused */
+            refused: number;
+            /** Title */
+            title: string;
+            /** Total */
+            total: number;
+        };
+        /** StaffImportMapColumn */
+        StaffImportMapColumn: {
+            /** Ai */
+            ai: boolean;
+            /** Index */
+            index: number;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+        };
+        /** StaffImportMapDefaults */
+        StaffImportMapDefaults: {
+            /** Branch */
+            branch: string;
+            /** Citizenship */
+            citizenship: string;
+            /** Department */
+            department: string;
+            /** Position */
+            position: string;
+            /** Start */
+            start: string;
+            /** Work Conditions */
+            work_conditions: string;
+        };
+        /** StaffImportMapField */
+        StaffImportMapField: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+        };
+        /** StaffImportMapIn */
+        StaffImportMapIn: {
+            /**
+             * Ai
+             * @default {}
+             */
+            ai: {
+                [key: string]: string;
+            };
+            /** Columns */
+            columns: {
+                [key: string]: string;
+            };
+            /** Date Format */
+            date_format: string;
+            /**
+             * Defaults
+             * @default {}
+             */
+            defaults: {
+                [key: string]: string;
+            };
+        };
+        /** StaffImportMapOut */
+        StaffImportMapOut: {
+            /** Ai Pending */
+            ai_pending: boolean;
+            /** Allow Salary */
+            allow_salary: boolean;
+            choices: components["schemas"]["StaffImportChoices"];
+            /** Columns */
+            columns: components["schemas"]["StaffImportMapColumn"][];
+            /** Date Format */
+            date_format: string;
+            /** Date Formats */
+            date_formats: components["schemas"]["StaffImportDateFormat"][];
+            defaults: components["schemas"]["StaffImportMapDefaults"];
+            /** Fields */
+            fields: components["schemas"]["StaffImportMapField"][];
+            /** Filename */
+            filename: string;
+            /** Header Max */
+            header_max: number;
+            /** Header Rows */
+            header_rows: number;
+            /** Ignored */
+            ignored: string[];
+            /** Sheet */
+            sheet: string;
+            /** Sheet Names */
+            sheet_names: string[];
+            /** Work Condition Choices */
+            work_condition_choices: string[];
+        };
+        /** StaffImportPreviewOut */
+        StaffImportPreviewOut: {
+            /** Busy */
+            busy: string;
+            /** Busy Link */
+            busy_link: boolean;
+            /** Can Download Rejected Instead */
+            can_download_rejected_instead: boolean;
+            /** Confirm Above */
+            confirm_above: number;
+            /** Duplicates */
+            duplicates: number;
+            /** Errors */
+            errors: number;
+            /** Filename */
+            filename: string;
+            /** Ignored */
+            ignored: string[];
+            /** Lists */
+            lists: components["schemas"]["StaffImportListSheet"][];
+            /** Needs Confirm */
+            needs_confirm: boolean;
+            /** New */
+            new: number;
+            /** New Departments */
+            new_departments: string[];
+            /** New Positions */
+            new_positions: string[];
+            /** Rows */
+            rows: components["schemas"]["StaffImportPreviewRow"][];
+            /** Total Rows */
+            total_rows: number;
+        };
+        /** StaffImportPreviewRow */
+        StaffImportPreviewRow: {
+            /** Department */
+            department: string;
+            /** Identity */
+            identity: string;
+            /** Name */
+            name: string;
+            /** Note */
+            note: string;
+            /** Number */
+            number: number;
+            /** Position */
+            position: string;
+            /** Status */
+            status: string;
+            /** Status Label */
+            status_label: string;
+        };
+        /** StaffImportRecentItem */
+        StaffImportRecentItem: {
+            /** Created */
+            created: number;
+            /** Duplicates */
+            duplicates: number;
+            /** Filename */
+            filename: string;
+            /** Finished On */
+            finished_on: string | null;
+            /** Id */
+            id: string;
+            /** Rejected */
+            rejected: number;
+        };
+        /** StaffImportRecentOut */
+        StaffImportRecentOut: {
+            /** Recent */
+            recent: components["schemas"]["StaffImportRecentItem"][];
+        };
+        /** StaffImportRereadIn */
+        StaffImportRereadIn: {
+            /** Header Rows */
+            header_rows: number;
+            /** Sheet */
+            sheet: string;
+        };
+        /** StaffImportRereadOut */
+        StaffImportRereadOut: {
+            /** Errors */
+            errors: string[];
+            /** Ok */
+            ok: boolean;
+        };
+        /** StaffImportResultListItem */
+        StaffImportResultListItem: {
+            /** Added */
+            added: number;
+            /** Refused */
+            refused: number;
+            /** Title */
+            title: string;
+        };
+        /** StaffImportResultOut */
+        StaffImportResultOut: {
+            /** Can Download Rejected */
+            can_download_rejected: boolean;
+            /** Created */
+            created: number;
+            /** Duplicates */
+            duplicates: number;
+            /** Filename */
+            filename: string;
+            /** Finished On */
+            finished_on: string | null;
+            /** List Refused */
+            list_refused: number;
+            /** List Results */
+            list_results: components["schemas"]["StaffImportResultListItem"][];
+            /** Rejected */
+            rejected: number;
+        };
+        /** StaffImportRunIn */
+        StaffImportRunIn: {
+            /**
+             * Confirm Count
+             * @default
+             */
+            confirm_count: string;
+        };
+        /** StaffImportRunOut */
+        StaffImportRunOut: {
+            /** Code */
+            code?: string | null;
+            /** Detail */
+            detail?: string | null;
+            /** Ok */
+            ok: boolean;
+        };
+        /** StaffImportSaveOut */
+        StaffImportSaveOut: {
+            /** Errors */
+            errors: string[];
+            /** Missing */
+            missing: string[];
+            /** Ok */
+            ok: boolean;
+        };
+        /** StaffImportUploadOut */
+        StaffImportUploadOut: {
+            /** Id */
+            id: string;
+        };
         /** StateOut */
         StateOut: {
             /** Key */
@@ -8417,6 +11092,32 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** TaskRowIn */
+        TaskRowIn: {
+            /** Due Offset Days */
+            due_offset_days: number;
+            /** Id */
+            id?: number | null;
+            /** Owner */
+            owner: string;
+            /** Required */
+            required: boolean;
+            /** Title */
+            title: string;
+        };
+        /** TaskRowOut */
+        TaskRowOut: {
+            /** Due Offset Days */
+            due_offset_days: number;
+            /** Id */
+            id: number | null;
+            /** Owner */
+            owner: string;
+            /** Required */
+            required: boolean;
+            /** Title */
+            title: string;
+        };
         /** TeamAwayOut */
         TeamAwayOut: {
             /** End */
@@ -8425,6 +11126,99 @@ export interface components {
             full_name: string;
             /** Start */
             start: string;
+        };
+        /** TemplateChoiceOut */
+        TemplateChoiceOut: {
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+        };
+        /** TemplateFormOut */
+        TemplateFormOut: {
+            /** Active */
+            active: boolean;
+            /** Can Change */
+            can_change: boolean;
+            /** Can Delete */
+            can_delete: boolean;
+            /** Id */
+            id: number | null;
+            /** Is Default */
+            is_default: boolean;
+            /** Kind */
+            kind: string;
+            /** Kinds */
+            kinds: components["schemas"]["TemplateChoiceOut"][];
+            /** Name */
+            name: string;
+            /** Owner Choices */
+            owner_choices: components["schemas"]["TemplateChoiceOut"][];
+            /** Reason Choices */
+            reason_choices: {
+                [key: string]: components["schemas"]["TemplateChoiceOut"][];
+            };
+            /** Reasons */
+            reasons: string[];
+            /** Tasks */
+            tasks: components["schemas"]["TaskRowOut"][];
+        };
+        /** TemplateListOut */
+        TemplateListOut: {
+            /** Can Add */
+            can_add: boolean;
+            /** Rows */
+            rows: components["schemas"]["TemplateRowOut"][];
+        };
+        /** TemplateOkOut */
+        TemplateOkOut: {
+            /** Ok */
+            ok: boolean;
+        };
+        /** TemplateRowOut */
+        TemplateRowOut: {
+            /** Active */
+            active: boolean;
+            /** Id */
+            id: number;
+            /** Is Default */
+            is_default: boolean;
+            /** Kind */
+            kind: string;
+            /** Kind Label */
+            kind_label: string;
+            /** Name */
+            name: string;
+            /** Task Count */
+            task_count: number;
+        };
+        /** TemplateSaveOut */
+        TemplateSaveOut: {
+            /** Field Errors */
+            field_errors: {
+                [key: string]: string[];
+            };
+            /** Form Errors */
+            form_errors: string[];
+            /** Id */
+            id: number | null;
+            /** Ok */
+            ok: boolean;
+        };
+        /** TemplateValuesIn */
+        TemplateValuesIn: {
+            /** Active */
+            active: boolean;
+            /** Is Default */
+            is_default: boolean;
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /** Reasons */
+            reasons: string[];
+            /** Tasks */
+            tasks: components["schemas"]["TaskRowIn"][];
         };
         /** TodayCompanyOut */
         TodayCompanyOut: {
@@ -8512,6 +11306,98 @@ export interface components {
             /** Show Birthdays */
             show_birthdays: boolean;
         };
+        /** UserFormOut */
+        UserFormOut: {
+            /** Branches */
+            branches: components["schemas"]["NamedOptionOut"][];
+            /** Can Change */
+            can_change: boolean;
+            /** Can Delete */
+            can_delete: boolean;
+            /** Can Set Superuser */
+            can_set_superuser: boolean;
+            /** Cards */
+            cards: components["schemas"]["PermCardOut"][];
+            /** Date Joined */
+            date_joined: string;
+            /** Departments */
+            departments: components["schemas"]["NamedOptionOut"][];
+            /** Email */
+            email: string;
+            /** First Name */
+            first_name: string;
+            /** Flags Locked */
+            flags_locked: boolean;
+            /** Flags Note */
+            flags_note: string;
+            /** Group Ids */
+            group_ids: number[];
+            /** Id */
+            id: number | null;
+            /** Is Active */
+            is_active: boolean;
+            /** Is New */
+            is_new: boolean;
+            /** Is Staff */
+            is_staff: boolean;
+            /** Is Superuser */
+            is_superuser: boolean;
+            /** Last Login */
+            last_login: string;
+            /** Last Name */
+            last_name: string;
+            /** Permission Ids */
+            permission_ids: number[];
+            /** Roles */
+            roles: components["schemas"]["UserRoleOptionOut"][];
+            scope: components["schemas"]["ScopeIO"];
+            /** Title */
+            title: string;
+            /** Username */
+            username: string;
+        };
+        /** UserInIn */
+        UserInIn: {
+            /** Email */
+            email: string;
+            /** First Name */
+            first_name: string;
+            /** Group Ids */
+            group_ids: number[];
+            /** Is Active */
+            is_active: boolean;
+            /** Is Staff */
+            is_staff: boolean;
+            /** Is Superuser */
+            is_superuser: boolean;
+            /** Last Name */
+            last_name: string;
+            /** Permission Ids */
+            permission_ids: number[];
+            scope: components["schemas"]["ScopeIO"];
+            /** Username */
+            username: string;
+        };
+        /** UserListOut */
+        UserListOut: {
+            /** Can Add */
+            can_add: boolean;
+            /** Page */
+            page: number;
+            /** Pages */
+            pages: number;
+            /** Q */
+            q: string;
+            /** Rows */
+            rows: components["schemas"]["UserRowOut"][];
+            /** Total */
+            total: number;
+        };
+        /** UserOkOut */
+        UserOkOut: {
+            /** Ok */
+            ok: boolean;
+        };
         /** UserOut */
         UserOut: {
             /** First Name */
@@ -8530,6 +11416,47 @@ export interface components {
             perms: string[];
             /** Username */
             username: string;
+        };
+        /** UserRoleOptionOut */
+        UserRoleOptionOut: {
+            /** Id */
+            id: number;
+            /** Label */
+            label: string;
+            /** Name */
+            name: string;
+            /** Permission Ids */
+            permission_ids: number[];
+        };
+        /** UserRowOut */
+        UserRowOut: {
+            /** Id */
+            id: number;
+            /** Is Active */
+            is_active: boolean;
+            /** Last Login */
+            last_login: string;
+            /** Name */
+            name: string;
+            /** Roles */
+            roles: string[];
+            /** Username */
+            username: string;
+        };
+        /** UserSaveOut */
+        UserSaveOut: {
+            /** Field Errors */
+            field_errors: {
+                [key: string]: string[];
+            };
+            /** Form Errors */
+            form_errors: string[];
+            /** Id */
+            id: number | null;
+            /** Ok */
+            ok: boolean;
+            /** Temp Password */
+            temp_password: string | null;
         };
         /** WaitingOut */
         WaitingOut: {
@@ -8569,6 +11496,327 @@ export interface components {
             /** Value */
             value: string;
         };
+        /** WorkspaceAskIn */
+        WorkspaceAskIn: {
+            /** Q */
+            q: string;
+        };
+        /** WorkspaceAskOut */
+        WorkspaceAskOut: {
+            chat: components["schemas"]["WorkspaceChatOut"];
+            /** Table Changed */
+            table_changed: boolean;
+            /** Title Changed */
+            title_changed: boolean;
+            /** Zero Rows */
+            zero_rows: boolean;
+        };
+        /** WorkspaceCellOut */
+        WorkspaceCellOut: {
+            /** After Number */
+            after_number: boolean;
+            /** Label */
+            label: string;
+            /** Numeric */
+            numeric: boolean;
+            /** Text */
+            text: string;
+        };
+        /** WorkspaceChartData */
+        WorkspaceChartData: {
+            /** Hrefs */
+            hrefs: string[];
+            /** Kind */
+            kind: string;
+            /** Labels */
+            labels: string[];
+            /** Money */
+            money: boolean;
+            /** Percent */
+            percent: boolean;
+            /** Series */
+            series: components["schemas"]["WorkspaceChartSeriesOut"][];
+            /** Value Label */
+            value_label: string;
+            /** Values */
+            values: (number | null)[];
+        };
+        /** WorkspaceChartLineOut */
+        WorkspaceChartLineOut: {
+            /** Cells */
+            cells: string[];
+            /** Label */
+            label: string;
+        };
+        /** WorkspaceChartOut */
+        WorkspaceChartOut: {
+            /** Category */
+            category: string;
+            chart: components["schemas"]["WorkspaceChartData"] | null;
+            /** Has Chart */
+            has_chart: boolean;
+            /** Heads */
+            heads: string[];
+            /** Lines */
+            lines: components["schemas"]["WorkspaceChartLineOut"][];
+            /** Status Line */
+            status_line: string;
+        };
+        /** WorkspaceChartSeriesOut */
+        WorkspaceChartSeriesOut: {
+            /** Label */
+            label: string;
+            /** Values */
+            values: (number | null)[];
+        };
+        /** WorkspaceChatOut */
+        WorkspaceChatOut: {
+            /** Can Undo */
+            can_undo: boolean;
+            /** Chips */
+            chips: components["schemas"]["WorkspaceChipOut"][];
+            /** Messages */
+            messages: components["schemas"]["WorkspaceMessageOut"][];
+            /** Sql */
+            sql: string;
+            /** Verified */
+            verified: boolean;
+            /** Verify Id */
+            verify_id: number | null;
+            /** Version Count */
+            version_count: number;
+        };
+        /** WorkspaceChipOut */
+        WorkspaceChipOut: {
+            /** Label */
+            label: string;
+            /** Text */
+            text: string;
+        };
+        /** WorkspaceCloseIn */
+        WorkspaceCloseIn: {
+            /** Current */
+            current?: number | null;
+        };
+        /** WorkspaceCloseOut */
+        WorkspaceCloseOut: {
+            /** Next Id */
+            next_id: number | null;
+            /** Text */
+            text: string;
+        };
+        /** WorkspaceColumnOut */
+        WorkspaceColumnOut: {
+            /** Label */
+            label: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * WorkspaceCopyOut
+         * @description The copy of every row: tab-separated text with the header line first, one line per row.
+         */
+        WorkspaceCopyOut: {
+            /** Cut */
+            cut: boolean;
+            /** Rows */
+            rows: number;
+            /** Text */
+            text: string;
+        };
+        /** WorkspaceFilterOut */
+        WorkspaceFilterOut: {
+            /** Column */
+            column: string;
+            /** Op */
+            op: string;
+            /** Value */
+            value: string;
+        };
+        /** WorkspaceHeaderOut */
+        WorkspaceHeaderOut: {
+            /** After Number */
+            after_number: boolean;
+            /** Label */
+            label: string;
+            /** Name */
+            name: string;
+            /** Numeric */
+            numeric: boolean;
+            /** Sort Dir */
+            sort_dir: string;
+            /** Sortable */
+            sortable: boolean;
+        };
+        /** WorkspaceListOut */
+        WorkspaceListOut: {
+            /** Max Tabs */
+            max_tabs: number;
+            /** Newest Id */
+            newest_id: number | null;
+            /** Tabs */
+            tabs: components["schemas"]["WorkspaceTabRowOut"][];
+        };
+        /** WorkspaceMessageOut */
+        WorkspaceMessageOut: {
+            /** Role */
+            role: string;
+            /** Text */
+            text: string;
+        };
+        /**
+         * WorkspacePaneOut
+         * @description The table pane: PaneData field for field, plus the effective spec the address means.
+         */
+        WorkspacePaneOut: {
+            /** Column Options */
+            column_options: components["schemas"]["WorkspaceColumnOut"][];
+            /** Conditions */
+            conditions: string[];
+            /** Controls */
+            controls: boolean;
+            /** Cut */
+            cut: boolean;
+            /** Empty Note */
+            empty_note: string;
+            /** Filters */
+            filters: string[];
+            /** First */
+            first: number;
+            /** Group Label */
+            group_label: string;
+            /** Has Chart */
+            has_chart: boolean;
+            /** Has Next */
+            has_next: boolean;
+            /** Has Prev */
+            has_prev: boolean;
+            /** Headers */
+            headers: components["schemas"]["WorkspaceHeaderOut"][];
+            /** Last */
+            last: number;
+            /** Page */
+            page: number;
+            /** Paging */
+            paging: boolean;
+            /** Rows */
+            rows: components["schemas"]["WorkspaceCellOut"][][];
+            /** Sections */
+            sections: components["schemas"]["WorkspaceSectionOut"][];
+            spec: components["schemas"]["WorkspaceSpecOut"];
+            /** Status Line */
+            status_line: string;
+            /** Total */
+            total: number | null;
+            /** Unit */
+            unit: string;
+            /** Unusable */
+            unusable: number;
+        };
+        /**
+         * WorkspacePrintOut
+         * @description The print page of a tab or a saved table: the title as text, the filters in words, the headers and the rows.
+         */
+        WorkspacePrintOut: {
+            /** Count */
+            count: number;
+            /** Cut */
+            cut: boolean;
+            /** Headers */
+            headers: string[];
+            /** Lines */
+            lines: string[];
+            /** Rows */
+            rows: components["schemas"]["WorkspaceCellOut"][][];
+            /** Title */
+            title: string;
+            /** Today */
+            today: string;
+        };
+        /** WorkspaceRenameIn */
+        WorkspaceRenameIn: {
+            /** Title */
+            title: string;
+        };
+        /** WorkspaceSaveIn */
+        WorkspaceSaveIn: {
+            /**
+             * Cols
+             * @default []
+             */
+            cols: string[];
+            /**
+             * F
+             * @default []
+             */
+            f: string[];
+            /** Group */
+            group?: string | null;
+            /** Name */
+            name: string;
+            /** Page */
+            page?: string | null;
+            /**
+             * Sort
+             * @default []
+             */
+            sort: string[];
+            /**
+             * Visibility
+             * @default shared
+             */
+            visibility: string;
+        };
+        /** WorkspaceSectionOut */
+        WorkspaceSectionOut: {
+            /** Count */
+            count: number | null;
+            /** Empty */
+            empty: boolean;
+            /** Rows */
+            rows: components["schemas"]["WorkspaceCellOut"][][];
+            /** Title */
+            title: string;
+        };
+        /** WorkspaceSortOut */
+        WorkspaceSortOut: {
+            /** Column */
+            column: string;
+            /** Dir */
+            dir: string;
+        };
+        /** WorkspaceSpecOut */
+        WorkspaceSpecOut: {
+            /** Columns */
+            columns: string[];
+            /** Filters */
+            filters: components["schemas"]["WorkspaceFilterOut"][];
+            /** Group */
+            group: string;
+            /** Sort */
+            sort: components["schemas"]["WorkspaceSortOut"][];
+        };
+        /** WorkspaceTabOut */
+        WorkspaceTabOut: {
+            chat: components["schemas"]["WorkspaceChatOut"];
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+        };
+        /** WorkspaceTabRowOut */
+        WorkspaceTabRowOut: {
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+        };
+        /** WorkspaceUndoOut */
+        WorkspaceUndoOut: {
+            chat: components["schemas"]["WorkspaceChatOut"];
+            /** Table Changed */
+            table_changed: boolean;
+        };
     };
     responses: never;
     parameters: never;
@@ -8578,6 +11826,2021 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    api_admin_assistant_example_form: {
+        parameters: {
+            query?: {
+                pk?: number | null;
+                source?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExampleFormOut"];
+                };
+            };
+        };
+    };
+    api_admin_assistant_example_save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExampleSaveIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExampleSaveOut"];
+                };
+            };
+        };
+    };
+    api_admin_assistant_settings_page: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantSettingsFormOut"];
+                };
+            };
+        };
+    };
+    api_admin_assistant_settings_save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantValuesIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantSaveOut"];
+                };
+            };
+        };
+    };
+    api_admin_assistant_settings_test: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantValuesIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantConnectionOut"];
+                };
+            };
+        };
+    };
+    api_admin_checklists_templates_list: {
+        parameters: {
+            query?: {
+                kind?: string;
+                active?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateListOut"];
+                };
+            };
+        };
+    };
+    api_admin_checklists_template_add: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateValuesIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateSaveOut"];
+                };
+            };
+        };
+    };
+    api_admin_checklists_templates_form: {
+        parameters: {
+            query?: {
+                pk?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateFormOut"];
+                };
+            };
+        };
+    };
+    api_admin_checklists_template_edit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateValuesIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateSaveOut"];
+                };
+            };
+        };
+    };
+    api_admin_checklists_template_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateOkOut"];
+                };
+            };
+        };
+    };
+    api_admin_company_company_form: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyFormOut"];
+                };
+            };
+        };
+    };
+    api_admin_company_company_save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Logo */
+                    logo?: string | null;
+                    /**
+                     * Logo Clear
+                     * @default false
+                     */
+                    logo_clear?: boolean;
+                    /** Values Json */
+                    values_json: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanySaveOut"];
+                };
+            };
+        };
+    };
+    api_admin_mcp_token_issue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["McpTokenIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpIssuedOut"];
+                };
+            };
+        };
+    };
+    api_admin_mcp_token_form: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpTokenFormOut"];
+                };
+            };
+        };
+    };
+    api_admin_order_templates_templates_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderTemplateListOut"];
+                };
+            };
+        };
+    };
+    api_admin_order_templates_template_page: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderTemplateEditorPageOut"];
+                };
+            };
+        };
+    };
+    api_admin_order_templates_template_download_file: {
+        parameters: {
+            query?: {
+                which?: string;
+            };
+            header?: never;
+            path: {
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_admin_order_templates_template_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_admin_order_templates_template_reset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderTemplateSaveOut"];
+                };
+            };
+        };
+    };
+    api_admin_order_templates_template_save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderTemplateSaveOut"];
+                };
+            };
+        };
+    };
+    api_admin_order_templates_template_upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** File */
+                    file?: string | null;
+                    /**
+                     * Show Letterhead
+                     * @default
+                     */
+                    show_letterhead?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderTemplateSaveOut"];
+                };
+            };
+        };
+    };
+    api_admin_panel_admin_home: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminHomeOut"];
+                };
+            };
+        };
+    };
+    api_admin_panel_admin_list: {
+        parameters: {
+            query?: {
+                q?: string;
+                page?: number;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminListOut"];
+                };
+            };
+        };
+    };
+    api_admin_panel_admin_add: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminValuesIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSaveOut"];
+                };
+            };
+        };
+    };
+    api_admin_panel_admin_form: {
+        parameters: {
+            query?: {
+                pk?: number | null;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminFormOut"];
+                };
+            };
+        };
+    };
+    api_admin_panel_admin_edit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminValuesIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSaveOut"];
+                };
+            };
+        };
+    };
+    api_admin_panel_admin_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminOkOut"];
+                };
+            };
+        };
+    };
+    api_admin_reference_reference_list: {
+        parameters: {
+            query?: {
+                q?: string;
+                active?: string;
+            };
+            header?: never;
+            path: {
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefListOut"];
+                };
+            };
+        };
+    };
+    api_admin_reference_reference_add: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefSaveIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefSaveOut"];
+                };
+            };
+        };
+    };
+    api_admin_reference_reference_edit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefSaveIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefSaveOut"];
+                };
+            };
+        };
+    };
+    api_admin_reference_reference_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefDeleteOut"];
+                };
+            };
+        };
+    };
+    api_admin_review_review_page: {
+        parameters: {
+            query?: {
+                q?: string;
+                page?: number;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewListOut"];
+                };
+            };
+        };
+    };
+    api_admin_review_review_action: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewActionIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewActionResultOut"];
+                };
+            };
+        };
+    };
+    api_admin_review_review_export: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewExportIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_admin_roles_roles_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleListOut"];
+                };
+            };
+        };
+    };
+    api_admin_roles_role_add: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleSaveIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleSaveOut"];
+                };
+            };
+        };
+    };
+    api_admin_roles_roles_form: {
+        parameters: {
+            query?: {
+                pk?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleFormOut"];
+                };
+            };
+        };
+    };
+    api_admin_roles_role_edit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleSaveIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleSaveOut"];
+                };
+            };
+        };
+    };
+    api_admin_roles_role_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleOkOut"];
+                };
+            };
+        };
+    };
+    api_admin_users_users_list: {
+        parameters: {
+            query?: {
+                q?: string;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserListOut"];
+                };
+            };
+        };
+    };
+    api_admin_users_user_add: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserInIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserSaveOut"];
+                };
+            };
+        };
+    };
+    api_admin_users_users_form: {
+        parameters: {
+            query?: {
+                pk?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserFormOut"];
+                };
+            };
+        };
+    };
+    api_admin_users_user_edit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserInIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserSaveOut"];
+                };
+            };
+        };
+    };
+    api_admin_users_user_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserOkOut"];
+                };
+            };
+        };
+    };
+    api_admin_users_user_password: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasswordResetOut"];
+                };
+            };
+        };
+    };
+    api_apply_apply_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplyOut"];
+                };
+            };
+        };
+    };
+    api_apply_apply_draft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Answers */
+                    answers: {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_apply_apply_submit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Agreed Correct
+                     * @default
+                     */
+                    agreed_correct?: string;
+                    /** Answers */
+                    answers: string;
+                    /**
+                     * Consent
+                     * @default
+                     */
+                    consent?: string;
+                    /**
+                     * Notice Digest
+                     * @default
+                     */
+                    notice_digest?: string;
+                    /** Photo */
+                    photo?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplySubmitOut"];
+                };
+            };
+        };
+    };
+    api_assistant_ask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantAskIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantCardOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_assistant_pick: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantPickIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantCardOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_assistant_workspace_saved_list: {
+        parameters: {
+            query?: {
+                q?: string;
+                visibility?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedTableListOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_assistant_workspace_saved_table: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedTableOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_assistant_workspace_saved_copy: {
+        parameters: {
+            query?: {
+                page?: string | null;
+                sort?: string[] | null;
+                f?: string[] | null;
+                cols?: string[] | null;
+                group?: string | null;
+            };
+            header?: never;
+            path: {
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceCopyOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_assistant_workspace_saved_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedDeleteOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_assistant_workspace_saved_excel: {
+        parameters: {
+            query?: {
+                page?: string | null;
+                sort?: string[] | null;
+                f?: string[] | null;
+                cols?: string[] | null;
+                group?: string | null;
+            };
+            header?: never;
+            path: {
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_assistant_workspace_saved_print: {
+        parameters: {
+            query?: {
+                page?: string | null;
+                sort?: string[] | null;
+                f?: string[] | null;
+                cols?: string[] | null;
+                group?: string | null;
+            };
+            header?: never;
+            path: {
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspacePrintOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_assistant_workspace_saved_table_pane: {
+        parameters: {
+            query?: {
+                page?: string | null;
+                sort?: string[] | null;
+                f?: string[] | null;
+                cols?: string[] | null;
+                group?: string | null;
+            };
+            header?: never;
+            path: {
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspacePaneOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_assistant_verify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantVerifyIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantVerifyOut"];
+                };
+            };
+        };
+    };
+    api_assistant_workspace_workspace_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceListOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_assistant_workspace_workspace_new: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceTabRowOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_assistant_workspace_workspace_from_question: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                question_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceTabRowOut"];
+                };
+            };
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceTabRowOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_assistant_workspace_workspace_tab: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceTabOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_assistant_workspace_workspace_ask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkspaceAskIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceAskOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_assistant_workspace_workspace_chart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceChartOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_assistant_workspace_workspace_close: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkspaceCloseIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceCloseOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_assistant_workspace_workspace_copy: {
+        parameters: {
+            query?: {
+                page?: string | null;
+                sort?: string[] | null;
+                f?: string[] | null;
+                cols?: string[] | null;
+                group?: string | null;
+            };
+            header?: never;
+            path: {
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceCopyOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_assistant_workspace_workspace_excel: {
+        parameters: {
+            query?: {
+                page?: string | null;
+                sort?: string[] | null;
+                f?: string[] | null;
+                cols?: string[] | null;
+                group?: string | null;
+            };
+            header?: never;
+            path: {
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_assistant_workspace_workspace_print: {
+        parameters: {
+            query?: {
+                page?: string | null;
+                sort?: string[] | null;
+                f?: string[] | null;
+                cols?: string[] | null;
+                group?: string | null;
+            };
+            header?: never;
+            path: {
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspacePrintOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_assistant_workspace_workspace_rename: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkspaceRenameIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceTabRowOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_assistant_workspace_workspace_save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkspaceSaveIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedTableOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_assistant_workspace_workspace_table: {
+        parameters: {
+            query?: {
+                page?: string | null;
+                sort?: string[] | null;
+                f?: string[] | null;
+                cols?: string[] | null;
+                group?: string | null;
+            };
+            header?: never;
+            path: {
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspacePaneOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_assistant_workspace_workspace_undo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceUndoOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     api_attention_attention_box: {
         parameters: {
             query?: never;
@@ -12783,6 +18046,509 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SlotWriteResultOut"];
+                };
+            };
+        };
+    };
+    api_staff_import_staff_import_recent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffImportRecentOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    api_staff_import_staff_import_template: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    api_staff_import_staff_import_upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** File */
+                    file?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffImportUploadOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    api_staff_import_staff_import_map: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffImportMapOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffImportConflictOut"];
+                };
+            };
+        };
+    };
+    api_staff_import_staff_import_map_save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffImportMapIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffImportSaveOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffImportConflictOut"];
+                };
+            };
+        };
+    };
+    api_staff_import_staff_import_map_ai: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffImportAiOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffImportConflictOut"];
+                };
+            };
+        };
+    };
+    api_staff_import_staff_import_map_reread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffImportRereadIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffImportRereadOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffImportConflictOut"];
+                };
+            };
+        };
+    };
+    api_staff_import_staff_import_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffImportPreviewOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffImportConflictOut"];
+                };
+            };
+        };
+    };
+    api_staff_import_staff_import_rejected: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffImportConflictOut"];
+                };
+            };
+        };
+    };
+    api_staff_import_staff_import_result: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffImportResultOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffImportConflictOut"];
+                };
+            };
+        };
+    };
+    api_staff_import_staff_import_run: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffImportRunIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffImportRunOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffImportConflictOut"];
                 };
             };
         };

@@ -5,6 +5,11 @@ import type { components } from "../../../api/schema";
 // ECharts cannot read oklch() colours, so the palettes are hex constants, one set per theme.
 
 export type ChartOut = components["schemas"]["ReportChartOut"];
+// The part of a chart the drawing reads: a report chart and a workspace chart both fit it (the rows are not needed).
+export type ChartData = Pick<
+  ChartOut,
+  "kind" | "labels" | "values" | "money" | "percent" | "value_label" | "series" | "hrefs"
+>;
 export type ChartTheme = "light" | "dark";
 
 export interface ChartPalette {
@@ -121,14 +126,20 @@ export interface ChartOption {
 }
 
 // The ECharts option of one chart, for the given theme.
-export function buildOption(chart: ChartOut, theme: ChartTheme): ChartOption {
+// `motion.reduced` (the prefers-reduced-motion preference, read by the caller) turns the animation off; otherwise it lasts
+// 300 ms at most (spec 9.6).
+export function buildOption(
+  chart: ChartData,
+  theme: ChartTheme,
+  motion?: { reduced: boolean },
+): ChartOption {
   const t = THEMES[theme];
   const fmt = formatterFor(chart);
   const labels = chart.labels.map((l) => String(l));
   const base = {
     backgroundColor: "transparent",
-    animation: true,
-    animationDuration: 600,
+    animation: !motion?.reduced,
+    animationDuration: 300,
     color: t.series,
     textStyle: { color: t.text },
     toolbox: { right: 0, feature: { saveAsImage: {} } },

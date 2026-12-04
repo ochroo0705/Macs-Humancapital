@@ -1,0 +1,818 @@
+/* Product mockups for /welcome. Colours are the app's real values (navy, seal red, greys), not the page palette.
+   The frame is a size container: text and spacing scale with its width, with a floor of 11px for legibility and a
+   cap (clamp max) so the largest frames, the 760px showcase column, do not blow the type up. */
+
+.mock-frame {
+  container-type: inline-size;
+  width: 100%;
+  border: 1px solid #d5dcdf;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #ffffff;
+  box-shadow: 0 10px 30px rgba(44, 62, 80, 0.14);
+  color: #2c3e50;
+  text-align: left;
+}
+
+.mock-frame-chrome {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  background: #f4f6f7;
+  border-bottom: 1px solid #ecf0f1;
+  min-width: 0;
+}
+
+.mock-dot {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #bdc6c8;
+}
+
+.mock-frame-title {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  margin-inline-start: 6px;
+  font-size: clamp(11px, 2.8cqi, 16px);
+  color: #5f6b6d;
+}
+
+.mock-frame-body {
+  padding: max(8px, 3.5cqi);
+}
+
+.mock-orders {
+  position: relative;
+  min-height: 150px;
+  font-size: clamp(11px, 2.9cqi, 20px);
+  line-height: 1.35;
+}
+
+.mock-orders-register {
+  min-width: 0;
+}
+
+.mock-orders-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 0.6em;
+}
+
+.mock-orders-title {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 1.25em;
+  font-weight: 600;
+}
+
+.mock-orders-new {
+  flex: 0 0 auto;
+  padding: 0.2em 0.7em;
+  border-radius: 5px;
+  background: #c0392b;
+  color: #ffffff;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.mock-orders-row {
+  display: grid;
+  grid-template-columns: 0.6fr 1.3fr 1.3fr 1.3fr;
+  gap: 0.5em;
+  align-items: center;
+  padding: 0.45em 0.5em;
+  border-bottom: 1px solid #ecf0f1;
+}
+
+.mock-orders-row > span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.mock-orders-row--header {
+  background: #f4f6f7;
+  color: #5f6b6d;
+  border-radius: 4px;
+  border-bottom: 0;
+}
+
+.mock-orders-row--selected {
+  background: #e6ecf1;
+}
+
+.mock-orders-preview {
+  position: absolute;
+  top: 56%;
+  right: 0;
+  width: 54%;
+  background: #ffffff;
+  border: 1px solid #d5dcdf;
+  border-right: 0;
+  border-radius: 8px 0 0 8px;
+  box-shadow: -8px 10px 24px rgba(44, 62, 80, 0.18);
+  padding: 0.5em 0.6em 0.7em;
+}
+
+.mock-orders-preview-head {
+  margin-bottom: 0.4em;
+  font-weight: 600;
+  color: #5f6b6d;
+}
+
+.mock-orders-sheet {
+  position: relative;
+  display: grid;
+  gap: 0.45em;
+  padding: 0.6em 0.5em;
+  border: 1px solid #ecf0f1;
+  border-radius: 4px;
+}
+
+.mock-orders-sheet-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+
+.mock-orders-line {
+  display: block;
+  height: 5px;
+  border-radius: 3px;
+  background: #e6ecf1;
+}
+
+.mock-orders-line--short {
+  width: 60%;
+}
+
+.mock-orders-seal {
+  position: absolute;
+  right: 0.5em;
+  bottom: 0.5em;
+  display: grid;
+  place-items: center;
+  width: 1.9em;
+  height: 1.9em;
+  border: 2px solid #c0392b;
+  border-radius: 50%;
+  color: #c0392b;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* Status chips: green is approved, amber is pending. In the selected row the two chips share one grid cell. */
+.mock-chip-cell {
+  display: grid;
+}
+
+.mock-chip-cell > .mock-chip {
+  grid-area: 1 / 1;
+}
+
+.mock-chip-cell {
+  min-width: 0;
+}
+
+.mock-chip {
+  justify-self: start;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 0.1em 0.6em;
+  border-radius: 999px;
+  font-size: 0.9em;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mock-chip--approved {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.mock-chip--pending {
+  background: #fffbeb;
+  color: #92400e;
+}
+
+/* The cell's status shows one chip and hides the other. The hero's scripted scene overrides this with inline
+   opacity until the visitor first touches the screen. */
+.mock-chip-cell[data-status="approved"] .mock-chip--pending,
+.mock-chip-cell[data-status="pending"] .mock-chip--approved {
+  opacity: 0;
+}
+
+/* Interactive hero demo (class --live is set after the first click). Transitions are only on from then on, so they
+   never fight the scripted scene's per-frame inline values. */
+.mock-orders--live .mock-chip {
+  transition: opacity 0.3s ease-out;
+}
+
+.mock-orders--live .mock-orders-seal {
+  transition: opacity 0.25s ease-out, transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.mock-orders-seal--waiting {
+  opacity: 0;
+  transform: scale(1.9) rotate(-14deg);
+}
+
+.mock-orders-new--button {
+  border: 0;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease-out, transform 0.15s ease-out;
+}
+
+.mock-orders-new--button:hover {
+  background: #a93226;
+}
+
+.mock-orders-new--button:active {
+  transform: scale(0.96);
+}
+
+.mock-orders-new--button:focus-visible {
+  outline: 2px solid #2c3e50;
+  outline-offset: 2px;
+}
+
+/* A soft ring that invites the first click. Two pulses, then it stops. */
+.mock-orders:not(.mock-orders--live) .mock-orders-new--button {
+  animation: mock-nudge 1.6s ease-out 3.2s 2;
+}
+
+@keyframes mock-nudge {
+  0% {
+    box-shadow: 0 0 0 0 rgba(192, 57, 43, 0.55);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 0.7em rgba(192, 57, 43, 0);
+  }
+}
+
+.mock-orders-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 0.6em;
+  align-items: end;
+  margin-bottom: 0.6em;
+  padding: 0.6em;
+  border: 1px solid #d5dcdf;
+  border-radius: 6px;
+  background: #f4f6f7;
+  animation: mock-form-in 0.25s ease-out;
+}
+
+.mock-orders-field {
+  display: grid;
+  gap: 0.2em;
+  min-width: 0;
+  color: #5f6b6d;
+  font-size: 0.85em;
+}
+
+.mock-orders-field select {
+  min-width: 0;
+  padding: 0.3em 0.4em;
+  border: 1px solid #bdc6c8;
+  border-radius: 5px;
+  background: #ffffff;
+  color: #2c3e50;
+  font: inherit;
+  font-size: 1.1em;
+}
+
+.mock-orders-submit {
+  padding-block: 0.4em;
+}
+
+@keyframes mock-form-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+.mock-orders-row--new {
+  animation: mock-row-in 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes mock-row-in {
+  from {
+    opacity: 0;
+    transform: translateX(-14px);
+    background: #fffbeb;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mock-orders:not(.mock-orders--live) .mock-orders-new--button,
+  .mock-orders-form,
+  .mock-orders-row--new {
+    animation: none;
+  }
+
+  .mock-orders--live .mock-chip,
+  .mock-orders--live .mock-orders-seal {
+    transition: none;
+  }
+}
+
+@container (max-width: 480px) {
+  /* A phone: the buttons and selects reach a 44px touch target. */
+  .mock-orders-new--button,
+  .mock-orders-field select {
+    min-height: 44px;
+  }
+
+  .mock-orders-form {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .mock-orders-submit {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Narrow frames (phones): the preview stops overlaying the register and sits below it, so no row is hidden. */
+@container (max-width: 480px) {
+  .mock-orders-preview {
+    position: static;
+    width: auto;
+    margin-top: 0.8em;
+    border: 1px solid #d5dcdf;
+    border-radius: 8px;
+    box-shadow: 0 6px 16px rgba(44, 62, 80, 0.14);
+  }
+}
+
+/* Leave calendar: a 21-day track per person. Bars are placed with left/width percentages set inline. */
+.mock-leave {
+  font-size: clamp(11px, 2.9cqi, 20px);
+  line-height: 1.35;
+}
+
+.mock-leave-title {
+  margin-bottom: 0.6em;
+  font-size: 1.25em;
+  font-weight: 600;
+}
+
+.mock-leave-row {
+  display: grid;
+  grid-template-columns: 26% minmax(0, 1fr);
+  gap: 0.6em;
+  align-items: center;
+  margin-bottom: 0.4em;
+}
+
+.mock-leave-row--head {
+  margin-bottom: 0.3em;
+  color: #5f6b6d;
+}
+
+.mock-leave-name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.mock-leave-days,
+.mock-leave-cells {
+  display: grid;
+  grid-template-columns: repeat(21, minmax(0, 1fr));
+}
+
+.mock-leave-days {
+  text-align: center;
+  font-size: clamp(11px, 2.6cqi, 18px);
+  line-height: 1.6;
+}
+
+.mock-leave-day--weekend {
+  background: #f4f6f7;
+  border-radius: 3px;
+}
+
+.mock-leave-track {
+  position: relative;
+  height: 1.8em;
+  border: 1px solid #ecf0f1;
+  border-radius: 5px;
+  background: #ffffff;
+}
+
+.mock-leave-cells {
+  position: absolute;
+  inset: 0;
+}
+
+.mock-leave-cell {
+  border-left: 1px solid #ecf0f1;
+}
+
+.mock-leave-cell--weekend {
+  background: #f4f6f7;
+}
+
+.mock-leave-bar {
+  position: absolute;
+  top: 18%;
+  bottom: 18%;
+  box-sizing: border-box;
+  border: 1px solid;
+  border-radius: 4px;
+}
+
+.mock-leave-bar--annual {
+  background: #e0f2fe;
+  border-color: #0c4a6e;
+}
+
+.mock-leave-bar--other {
+  background: #fffbeb;
+  border-color: #92400e;
+}
+
+.mock-leave-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4em 1em;
+  margin-top: 0.7em;
+  color: #5f6b6d;
+  font-size: clamp(11px, 2.6cqi, 18px);
+}
+
+.mock-leave-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+}
+
+.mock-leave-swatch {
+  display: inline-block;
+  width: 1em;
+  height: 0.7em;
+  border: 1px solid;
+  border-radius: 3px;
+}
+
+.mock-leave-swatch--annual {
+  background: #e0f2fe;
+  border-color: #0c4a6e;
+}
+
+.mock-leave-swatch--other {
+  background: #fffbeb;
+  border-color: #92400e;
+}
+
+/* Narrow frames (phones): the name sits above its track and the calendar keeps a readable width, 21 days at 20 px
+   each, and scrolls sideways inside the frame (the real calendar scrolls the same way). */
+@container (max-width: 480px) {
+  .mock-leave {
+    overflow-x: auto;
+  }
+
+  .mock-leave-row,
+  .mock-leave-row--head {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.2em;
+    min-width: 440px;
+  }
+}
+
+/* Today: four attention cards (caution colours of the Анхаарах box) and the "away today" chips. */
+.mock-today {
+  font-size: clamp(11px, 2.9cqi, 20px);
+  line-height: 1.35;
+}
+
+.mock-today-title {
+  margin-bottom: 0.6em;
+  font-size: 1.25em;
+  font-weight: 600;
+}
+
+.mock-today-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6em;
+}
+
+.mock-today-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2em;
+  min-width: 0;
+  padding: 0.6em 0.7em;
+  background: #fffbeb;
+  border: 1px solid #ecf0f1;
+  border-left: 4px solid #f7c948;
+  border-radius: 6px;
+}
+
+.mock-today-count {
+  font-size: 2em;
+  font-weight: 700;
+  line-height: 1;
+  color: #92400e;
+}
+
+.mock-today-label {
+  color: #5f6b6d;
+  overflow-wrap: anywhere;
+}
+
+.mock-today-away {
+  margin-top: 0.9em;
+}
+
+.mock-today-away-label {
+  display: block;
+  margin-bottom: 0.4em;
+  color: #5f6b6d;
+  font-weight: 600;
+}
+
+.mock-today-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4em;
+}
+
+.mock-today-chip {
+  padding: 0.2em 0.7em;
+  border-radius: 999px;
+  background: #e0f2fe;
+  color: #0c4a6e;
+  white-space: nowrap;
+}
+
+/* AI assistant: a chat with the user's question bubble and an answer panel holding a table. */
+.mock-assistant {
+  display: grid;
+  gap: 0.8em;
+  font-size: clamp(11px, 2.9cqi, 20px);
+  line-height: 1.35;
+}
+
+.mock-assistant-turn {
+  display: grid;
+  gap: 0.3em;
+  min-width: 0;
+}
+
+.mock-assistant-turn--user {
+  justify-items: end;
+}
+
+.mock-assistant-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6em;
+}
+
+/* Invisible unless the showcase timeline fades it in; it adds no height, it sits on the name's line. */
+.mock-assistant-thinking {
+  color: #5f6b6d;
+  font-size: 0.85em;
+  opacity: 0;
+}
+
+.mock-assistant-who {
+  color: #5f6b6d;
+  font-size: 0.9em;
+  font-weight: 600;
+}
+
+.mock-assistant-bubble {
+  max-width: 88%;
+  margin: 0;
+  padding: 0.5em 0.75em;
+  border-radius: 10px 10px 2px 10px;
+  background: #2c3e50;
+  color: #ffffff;
+  overflow-wrap: anywhere;
+}
+
+.mock-assistant-answer {
+  min-width: 0;
+  padding: 0.6em 0.7em;
+  border: 1px solid #ecf0f1;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.mock-assistant-caption {
+  margin: 0 0 0.5em;
+  color: #5f6b6d;
+}
+
+.mock-assistant-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.mock-assistant-table th,
+.mock-assistant-table td {
+  padding: 0.35em 0.4em;
+  border-bottom: 1px solid #ecf0f1;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.mock-assistant-table th {
+  background: #f4f6f7;
+  color: #5f6b6d;
+  font-weight: 600;
+}
+
+.mock-assistant-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+/* Table and chart: stacked in a narrow mock, side by side once the mock is wide enough. */
+.mock-assistant-body {
+  display: grid;
+  gap: 0.7em;
+  align-items: end;
+}
+
+@container (min-width: 400px) {
+  .mock-assistant-body {
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    gap: 1em;
+  }
+
+  /* Side by side the table sizes its columns to what is in them and keeps each row on one line, so the answer is as
+     short as the chart is. The narrow stacked layout keeps equal columns that wrap. */
+  .mock-assistant-table {
+    table-layout: auto;
+  }
+
+  .mock-assistant-table th,
+  .mock-assistant-table td {
+    padding-inline: 0.5em;
+    white-space: nowrap;
+  }
+}
+
+.mock-assistant-chart {
+  margin: 0;
+  min-width: 0;
+}
+
+.mock-assistant-chart-caption {
+  margin-bottom: 0.25em;
+  color: #5f6b6d;
+  font-size: 0.85em;
+  font-weight: 600;
+}
+
+.mock-assistant-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 9em;
+}
+
+.mock-assistant-axis {
+  stroke: #d5dcdf;
+  stroke-width: 1;
+}
+
+.mock-assistant-bar {
+  fill: #34495e;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+
+.mock-assistant-value,
+.mock-assistant-label {
+  fill: #5f6b6d;
+  font-size: 9px;
+}
+
+.mock-assistant-value {
+  fill: #2c3e50;
+  font-weight: 700;
+}
+
+/* Reports mock (journey scene 3). Sizes follow the frame width like the other mocks. */
+.mock-reports {
+  display: grid;
+  gap: 0.8em;
+  font-size: clamp(11px, 2.9cqi, 20px);
+  line-height: 1.35;
+}
+
+.mock-reports-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8em;
+}
+
+.mock-reports-title {
+  margin: 0;
+  font-size: 1.1em;
+  font-weight: 600;
+}
+
+.mock-reports-period {
+  padding: 0.15em 0.7em;
+  border-radius: 999px;
+  background: #f4f6f7;
+  color: #5f6b6d;
+  font-size: 0.9em;
+}
+
+.mock-reports-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.mock-reports-table th,
+.mock-reports-table td {
+  padding: 0.4em 0.5em;
+  border-bottom: 1px solid #ecf0f1;
+  text-align: left;
+}
+
+.mock-reports-table th {
+  color: #5f6b6d;
+  font-weight: 600;
+}
+
+.mock-reports-table th:last-child,
+.mock-reports-table td:last-child {
+  text-align: right;
+}
+
+.mock-reports-total td {
+  border-bottom: none;
+  background: #f4f6f7;
+  font-weight: 700;
+}
+
+.mock-reports-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8em;
+  min-height: 2.6em;
+}
+
+.mock-reports-btn {
+  padding: 0.45em 1em;
+  border-radius: 8px;
+  background: #c0392b;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.mock-reports-file {
+  padding: 0.3em 0.8em;
+  border-radius: 8px;
+  background: #dcfce7;
+  color: #166534;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* The story's thread: Б. Саруул's row and her department are tinted, so the eye finds the same person in every scene. */
+.mock-assistant-table tr[data-focus="row"] > td,
+.mock-reports-table tr[data-focus="row"] > td {
+  background: #fdf0ee;
+}
+
+.mock-reports-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+}
+
+.mock-reports-check {
+  width: 1em;
+  height: 1em;
+  flex: none;
+}

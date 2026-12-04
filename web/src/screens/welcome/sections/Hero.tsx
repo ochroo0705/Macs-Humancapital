@@ -29,6 +29,9 @@ function TitleLine({ text }: { text: string }) {
 // Static by default. Motion runs only when canAnimate(); the content is never hidden by CSS.
 export function Hero() {
   const sectionRef = useRef<HTMLElement>(null);
+  // Set while the scripted scene exists. The first touch of the screen calls it: the scene is stopped and its inline
+  // values are cleared, so the visitor's own clicks take over from the same resting state.
+  const stopScene = useRef<(() => void) | null>(null);
 
   useGSAP(
     () => {
@@ -75,11 +78,16 @@ export function Hero() {
 
         // Live scene, three plays and then it rests on the approved state: the order is approved, its chip turns
         // green and the seal is stamped on the sheet. Every play ends in the same resting state as the static markup.
-        gsap
+        const scene = gsap
           .timeline({ delay: 2.2, repeat: 2, repeatDelay: 1.6, defaults: { ease: EASE }, onRepeat: showPending })
           .to(chipPending, { opacity: 0, y: -6, duration: 0.3 }, 0.6)
           .to(chipApproved, { opacity: 1, y: 0, duration: 0.3 }, 0.7)
           .to(seal, { opacity: 1, scale: 1, rotate: 0, duration: 0.5, ease: "back.out(2.4)" }, 0.9);
+        stopScene.current = () => {
+          stopScene.current = null;
+          scene.kill();
+          gsap.set([...chipPending, ...chipApproved, ...seal], { clearProps: "opacity,transform" });
+        };
       } catch {
         // If GSAP fails, drop the hidden states it may have set and leave the page static and visible.
         try {
@@ -110,10 +118,15 @@ export function Hero() {
               {copy.demoCta}
             </a>
           </div>
+          <p className="w-hero-hint">{copy.hero.tryHint}</p>
         </div>
         <div className="w-hero-product">
-          <div className="w-hero-frame">
-            <OrdersMock />
+          <div
+            className="w-hero-frame"
+            onPointerDownCapture={() => stopScene.current?.()}
+            onFocusCapture={() => stopScene.current?.()}
+          >
+            <OrdersMock interactive />
           </div>
         </div>
       </div>
