@@ -137,3 +137,34 @@ def test_list_query_count_fixed(superuser: User, django_assert_max_num_queries: 
     with django_assert_max_num_queries(6):
         out = list_users(superuser, page=1)
     assert len(out["rows"]) == 50
+
+
+def _link(login: User, superuser: User, given: str, family: str) -> Any:
+    from employees.models import ensure_ext
+    from leave.tests.conftest import make_employee
+
+    employee = make_employee(superuser, hired=datetime.date(2024, 3, 1))
+    employee.given_name, employee.family_name = given, family
+    employee.save(update_fields=["given_name", "family_name"])
+    ext = ensure_ext(employee)
+    ext.user = login
+    ext.save(update_fields=["user"])
+    return employee
+
+
+def test_name_is_the_linked_employees_current_name(superuser: User) -> None:
+    login = User.objects.create(username="linked_one", first_name="Ганбаатар", last_name="Нямын")
+    employee = _link(login, superuser, "Ганбаатар", "Нямын")
+    employee.given_name, employee.family_name = "Отгонбаяр", "Бямбын"  # HR renames the employee later
+    employee.save(update_fields=["given_name", "family_name"])
+    User.objects.create(username="unlinked_one", first_name="Сараа", last_name="Дорж")
+
+    rows = {row["username"]: row for row in list_users(superuser)["rows"]}
+    assert rows["linked_one"]["name"] == "Бямбын Отгонбаяр"
+    assert rows["unlinked_one"]["name"] == "Дорж Сараа"  # no employee: the account's own name
+
+
+def test_search_finds_a_login_by_the_employees_current_name(superuser: User) -> None:
+    login = User.objects.create(username="renamed_login", first_name="Old", last_name="Name")
+    _link(login, superuser, "Отгонбаяр", "Бямбын")
+    assert [r["username"] for r in list_users(superuser, q="отгонбаяр")["rows"]] == ["renamed_login"]

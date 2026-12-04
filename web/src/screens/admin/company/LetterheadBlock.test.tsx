@@ -84,7 +84,7 @@ describe("LetterheadBlock", () => {
     }
     render(<Holder />);
     fireEvent.change(screen.getByLabelText("Бланкны мөр"), { target: { value: "Шинэ мөр" } });
-    const paper = screen.getByRole("img", { name: "Бланкны урьдчилсан харагдац" });
+    const paper = screen.getByRole("img", { name: "Тушаалын дээд хэсгийн урьдчилсан харагдац" });
     expect(paper.textContent).toContain("Шинэ мөр");
   });
 
@@ -212,7 +212,7 @@ describe("LetterheadBlock", () => {
 
   it("gives the preview the page's measured header offset, not a fixed class", () => {
     render(<LetterheadBlock {...props()} />);
-    const preview = screen.getByRole("img", { name: "Бланкны урьдчилсан харагдац" }).closest("[style*='company-nav-top']");
+    const preview = screen.getByRole("img", { name: "Тушаалын дээд хэсгийн урьдчилсан харагдац" }).closest("[style*='company-nav-top']");
     expect(preview).not.toBeNull();
     expect(preview?.className).not.toMatch(/\blg:top-4\b/);
   });

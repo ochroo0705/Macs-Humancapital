@@ -23,7 +23,7 @@ from adminpanel.rights import NOT_FOUND_MESSAGE, can
 from adminpanel.service import SaveResult
 
 SINGLETON_PK = 1
-FORM_FIELDS = ("provider", "api_key", "model", "timeout")
+FORM_FIELDS = ("provider", "proxy_url", "api_key", "model", "timeout")
 MASK = "«…»"
 
 AssistantKind = Literal["choice", "password", "text", "number"]
@@ -154,6 +154,7 @@ def _instance(row: AssistantSettings | None) -> AssistantSettings:
     return AssistantSettings(
         pk=SINGLETON_PK,
         provider=settings.ASSISTANT_PROVIDER if settings.ASSISTANT_PROVIDER in dict(PROVIDER_CHOICES) else "",
+        proxy_url=settings.AI_PROXY_URL,
         api_key=settings.ASSISTANT_API_KEY,
         model=settings.ASSISTANT_MODEL,
         timeout=settings.ASSISTANT_TIMEOUT,
@@ -161,7 +162,7 @@ def _instance(row: AssistantSettings | None) -> AssistantSettings:
 
 
 def _form_data(values: dict[str, str]) -> dict[str, Any]:
-    """The POST-style data for the form: the four fields as typed text; names outside the form are ignored."""
+    """The POST-style data for the form: the form's fields as typed text; names outside the form are ignored."""
     return {name: "" if values.get(name) is None else str(values[name]) for name in FORM_FIELDS}
 
 

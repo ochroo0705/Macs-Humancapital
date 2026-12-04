@@ -40,9 +40,6 @@ export function RolesListPage() {
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
-        <AppLink to="/admin-app/" className="text-sm text-violet-700 hover:underline">
-          ← Админ хэсэг
-        </AppLink>
         <h1 className="mr-auto text-xl font-semibold">Эрхийн бүлгүүд</h1>
         {view?.can_add ? (
           <AppLink to="/admin-app/roles/new/" className={BUTTON_CLASS}>

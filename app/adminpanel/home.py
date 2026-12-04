@@ -14,7 +14,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import capfirst
 
-from adminpanel.registry import BESPOKE, REVIEW, SPECS, AdminSpec, BespokeSpec, ReviewSpec
+from adminpanel.registry import APP_NAME_GROUP, BESPOKE, REVIEW, SPECS, AdminSpec, BespokeSpec, ReviewSpec, group_rank
 from adminpanel.rights import can
 
 # Content types whose admin actions are noise on the home page (app_label, model_name).
@@ -76,12 +76,13 @@ def _groups(user: User) -> list[HomeGroup]:
             continue
         meta = model._meta
         url = reverse(f"admin:{meta.app_label}_{meta.model_name}_changelist")
-        group_label = str(apps.get_app_config(meta.app_label).verbose_name)
+        app_name = str(apps.get_app_config(meta.app_label).verbose_name)
+        group_label = APP_NAME_GROUP.get(app_name, app_name)
         tile = HomeTile(label=capfirst(str(meta.verbose_name_plural)), count=None, url=url, external=True)
         grouped.setdefault(group_label, []).append(tile)
     return [
         HomeGroup(label=label, tiles=sorted(tiles, key=lambda tile: tile["label"]))
-        for label, tiles in sorted(grouped.items())
+        for label, tiles in sorted(grouped.items(), key=lambda item: group_rank(item[0]))
     ]
 
 
@@ -93,10 +94,11 @@ def _covered_specs() -> dict[str, Covered]:
 
 
 def _covered_tile(spec: Covered) -> HomeTile:
-    singleton_bespoke = isinstance(spec, BespokeSpec) and spec.singleton
+    # A one-row screen (a settings page) has nothing to count.
+    singleton = bool(getattr(spec, "singleton", False))
     return HomeTile(
         label=spec.label,
-        count=None if singleton_bespoke else spec.model.objects.count(),
+        count=None if singleton else spec.model.objects.count(),
         url=f"/admin-app/{spec.slug}/",
         external=False,
     )

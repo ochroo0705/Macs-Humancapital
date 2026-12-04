@@ -59,6 +59,7 @@ function head(overrides: Partial<EmployeeHeadOut> = {}): EmployeeHeadOut {
       manage: false,
       manage_salary: false,
       record_leave: false,
+      view_staff_list: true,
       view_personal: true,
       view_salary: true,
     },

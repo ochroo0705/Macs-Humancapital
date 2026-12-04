@@ -294,6 +294,7 @@ class AssistantSettingsAdmin(ModelAdmin):  # type: ignore[misc]
         return AssistantSettings(
             pk=1,
             provider=settings.ASSISTANT_PROVIDER if settings.ASSISTANT_PROVIDER in dict(PROVIDER_CHOICES) else "",
+            proxy_url=settings.AI_PROXY_URL,
             api_key=settings.ASSISTANT_API_KEY,
             model=settings.ASSISTANT_MODEL,
             timeout=settings.ASSISTANT_TIMEOUT,

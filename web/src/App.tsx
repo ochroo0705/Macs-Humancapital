@@ -45,6 +45,7 @@ import { ResultPage } from "./screens/staffImport/ResultPage";
 import { Landing } from "./routes/Landing";
 import { WelcomeRoute } from "./routes/WelcomeRoute";
 import { AdminHomePage } from "./screens/admin/AdminHomePage";
+import { AdminLayout } from "./screens/admin/AdminLayout";
 import { AdminSlugList } from "./screens/admin/AdminSlugList";
 import { AssistantSettingsPage } from "./screens/admin/assistant/AssistantSettingsPage";
 import { HelpExampleFormPage } from "./screens/admin/assistant/HelpExampleFormPage";
@@ -159,35 +160,37 @@ export default function App() {
           <Route path="/employees/import/:id/preview/" element={<PreviewPage />} />
           <Route path="/employees/import/:id/result/" element={<ResultPage />} />
           {/* The admin frame (step 7a): the home, a model's list, and its new and edit forms. */}
-          <Route path="/admin-app/" element={<AdminHomePage />} />
-          {/* The users and roles pages (step 7b) are bespoke: they come before the generic model routes below. */}
-          <Route path="/admin-app/users/" element={<UsersListPage />} />
-          <Route path="/admin-app/users/new/" element={<UserFormPage />} />
-          <Route path="/admin-app/users/:pk/" element={<UserFormPage />} />
-          <Route path="/admin-app/roles/" element={<RolesListPage />} />
-          <Route path="/admin-app/roles/new/" element={<RoleFormPage />} />
-          <Route path="/admin-app/roles/:pk/" element={<RoleFormPage />} />
-          {/* The company settings page (step 7c): one page of sections, before the generic model routes. */}
-          <Route path="/admin-app/company/" element={<CompanyFormPage />} />
-          {/* The assistant and MCP pages (step 7d): literal routes, before the generic model routes below. */}
-          <Route path="/admin-app/assistant-settings/" element={<AssistantSettingsPage />} />
-          <Route path="/admin-app/help-examples/new/" element={<HelpExampleFormPage />} />
-          <Route path="/admin-app/help-examples/:pk/" element={<HelpExampleFormPage />} />
-          <Route path="/admin-app/mcp-tokens/new/" element={<IssueTokenPage />} />
-          {/* The checklist templates (step 7e): the list, the add form and the edit form, before the generic routes. */}
-          <Route path="/admin-app/checklist-templates/" element={<ChecklistListPage />} />
-          <Route path="/admin-app/checklist-templates/new/" element={<ChecklistFormPage />} />
-          <Route path="/admin-app/checklist-templates/:pk/" element={<ChecklistFormPage />} />
-          {/* The department and position lists (step 7e): one component, the kind comes from the route. */}
-          <Route path="/admin-app/departments/" element={<ReferenceListPage kind="departments" />} />
-          <Route path="/admin-app/positions/" element={<ReferenceListPage kind="positions" />} />
-          {/* The order template pages (step 7f): the list and the editor of one template, before the generic routes. */}
-          <Route path="/admin-app/order-templates/" element={<OrderTemplateListPage />} />
-          <Route path="/admin-app/order-templates/:pk/" element={<OrderTemplateEditorPage />} />
-          {/* The review slugs open the review list (AdminSlugList picks it from REVIEW_SLUGS). */}
-          <Route path="/admin-app/:slug/" element={<AdminSlugList />} />
-          <Route path="/admin-app/:slug/new/" element={<AdminFormPage />} />
-          <Route path="/admin-app/:slug/:pk/" element={<AdminFormPage />} />
+          <Route element={<AdminLayout />}>
+            <Route path="/admin-app/" element={<AdminHomePage />} />
+            {/* The users and roles pages (step 7b) are bespoke: they come before the generic model routes below. */}
+            <Route path="/admin-app/users/" element={<UsersListPage />} />
+            <Route path="/admin-app/users/new/" element={<UserFormPage />} />
+            <Route path="/admin-app/users/:pk/" element={<UserFormPage />} />
+            <Route path="/admin-app/roles/" element={<RolesListPage />} />
+            <Route path="/admin-app/roles/new/" element={<RoleFormPage />} />
+            <Route path="/admin-app/roles/:pk/" element={<RoleFormPage />} />
+            {/* The company settings page (step 7c): one page of sections, before the generic model routes. */}
+            <Route path="/admin-app/company/" element={<CompanyFormPage />} />
+            {/* The assistant and MCP pages (step 7d): literal routes, before the generic model routes below. */}
+            <Route path="/admin-app/assistant-settings/" element={<AssistantSettingsPage />} />
+            <Route path="/admin-app/help-examples/new/" element={<HelpExampleFormPage />} />
+            <Route path="/admin-app/help-examples/:pk/" element={<HelpExampleFormPage />} />
+            <Route path="/admin-app/mcp-tokens/new/" element={<IssueTokenPage />} />
+            {/* The checklist templates (step 7e): the list, the add form and the edit form, before the generic routes. */}
+            <Route path="/admin-app/checklist-templates/" element={<ChecklistListPage />} />
+            <Route path="/admin-app/checklist-templates/new/" element={<ChecklistFormPage />} />
+            <Route path="/admin-app/checklist-templates/:pk/" element={<ChecklistFormPage />} />
+            {/* The department and position lists (step 7e): one component, the kind comes from the route. */}
+            <Route path="/admin-app/departments/" element={<ReferenceListPage kind="departments" />} />
+            <Route path="/admin-app/positions/" element={<ReferenceListPage kind="positions" />} />
+            {/* The order template pages (step 7f): the list and the editor of one template, before the generic routes. */}
+            <Route path="/admin-app/order-templates/" element={<OrderTemplateListPage />} />
+            <Route path="/admin-app/order-templates/:pk/" element={<OrderTemplateEditorPage />} />
+            {/* The review slugs open the review list (AdminSlugList picks it from REVIEW_SLUGS). */}
+            <Route path="/admin-app/:slug/" element={<AdminSlugList />} />
+            <Route path="/admin-app/:slug/new/" element={<AdminFormPage />} />
+            <Route path="/admin-app/:slug/:pk/" element={<AdminFormPage />} />
+          </Route>
           {/* Any other path inside the signed-in shell. */}
           <Route path="*" element={<NotFound />} />
         </Route>

@@ -130,6 +130,12 @@ def test_user_without_the_salary_right_gets_no_salary_flag(hired: Employee) -> N
     assert body["can"]["view_salary"] is False
     assert body["can"]["manage"] is False
     assert body["can"]["record_leave"] is False
+    assert body["can"]["view_staff_list"] is False  # the back link goes to My page
+
+
+def test_hr_user_may_open_the_staff_list(hr_user: User, hired: Employee) -> None:
+    body = _client(hr_user).get(f"/api/v1/employees/{hired.pk}").json()
+    assert body["can"]["view_staff_list"] is True
 
 
 def test_one_time_login_comes_once_and_is_not_cached(hr_user: User, hired: Employee) -> None:

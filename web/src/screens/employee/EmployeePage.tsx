@@ -159,8 +159,11 @@ function EmployeeBody({ pk, head, failed }: { pk: number; head: EmployeeHeadOut;
           Мэдээлэл ачаалж чадсангүй.
         </p>
       ) : null}
-      <AppLink to="/employees/" className="text-sm text-slate-500 hover:text-violet-700 lg:hidden">
-        ← Ажилтнууд
+      <AppLink
+        to={head.can.view_staff_list ? "/employees/" : "/me/"}
+        className="text-sm text-slate-500 hover:text-violet-700 lg:hidden"
+      >
+        {head.can.view_staff_list ? "← Ажилтнууд" : "← Миний хуудас"}
       </AppLink>
       {login ? <OneTimeLogin login={login} /> : null}
       <div className="mt-2 lg:flex lg:items-start lg:gap-8">

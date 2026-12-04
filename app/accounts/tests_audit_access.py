@@ -88,6 +88,19 @@ def test_client_ip_uses_proxy_header_only_when_setting_set(settings: Any) -> Non
     assert client_ip(request) == "10.9.9.9"
 
 
+def test_client_ip_reads_single_value_client_ip_header(settings: Any) -> None:
+    factory = RequestFactory()
+    request = factory.get(
+        "/",
+        HTTP_X_HC_CLIENT_IP="203.0.113.7",
+        HTTP_X_FORWARDED_FOR="6.6.6.6, 10.0.0.1",
+        REMOTE_ADDR="10.9.9.9",
+    )
+    settings.AUDIT_TRUSTED_PROXY_HEADER = "HTTP_X_HC_CLIENT_IP"
+
+    assert client_ip(request) == "203.0.113.7"
+
+
 def test_client_ip_garbage_header_gives_none(settings: Any) -> None:
     factory = RequestFactory()
     request = factory.get("/", HTTP_X_FORWARDED_FOR="not-an-ip", REMOTE_ADDR="10.9.9.9")

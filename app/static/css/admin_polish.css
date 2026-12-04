@@ -99,11 +99,12 @@ div[id$="-department_ids"] label > span,
   white-space: nowrap;
 }
 
-/* Permission cards (accounts/widgets/grouped_checkboxes.html): consistent
+/* Permission cards on the user form (#id_user_permissions) and the role form (#id_permissions;
+   2026-12-03: it had no rules, so its cards overflowed into each other). Consistent
    padding, and tabular counts in the card titles (legend with data-perm-count). */
 /* The widget asks for Tailwind grid classes Unfold's build does not ship, so lay the cards out here:
    equal columns that wrap, never wider than the page. */
-#id_user_permissions {
+:is(#id_user_permissions, #id_permissions) {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
   gap: 1rem;
@@ -112,27 +113,27 @@ div[id$="-department_ids"] label > span,
   width: 100%;
 }
 
-#id_user_permissions fieldset {
+:is(#id_user_permissions, #id_permissions) fieldset {
   min-width: 0;
   margin: 0;
 }
 
-#id_user_permissions label {
+:is(#id_user_permissions, #id_permissions) label {
   align-items: flex-start;
 }
 
-#id_user_permissions label > span {
+:is(#id_user_permissions, #id_permissions) label > span {
   white-space: normal;
   overflow: visible;
   text-overflow: clip;
   overflow-wrap: anywhere;
 }
 
-#id_user_permissions fieldset {
+:is(#id_user_permissions, #id_permissions) fieldset {
   padding: 1rem;
 }
 
-#id_user_permissions fieldset > legend {
+:is(#id_user_permissions, #id_permissions) fieldset > legend {
   font-variant-numeric: tabular-nums;
 }
 

@@ -90,11 +90,11 @@ def test_hidden_model_not_listed(hr_user: User) -> None:
     assert RECRUITMENT_LABEL not in _tiles(home_page(hr_user))
 
 
-def test_covered_model_shown_to_admin_role_with_count() -> None:
+def test_covered_singleton_shown_to_admin_role_without_count() -> None:
     admin_user = _user("home_admin", roles.ADMIN)
     RecruitmentSettings.get()
     tile = _tiles(home_page(admin_user))[RECRUITMENT_LABEL]
-    assert tile["count"] == 1
+    assert tile["count"] is None  # a one-row settings screen has nothing to count
     assert tile["url"] == "/admin-app/recruitment-settings/"
     assert tile["external"] is False
 
@@ -277,7 +277,7 @@ def test_recent_action_on_company_links_to_react_screen(superuser: User) -> None
 
 NEW_TILES = {
     "Туслахын асуултууд": "/admin-app/help-questions/",
-    "Сурсан жишээ, тест": "/admin-app/help-examples/",
+    "Туслахын сургалтын жишээ": "/admin-app/help-examples/",
     "Баталгаажуулсан асуултууд": "/admin-app/verified-queries/",
     "Хадгалсан хүснэгтүүд": "/admin-app/saved-tables/",
     "MCP токенууд": "/admin-app/mcp-tokens/",

@@ -1,7 +1,7 @@
 """The workspace page (`assistant:workspace`): the tab strip, the table and chat panes, and the new / rename / close
 actions on a tab.
 
-Access is one gate, `can_use_workspace`: the governed SQL switch on, the governed database ready, and a non-empty
+Access is one gate, `can_use_workspace`: the role permission «Туслах ашиглах», the governed SQL switch on, the governed database ready, and a non-empty
 catalogue for the viewer. A user who fails it gets 404 on every workspace view, and no nav entry (accounts/nav.py).
 Every view fetches a tab with `get_object_or_404(WorkspaceTab, pk=pk, owner=user)`: ws_service does not check owners.
 The new, rename and close actions are plain POST forms that redirect back, so they work without script.
@@ -85,8 +85,18 @@ def _catalogue_views(user: User) -> tuple:
     return HrHost().catalogue_for(user).views
 
 
+USE_PERMISSION = "assistant.use_assistant"  # «Туслах ашиглах», set per role on the role form
+
+
+def _may_use(user: User) -> bool:
+    """Whether the viewer's role carries «Туслах ашиглах». A module-level seam: most tests replace it (conftest.py)."""
+    return user.has_perm(USE_PERMISSION)
+
+
 def _gate(user: User) -> bool:
-    """The gate itself: switch on, governed database ready, at least one view. May raise (not caught here)."""
+    """The gate itself: permission, switch on, governed database ready, at least one view. May raise (not caught)."""
+    if not _may_use(user):
+        return False
     if not sqlanswer._setting_enabled():
         return False
     if not sqlanswer._database_ready():
@@ -95,7 +105,7 @@ def _gate(user: User) -> bool:
 
 
 def can_use_workspace(user: User | AnonymousUser) -> bool:
-    """The workspace gate: switch on, governed database ready, and at least one view for this viewer.
+    """The workspace gate: «Туслах ашиглах» on the role, switch on, governed database ready, and at least one view.
 
     The answer per signed-in user is cached for GATE_CACHE_SECONDS (only the boolean; never an exception). An
     anonymous user answers False without touching the cache or the database.

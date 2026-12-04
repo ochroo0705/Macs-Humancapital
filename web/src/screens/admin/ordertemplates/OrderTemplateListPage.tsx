@@ -90,9 +90,6 @@ export function OrderTemplateListPage() {
 
   return (
     <>
-      <AppLink to="/admin-app/" className="inline-flex min-h-11 items-center text-sm text-violet-700 hover:underline">
-        ← Админ хэсэг
-      </AppLink>
       <h1 className="mt-3 text-xl font-semibold">{HEADING}</h1>
       {view.rows.length === 0 ? (
         <p className="mt-4 text-sm text-slate-500">{EMPTY}</p>

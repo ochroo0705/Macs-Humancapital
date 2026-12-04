@@ -11,6 +11,8 @@ ALLOWED = {
     ("/api/v1/auth/csrf", "get"),
     ("/api/v1/auth/login", "post"),
     ("/api/v1/meta", "get"),
+    # The company logo: the sign-in and public welcome pages show it before anyone is signed in.
+    ("/api/v1/company/logo", "get"),
 }
 if "welcome" in settings.INSTALLED_APPS:
     ALLOWED.add(("/api/v1/welcome/demo-requests", "post"))
@@ -33,6 +35,14 @@ def _operations() -> list[tuple[str, str]]:
             if method in HTTP_METHODS:
                 found.append((path, method))  # schema paths already carry the /api/v1 prefix
     return found
+
+
+def test_closed_by_default_lists_logo_as_public() -> None:
+    # The logo is the one open GET of the company area: it must be in the schema, and listed as public here.
+    operations = set(_operations())
+    assert ("/api/v1/company/logo", "get") in operations
+    assert ("/api/v1/company/logo", "get") in ALLOWED
+    assert ("/api/v1/company", "get") not in ALLOWED  # the figures page stays behind a login
 
 
 def test_schema_has_operations() -> None:

@@ -5,6 +5,7 @@ PROVIDER_CHOICES: list[tuple[str, str]] = [
     ("gemini", "Gemini (Google)"),
     ("deepseek", "DeepSeek"),
     ("groq", "Groq"),
+    ("proxy", "MACS AI (төв үйлчилгээ)"),
 ]
 
 # provider -> [(model id, label)]
@@ -26,6 +27,9 @@ MODELS: dict[str, list[tuple[str, str]]] = {
     "groq": [
         ("llama-3.3-70b-versatile", "Llama 3.3 70B"),
         ("llama-3.1-8b-instant", "Llama 3.1 8B"),
+    ],
+    "proxy": [
+        ("hc-default", "MACS AI (үндсэн)"),
     ],
 }
 

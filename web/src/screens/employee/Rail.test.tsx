@@ -49,6 +49,7 @@ function head(overrides: Partial<EmployeeHeadOut> = {}): EmployeeHeadOut {
       manage: false,
       manage_salary: false,
       record_leave: false,
+      view_staff_list: true,
       view_personal: true,
       view_salary: true,
     },
@@ -176,6 +177,13 @@ describe("Rail", () => {
     renderRail(head());
     const link = screen.getByText("← Ажилтнууд").closest("a");
     expect(link?.getAttribute("href")).toBe("/employees/");
+  });
+
+  it("sends the back link to My page when the viewer cannot open the staff list", () => {
+    renderRail(head({ can: { ...head().can, view_staff_list: false } }));
+    const link = screen.getByText("← Миний хуудас").closest("a");
+    expect(link?.getAttribute("href")).toBe("/me/");
+    expect(screen.queryByText("← Ажилтнууд")).toBeNull();
   });
 
   it("hides the salary link without the salary right", () => {

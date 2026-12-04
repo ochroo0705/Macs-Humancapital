@@ -53,7 +53,7 @@ const USER_FORM: UserFormOut = {
   can_change: true,
   can_delete: true,
   can_set_superuser: false,
-  cards: [{ label: "Ажилтан", items: [{ id: 1, label: "Харах" }] }],
+  cards: [{ label: "Ажилтан", items: [{ id: 1, label: "Харах", help: "" }] }],
   date_joined: "",
   departments: [],
   email: "",

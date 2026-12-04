@@ -19,7 +19,7 @@ from django.utils import timezone
 from django.utils.text import Truncator
 from employees import access, sections, self_edit, stale
 from employees.models import ActivityEntry, ContractType, Employee, Event, JobRecord, OrderState, ext_of
-from employees.services import history, profile_requests
+from employees.services import history, photo_file, profile_requests
 from employees.services.detail_page import ACTIVITY_BATCH, detail_facts
 from employees.services.form_schema import describe_field
 from employees.services.reporting_line import Level, reporting_line
@@ -109,6 +109,7 @@ class CanOut(Schema):
     manage_salary: bool
     view_personal: bool
     record_leave: bool
+    view_staff_list: bool = True  # may open the staff list; without it «← Ажилтнууд» goes to My page
 
 
 class OneTimeLoginOut(Schema):
@@ -578,6 +579,7 @@ def employee_head(request: HttpRequest, response: HttpResponse, pk: int) -> dict
             "manage_salary": facts["can_manage_salary"],
             "view_personal": facts["can_view_personal"],
             "record_leave": bool(facts.get("can_record_leave", False)),
+            "view_staff_list": facts["can_view_staff_list"],
         },
         "one_time_login": one_time,
     }
@@ -586,8 +588,10 @@ def employee_head(request: HttpRequest, response: HttpResponse, pk: int) -> dict
 _BAD_DAY = "Буруу огноо"
 
 
-def _person_out(employee: Employee, job: JobRecord | None, until: date | None) -> dict[str, Any]:
-    photo_url, srcset = _photo(employee)
+def _person_out(
+    employee: Employee, job: JobRecord | None, until: date | None, *, show_photo: bool = True
+) -> dict[str, Any]:
+    photo_url, srcset = _photo(employee) if show_photo else ("", "")
     return {
         "pk": employee.pk,
         "full_name": employee.full_name,
@@ -618,10 +622,15 @@ def employee_reporting_line(request: HttpRequest, pk: int, day: str = "") -> dic
     else:
         on = timezone.localdate()
     levels: list[Level] = reporting_line(employee.pk, on)
+    # A manager the user may not see gets the name and position but no photo: the photo endpoint would answer 404.
+    may_see = photo_file.visible_pks(user, [level.employee.pk for level in levels])
     return {
         "day": on.isoformat(),
         "employee": _person_out(employee, history.job_on(employee, on), None),
-        "levels": [_person_out(level.employee, level.job, level.until) for level in levels],
+        "levels": [
+            _person_out(level.employee, level.job, level.until, show_photo=level.employee.pk in may_see)
+            for level in levels
+        ],
     }
 
 

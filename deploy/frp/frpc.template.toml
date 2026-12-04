@@ -1,0 +1,39 @@
+# frpc client TEMPLATE for one tenant. Rendered by `hc_tenant_setup`, which fills in
+# every double-brace placeholder listed below. Never commit a rendered file: it holds
+# the tenant's token.
+#
+# Placeholders:
+#   {{SERVER_ADDR}}  address of the frps relay server
+#   {{SERVER_PORT}}  frps bindPort (7000 in deploy/frp/frps.toml)
+#   {{TOKEN}}        this tenant's token, checked by the registry handler (per tenant)
+#   {{SLUG}}         tenant slug; also the proxy name and the subdomain
+#   {{LOCAL_PORT}}   port of the tenant's Django app on 127.0.0.1
+
+serverAddr = "{{SERVER_ADDR}}"
+serverPort = {{SERVER_PORT}}
+
+# Login identity. frp uses this as the user part of the proxy name.
+user = "{{SLUG}}"
+
+# Keep retrying if login fails (for example a network drop at start-up). The agent
+# must not exit, so it can recover without someone restarting it.
+loginFailExit = false
+
+# Per-tenant token, sent as metadata. The registry handler verifies it at Login.
+[metadatas]
+token = "{{TOKEN}}"
+
+[transport]
+# frpc sends a heartbeat every 30 s; no answer for 90 s means the link is dead
+# and frpc reconnects.
+heartbeatInterval = 30
+heartbeatTimeout = 90
+
+# One HTTP proxy per tenant. The gateway reaches it as "Host: {{SLUG}}.<vhost-domain>"
+# on frps vhost port 7080.
+[[proxies]]
+name = "{{SLUG}}"
+type = "http"
+localIP = "127.0.0.1"
+localPort = {{LOCAL_PORT}}
+subdomain = "{{SLUG}}"

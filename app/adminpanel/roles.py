@@ -6,7 +6,7 @@ import json
 from typing import TypedDict
 
 from accounts import roles
-from accounts.admin_rules import card_rank, permission_group, permission_label, permission_queryset
+from accounts.admin_rules import card_rank, permission_group, permission_help, permission_label, permission_queryset
 from accounts.models import User
 from django.contrib.admin.models import ADDITION, CHANGE, DELETION, LogEntry
 from django.contrib.auth.models import Group, Permission
@@ -34,6 +34,7 @@ CHECKLIST_OWNER_DELETE_MESSAGE = (
 class PermItem(TypedDict):
     id: int
     label: str
+    help: str  # one line on what the permission allows; "" when none is written
 
 
 class PermCard(TypedDict):
@@ -99,7 +100,8 @@ def permission_cards() -> list[PermCard]:
         title = str(permission_group(permission))
         if title not in cards:
             cards[title] = (card_rank(permission), PermCard(label=title, items=[]))
-        cards[title][1]["items"].append(PermItem(id=permission.pk, label=str(permission_label(permission))))
+        item = PermItem(id=permission.pk, label=str(permission_label(permission)), help=permission_help(permission))
+        cards[title][1]["items"].append(item)
     return [card for _rank, card in sorted(cards.values(), key=lambda entry: entry[0])]
 
 

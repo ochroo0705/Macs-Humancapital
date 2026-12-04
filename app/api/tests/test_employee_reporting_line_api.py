@@ -2,11 +2,12 @@
 
 from datetime import date
 from decimal import Decimal
+from io import BytesIO
 from typing import Any
 
 import pytest
 from accounts import roles
-from accounts.models import User
+from accounts.models import AccessScope, User
 from django.contrib.auth.models import Group
 from django.test import Client
 from django.utils import timezone
@@ -15,6 +16,7 @@ from employees.models import Employee, JobRecord
 from employees.services import history, macs_writes
 from employees.tests.conftest import hire_values, link_login
 from employees.tests.helpers import next_order_number
+from PIL import Image
 
 pytestmark = pytest.mark.django_db
 
@@ -172,3 +174,39 @@ def test_anonymous_is_refused(chain: tuple[Employee, Employee, Employee]) -> Non
     _a, _b, c = chain
     response = Client().get(f"/api/v1/employees/{c.pk}/reporting-line")
     assert response.status_code == 401
+
+
+def _jpeg() -> bytes:
+    buffer = BytesIO()
+    Image.new("RGB", (120, 90), "green").save(buffer, "JPEG")
+    return buffer.getvalue()
+
+
+def test_manager_outside_the_users_scope_gets_no_photo(hr_user: User, job_values: dict[str, Any]) -> None:
+    """A branch-limited HR user sees the subject and the manager in their department, not the top manager: the top
+    manager's card has no photo URL (the endpoint would answer 404); the visible ones keep theirs. An unscoped user
+    gets all three."""
+    business = macs_writes.save_department("Бизнес")
+    top = _person(hr_user, job_values, "УБ00000011", department=macs_writes.save_department("Удирдлага"))
+    middle = _person(hr_user, job_values, "УБ00000012", manager=top, department=business)
+    subject = _person(hr_user, job_values, "УБ00000013", manager=middle, department=business)
+    for person in (top, middle, subject):
+        macs_writes.save_photo(person, _jpeg())
+
+    scoped = User.objects.create_user("reporting_line_scoped", password=PASSWORD)
+    scoped.groups.add(Group.objects.get_or_create(name=roles.HR)[0])
+    AccessScope.objects.create(user=scoped, limited=True, department_ids=[business.pk], include_sub_departments=False)
+    visible = set(access.visible_employees(scoped).values_list("pk", flat=True))
+    assert {middle.pk, subject.pk} <= visible and top.pk not in visible  # the precondition of the scenario
+
+    body = _client(scoped).get(f"/api/v1/employees/{subject.pk}/reporting-line").json()
+    manager_card, top_card = body["levels"]
+    assert manager_card["pk"] == middle.pk and manager_card["photo_url"].startswith(
+        f"/api/v1/employees/{middle.pk}/photo?side=80"
+    )
+    assert top_card["pk"] == top.pk and top_card["full_name"] == top.full_name
+    assert (top_card["photo_url"], top_card["photo_srcset"]) == ("", "")
+    assert body["employee"]["photo_url"].startswith(f"/api/v1/employees/{subject.pk}/photo?side=80")
+
+    everything = _client(hr_user).get(f"/api/v1/employees/{subject.pk}/reporting-line").json()
+    assert all(level["photo_url"].startswith("/api/v1/employees/") for level in everything["levels"])

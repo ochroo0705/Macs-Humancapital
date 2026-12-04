@@ -8,6 +8,7 @@ from typing import Any, TypedDict
 from accounts import roles
 from accounts.admin_rules import LAST_ADMIN_MESSAGE, is_last_admin, log_reset, permission_queryset
 from accounts.audit import Category, record_safe
+from accounts.display import login_display_name
 from accounts.models import AccessScope, User
 from accounts.passwords import set_temp_password
 from django.contrib.admin.models import ADDITION, CHANGE, DELETION, LogEntry
@@ -26,7 +27,14 @@ from adminpanel.roles import PERMISSION_INVALID_MESSAGE, PermCard, permission_ca
 from adminpanel.service import ADD_TITLE, SaveResult
 
 LIST_PAGE_SIZE = 50
-SEARCH_FIELDS = ("username", "first_name", "last_name", "email")
+SEARCH_FIELDS = (
+    "username",
+    "first_name",
+    "last_name",
+    "email",
+    "employee_ext__employee__given_name",
+    "employee_ext__employee__family_name",
+)
 FORM_FIELDS = ("username", "first_name", "last_name", "email")
 GROUP_INVALID_MESSAGE = "Зөвшөөрөгдөөгүй бүлэг сонгогдсон байна."
 SCOPE_INVALID_MESSAGE = "Сонгосон салбар эсвэл хэлтэс олдсонгүй. Жагсаалтаас дахин сонгоно уу."
@@ -60,7 +68,7 @@ def list_users(user: User, q: str = "", page: int = 1) -> UserListOut:
     if not can(user, User, "view"):
         raise Http404(NOT_FOUND_MESSAGE)
     text = q.strip()
-    queryset = User.objects.all()
+    queryset = User.objects.select_related("employee_ext__employee")
     if text:
         condition = Q()
         for name in SEARCH_FIELDS:
@@ -85,7 +93,7 @@ def _row(row: User) -> UserRow:
     return UserRow(
         id=row.pk,
         username=row.username,
-        name=row.get_full_name(),
+        name=login_display_name(row),  # the linked employee's current name, not the copy kept on the account
         roles=role_names,
         is_active=row.is_active,
         last_login=timezone.localtime(row.last_login).isoformat() if row.last_login else "",

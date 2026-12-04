@@ -63,7 +63,7 @@ function companyAnswer(overrides: Partial<CompanyFormOut> = {}): CompanyFormOut 
       },
       {
         key: "letterhead",
-        title: "Бланк (толгой хэсэг)",
+        title: "Тушаалын дээд хэсэг (лого, хаяг)",
         description: "Тушаалын PDF-ийн дээд хэсгийн бланк.",
         fields: [
           field({ name: "letterhead_logo", label: "Лого", kind: "file" }),
@@ -101,7 +101,7 @@ function companyAnswer(overrides: Partial<CompanyFormOut> = {}): CompanyFormOut 
       },
       {
         key: "slots",
-        title: "Орон тоо",
+        title: "Орон тооны хязгаар",
         description: "",
         fields: [field({ name: "enforce_position_slots", label: "Орон тоог заах", kind: "checkbox", value: false })],
       },
@@ -115,7 +115,7 @@ function companyAnswer(overrides: Partial<CompanyFormOut> = {}): CompanyFormOut 
       },
       {
         key: "sql",
-        title: "Туслах: SQL хариулт",
+        title: "Туслахын өгөгдлийн хариулт",
         description: "",
         fields: [field({ name: "governed_sql_enabled", label: "SQL хариулт", kind: "checkbox", value: true })],
       },
@@ -235,7 +235,7 @@ describe("CompanyFormPage", () => {
     await screen.findByRole("heading", { name: "Байгууллагын тохиргоо" });
     expect(container.querySelectorAll('section[id^="company-"]')).toHaveLength(SECTION_COUNT);
     expect(screen.getByRole("heading", { name: MAIN_TITLE })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Бланк (толгой хэсэг)" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Тушаалын дээд хэсэг (лого, хаяг)" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Өөрөө бөглөх анкет" })).toBeTruthy();
     expect(screen.getByRole("navigation", { name: "Хэсгүүд" }).querySelectorAll("button")).toHaveLength(SECTION_COUNT);
   });
@@ -326,7 +326,7 @@ describe("CompanyFormPage", () => {
 
   it("empties the file input after a saved response, so the same file can be chosen again", async () => {
     const { container } = renderPage();
-    await screen.findByRole("heading", { name: "Бланк (толгой хэсэг)" });
+    await screen.findByRole("heading", { name: "Тушаалын дээд хэсэг (лого, хаяг)" });
     const input = container.querySelector('input[type="file"]') as HTMLInputElement;
     const setValue = vi.fn();
     Object.defineProperty(input, "value", { configurable: true, get: () => "", set: setValue });
@@ -357,7 +357,7 @@ describe("CompanyFormPage", () => {
 
   it("sends a chosen logo as the logo part and clears the chosen file after a saved response", async () => {
     const { container } = renderPage();
-    await screen.findByRole("heading", { name: "Бланк (толгой хэсэг)" });
+    await screen.findByRole("heading", { name: "Тушаалын дээд хэсэг (лого, хаяг)" });
     const input = container.querySelector('input[type="file"]') as HTMLInputElement;
     const logo = new File(["png"], "logo.png", { type: "image/png" });
     fireEvent.change(input, { target: { files: [logo] } });

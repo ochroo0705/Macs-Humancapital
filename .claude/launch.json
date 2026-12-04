@@ -201,6 +201,24 @@
       "port": 8012
     },
     {
+      "name": "console-fb-8031",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "set DB_ENGINE=firebird&& set FIREBIRD_NAME=E:\\WorkProjects\\Info HR\\db\\work\\console_check.fdb&& set DJANGO_DEBUG=true&& set PYTHONIOENCODING=utf-8&& .venv\\Scripts\\python app\\manage.py runserver 8031 --noreload"
+      ],
+      "port": 8031
+    },
+    {
+      "name": "console-web-5179",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "cd web&& set DJANGO_URL=http://127.0.0.1:8031&& npm run dev -- --host 127.0.0.1 --port 5179"
+      ],
+      "port": 5179
+    },
+    {
       "name": "step7g-fb-8014",
       "runtimeExecutable": "cmd",
       "runtimeArgs": [

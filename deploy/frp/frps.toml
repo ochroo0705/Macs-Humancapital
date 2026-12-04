@@ -1,0 +1,64 @@
+# frps (relay server) config for MACS Human Capital tenant gateway.
+# Format: frp v0.5x TOML. Pinned and tested with frp v0.72.0 (see docs/gateway.md, "Spike results").
+#
+# Traffic path: internet -> gateway (reverse proxy, 127.0.0.1) -> frps vhost port 7080
+#               -> frpc on the tenant's machine -> tenant's Django on 127.0.0.1.
+# The gateway sends "Host: <slug>.<subDomainHost>" to 127.0.0.1:7080.
+
+# Control port that the tenant's frpc connects to. Open this one in the firewall.
+bindPort = 7000
+
+# Only the gateway talks to the HTTP vhost; it is never exposed directly.
+vhostHTTPPort = 7080
+proxyBindAddr = "127.0.0.1"
+
+# frp default is 60 s. The gateway waits 300 s for a tenant answer (long exports and reports),
+# so frps waits as long as the gateway does. Without this the tunnel cuts those at 60 s.
+vhostHTTPTimeout = 300
+
+# Shown by frps for a 404 (offline, unknown or refused tenant). The gateway looks for the marker in it and
+# answers with its own offline page. The path is relative to frps's working directory: run frps from the repo
+# root, or replace it with an absolute path on the server.
+custom404Page = "deploy/frp/offline-404.html"
+
+# PLACEHOLDER: the real public base domain is not chosen yet (OQ-A / wildcard DNS).
+# Keep it as "humancapital.mn" for local tests only; replace before any tenant uses it.
+subDomainHost = "humancapital.mn"
+
+# One tenant = one proxy = one frpc. A tenant should never need more than one port.
+maxPortsPerClient = 1
+
+[transport]
+# Extra connections kept ready for tenant traffic.
+maxPoolCount = 5
+
+# Dashboard for the operator only. Bound to localhost; never publish it.
+[webServer]
+addr = "127.0.0.1"
+port = 7500
+# PLACEHOLDER: set a real operator password in the server's private copy, never in git.
+user = "admin"
+password = "CHANGE_ME_LOCAL_ONLY"
+
+# Login, NewProxy and Ping are checked by the registry handler (gateway/frp_plugin.py, started with
+# GATEWAY_MODE=plugin on 127.0.0.1:8091), so one tenant can be revoked without changing the shared token.
+# Ping is what cuts a live tunnel: a refused heartbeat closes the control connection, and the tenant
+# cannot log in again. For local tests with no handler running, remove the [[httpPlugins]] block
+# and rely on [auth] below; with no handler, every login is refused.
+[[httpPlugins]]
+name = "hc-registry"
+addr = "127.0.0.1:8091"
+path = "/frp-handler"
+ops = ["Login", "NewProxy", "Ping"]
+
+# Static token: OFF. The registry plugin above is the only login gate, so a tenant can be
+# revoked on its own. The frpc template does not send auth.token.
+# Local spike only: uncomment this block and put the same value in frpc `auth.token`.
+# One shared token for every tenant, so it cannot revoke one tenant. Never in production.
+# [auth]
+# method = "token"
+# token = "CHANGE_ME_LOCAL_ONLY"
+
+# Request bodies: frp does not buffer HTTP request or response bodies, it streams them.
+# So there is no frp-side upload limit to set. The gateway's GATEWAY_MAX_BODY is the
+# only upload cap that applies.

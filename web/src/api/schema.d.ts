@@ -1379,6 +1379,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/company/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Company Logo */
+        get: operations["api_company_logo_company_logo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/employees": {
         parameters: {
             query?: never;
@@ -2089,6 +2106,23 @@ export interface paths {
          * @description Delete one row of a personal list, on the loaded values posted back (same rules as the edit).
          */
         post: operations["api_employee_writes_employee_personal_row_delete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/employees/{pk}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Employee Photo */
+        get: operations["api_employee_photo_employee_photo"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5285,6 +5319,11 @@ export interface components {
             view_personal: boolean;
             /** View Salary */
             view_salary: boolean;
+            /**
+             * View Staff List
+             * @default true
+             */
+            view_staff_list: boolean;
         };
         /** CancelOut */
         CancelOut: {
@@ -8424,6 +8463,11 @@ export interface components {
         };
         /** PermItemOut */
         PermItemOut: {
+            /**
+             * Help
+             * @default
+             */
+            help: string;
             /** Id */
             id: number;
             /** Label */
@@ -14118,6 +14162,24 @@ export interface operations {
             };
         };
     };
+    api_company_logo_company_logo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     api_hire_hire_create: {
         parameters: {
             query?: never;
@@ -15054,6 +15116,28 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["EmployeeWriteResultOut"];
                 };
+            };
+        };
+    };
+    api_employee_photo_employee_photo: {
+        parameters: {
+            query: {
+                side: number;
+            };
+            header?: never;
+            path: {
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

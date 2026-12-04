@@ -31,7 +31,7 @@ from hr_sql.views import _ORDER_TYPE_WORDS  # the English words the views show f
 from macs.models import Employee, FamilyRow, LeaveAssign, LoanRow
 from sqlcore.runner import Host
 
-from assistant.providers import Provider
+from assistant.providers import LimitReachedError, Provider
 from assistant.sqlanswer import PROVIDER_REASON, SqlAnswer, sql_answer
 
 SQL_ROLES = ("hr", "accountant")
@@ -596,7 +596,19 @@ def check_refine_case(case: RefineCase, user: User, provider: Provider, host: Ho
 
 def check_sql_case(case: SqlCase, user: User, provider: Provider, host: Host | None = None) -> SqlResult:
     """Asks the question as `user` through sql_answer and compares the answer with the case's truth."""
-    answer: SqlAnswer = sql_answer(user, case.question, _today(), provider, host)
+    try:
+        answer: SqlAnswer = sql_answer(user, case.question, _today(), provider, host)
+    except LimitReachedError:  # the proxy's limit: recorded as a provider failure, so the run goes on
+        answer = SqlAnswer(
+            status="refused",
+            reason=f"{PROVIDER_REASON} (provider limit reached)",
+            columns=(),
+            rows=(),
+            sql="",
+            explanation=None,
+            row_count=0,
+            salary=False,
+        )
 
     if case.compare == "refused":
         if answer.status == "refused" and not answer.reason.startswith(PROVIDER_REASON):

@@ -4,16 +4,13 @@ import { AppLink } from "../../lib/AppLink";
 import { formatDateTime, formatDay } from "../../lib/formatDate";
 import { Forbidden } from "../../routes/ErrorPage";
 
-// The admin home at /admin-app/: the groups of models the user may see, one tile each, and the recent actions by day.
-// Tiles are 44 px high at least; the grid is one column on a phone. External tiles are plain links into Django admin
-// (a full page load); covered tiles go through AppLink.
+// The admin home at /admin-app/: a short landing with the user's recent actions by day. The groups and screens are in
+// the navigation of AdminLayout (the sidebar), not repeated here.
 const PAGE_TITLE = "Админ хэсэг";
 const PAGE_TITLE_SUFFIX = " · MACS Human Capital";
 const LOAD_FAILED = "Мэдээлэл ачаалж чадсангүй.";
 const LOADING = "Ачаалж байна…";
 const NO_RECENT = "Үйлдэл алга.";
-const TILE_CLASS =
-  "card-soft flex min-h-11 items-center justify-between gap-3 p-4 hover:border-violet-300 hover:bg-violet-50";
 
 export function AdminHomePage() {
   const query = useAdminHome();
@@ -34,7 +31,7 @@ export function AdminHomePage() {
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{PAGE_TITLE}</h1>
+      <h1 className="text-2xl font-semibold">{PAGE_TITLE}</h1>
 
       {query.isError ? (
         <p role="alert" className="mt-4 text-sm text-red-600">
@@ -46,41 +43,13 @@ export function AdminHomePage() {
 
       {view !== undefined && (
         <>
-          {view.groups.map((group) => (
-            <section key={group.label} className="mt-6">
-              <h2 className="text-lg font-semibold">{group.label}</h2>
-              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {group.tiles.map((tile) => {
-                  const body = (
-                    <>
-                      <span className="font-medium">
-                        {tile.label}
-                        {tile.external ? (
-                          <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-500">Django</span>
-                        ) : null}
-                      </span>
-                      {tile.count !== null ? (
-                        <span className="text-2xl font-semibold leading-tight">{tile.count}</span>
-                      ) : null}
-                    </>
-                  );
-                  return tile.external ? (
-                    <a key={tile.url} href={tile.url} className={TILE_CLASS}>
-                      {body}
-                    </a>
-                  ) : (
-                    <AppLink key={tile.url} to={tile.url} className={TILE_CLASS}>
-                      {body}
-                    </AppLink>
-                  );
-                })}
-              </div>
-            </section>
-          ))}
-
-          <section className="mt-8">
-            <h2 className="text-lg font-semibold">Сүүлийн үйлдлүүд</h2>
-            {view.recent.length === 0 ? <p className="mt-2 text-sm text-slate-500">{NO_RECENT}</p> : null}
+          <section className="mt-6">
+            <h2 className="text-base font-medium text-slate-700">Сүүлийн үйлдлүүд</h2>
+            {view.recent.length === 0 ? (
+              <p className="mt-2 rounded-xl border border-dashed border-slate-300 bg-surface px-4 py-6 text-center text-sm text-slate-500">
+                {NO_RECENT}
+              </p>
+            ) : null}
             {view.recent.map((day) => (
               <div key={day.day} className="mt-4">
                 <h3 className="text-sm font-medium text-slate-500">{formatDay(day.day)}</h3>

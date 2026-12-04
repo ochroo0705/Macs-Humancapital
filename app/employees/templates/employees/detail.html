@@ -2,7 +2,7 @@
 {% block title %}{{ employee.full_name }}{% endblock %}
 {% block main_width %}max-w-none px-6{% endblock %}
 {% block content %}
-<a href="{% url 'employees:list' %}" class="text-sm text-slate-500 hover:text-violet-700 lg:hidden">← Ажилтнууд</a>
+<a href="{% if can_view_staff_list %}{% url 'employees:list' %}{% else %}{% url 'me' %}{% endif %}" class="text-sm text-slate-500 hover:text-violet-700 lg:hidden">{% if can_view_staff_list %}← Ажилтнууд{% else %}← Миний хуудас{% endif %}</a>
 {% if form or si_form %}<form id="emp-form" method="post" action="{% url 'employees:save' employee.pk %}" enctype="multipart/form-data" hx-post="{% url 'employees:save' employee.pk %}" hx-encoding="multipart/form-data" hx-target="main" hx-select="main" hx-swap="outerHTML">{% csrf_token %}<input type="hidden" name="tab" id="emp-tab">{% if form %}<input type="hidden" name="loaded" value="{{ form|loaded_snapshot }}">{% endif %}{% if si_form %}<input type="hidden" name="si-loaded" value="{{ si_form|loaded_snapshot }}">{% endif %}</form>
 {% if form.non_field_errors or si_form.non_field_errors %}<p class="mt-2 rounded bg-red-50 p-2 text-sm text-red-700">{{ form.non_field_errors|join:" " }} {{ si_form.non_field_errors|join:" " }}</p>{% endif %}{% endif %}
 {% if one_time_login %}{% include "employees/_one_time_login.html" %}{% endif %}

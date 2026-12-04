@@ -220,3 +220,28 @@ def test_user_without_view_gets_404_and_non_staff_gets_404(actor: User) -> None:
         save_assistant_settings(nobody, _values(api_key=SECRET))
     with pytest.raises(Http404):
         run_connection_test(outsider, _values(api_key=SECRET))
+
+
+def test_proxy_address_is_saved_trimmed_and_checked(actor: User, settings: Any) -> None:
+    settings.AI_PROXY_URL = ""
+    proxy = _values(provider="proxy", model="hc-default", api_key="mac_key_value_123456")
+
+    missing = save_assistant_settings(actor, {**proxy, "proxy_url": ""})
+    assert not missing["ok"]
+    assert "proxy_url" in missing["field_errors"]
+
+    for bad in ("ai.example.mn", "ftp://ai.example.mn", "https://ai.example.mn/x?y=1", "https://u:p@ai.example.mn"):
+        assert "proxy_url" in save_assistant_settings(actor, {**proxy, "proxy_url": bad})["field_errors"], bad
+
+    ok = save_assistant_settings(actor, {**proxy, "proxy_url": " https://ai.example.mn/ "})
+    assert ok["ok"]
+    assert AssistantSettings.objects.get(pk=1).proxy_url == "https://ai.example.mn"
+    assert load_assistant_settings(actor)["fields"][1]["name"] == "proxy_url"
+    assert load_assistant_settings(actor)["fields"][1]["value"] == "https://ai.example.mn"
+
+
+def test_proxy_address_may_stay_empty_when_the_env_has_one(actor: User, settings: Any) -> None:
+    settings.AI_PROXY_URL = "https://env.test"
+    proxy = _values(provider="proxy", model="hc-default", api_key="mac_key_value_123456", proxy_url="")
+    assert save_assistant_settings(actor, proxy)["ok"]
+    assert load_assistant_settings(actor)["fields"][1]["value"] == ""

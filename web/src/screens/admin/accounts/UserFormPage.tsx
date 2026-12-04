@@ -37,6 +37,7 @@ import {
 } from "./UserFormValues";
 import { UserTabs } from "./UserTabs";
 import { usePasswordShown } from "./usePasswordShown";
+import { AdminBack } from "../AdminBack";
 
 // One user of MACS Human Capital: the add form (/admin-app/users/new/) or the edit form of user :pk
 // (/admin-app/users/:pk/). Two tabs: «Хувийн мэдээлэл» (names, e-mail, scope) and «Эрхүүд» (the three switches, the
@@ -293,15 +294,7 @@ function UserFormBody() {
 
   return (
     <>
-      <nav className="flex flex-wrap items-center gap-2 text-sm" aria-label="Замын хэсэг">
-        <AppLink to="/admin-app/" className="text-violet-700 hover:underline">
-          Админ хэсэг
-        </AppLink>
-        <span className="text-slate-400">/</span>
-        <AppLink to="/admin-app/users/" className="text-violet-700 hover:underline">
-          Жагсаалт
-        </AppLink>
-      </nav>
+      <AdminBack to={"/admin-app/users/"} />
 
       {data === undefined ? (
         query.isError ? (

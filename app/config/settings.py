@@ -22,9 +22,11 @@ ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=[])
 CSRF_TRUSTED_ORIGINS = env.list("DJANGO_CSRF_TRUSTED_ORIGINS", default=[])  # e.g. https://host.ts.net behind a tunnel
 HC_BACKEND_VERSION = env.str("HC_BACKEND_VERSION", default="dev")  # shown by GET /api/v1/meta
 # Help assistant (app/assistant). Provider: claude | deepseek | gemini | groq | empty (empty = off). The key lives in .env only.
-ASSISTANT_PROVIDER = env.str("ASSISTANT_PROVIDER", default="")
-ASSISTANT_API_KEY = env.str("ASSISTANT_API_KEY", default="")
-ASSISTANT_MODEL = env.str("ASSISTANT_MODEL", default="")
+AI_PROXY_URL = env.str("AI_PROXY_URL", default="")
+# When the central AI proxy is configured it is the default provider and model; set ASSISTANT_PROVIDER to override.
+ASSISTANT_PROVIDER = env.str("ASSISTANT_PROVIDER", default="proxy" if AI_PROXY_URL else "")
+ASSISTANT_API_KEY = env.str("ASSISTANT_API_KEY", default="")  # for the proxy: this tenant's proxy key
+ASSISTANT_MODEL = env.str("ASSISTANT_MODEL", default="hc-default" if AI_PROXY_URL else "")
 ASSISTANT_TIMEOUT = env.int("ASSISTANT_TIMEOUT", default=15)  # seconds
 ASSISTANT_EXAMPLES_PER_ENTRY = env.int("ASSISTANT_EXAMPLES_PER_ENTRY", default=10)  # learned examples sent per entry
 ASSISTANT_NO_ENTRY_EXAMPLES = env.int("ASSISTANT_NO_ENTRY_EXAMPLES", default=10)  # learned "no entry" questions sent
@@ -220,7 +222,7 @@ ORDER_TEMPLATES_DIR = BASE_DIR.parent / "order_templates"  # Word templates of t
 # Request header that carries the client IP behind a reverse proxy (e.g. "HTTP_X_FORWARDED_FOR").
 # Empty = use REMOTE_ADDR. Used by the system log only. The proxy must APPEND the client's IP to this
 # header, not trust a value the client supplied: the last comma-separated value is the one used.
-AUDIT_TRUSTED_PROXY_HEADER = ""
+AUDIT_TRUSTED_PROXY_HEADER = env.str("AUDIT_TRUSTED_PROXY_HEADER", default="")
 # Fonts for the PDF of an order, first set whose four files all exist wins: (regular, bold, italic, bold italic).
 # Times New Roman is the template font; the others are metric-compatible or fall-back Cyrillic fonts.
 ORDER_PDF_FONT_SETS = [
@@ -291,7 +293,13 @@ if not DEBUG:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SECURE_HSTS_SECONDS = 60 * 60 * 24 * 30
-    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    # The header that says the visitor used https. Default: X-Forwarded-Proto. Behind the gateway set
+    # SECURE_PROXY_SSL_HEADER_NAME=HTTP_X_HC_FORWARDED_PROTO (frps rewrites X-Forwarded-Proto to http).
+    # An empty value falls back to the default.
+    SECURE_PROXY_SSL_HEADER = (
+        env.str("SECURE_PROXY_SSL_HEADER_NAME", default="HTTP_X_FORWARDED_PROTO") or "HTTP_X_FORWARDED_PROTO",
+        "https",
+    )
 
 # The admin "+" opens its add form in an iframe modal (static/js/admin_related_modal.js).
 # Other sites still cannot frame us.

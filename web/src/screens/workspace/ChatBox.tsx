@@ -167,7 +167,7 @@ export function ChatBox({
   const showStrip = chat.can_undo || chips.length > 0 || chat.messages.length > 0;
 
   return (
-    <div className="flex min-h-0 flex-col gap-2">
+    <div className="flex shrink-0 flex-col gap-2">
       {zeroRows ? (
         <p role="status" className="rounded-lg bg-amber-50 p-2 text-amber-800">
           {ZERO_ROWS_TEXT}

@@ -18,7 +18,6 @@ export type ReferenceKind = "departments" | "positions";
 
 const TITLES: Record<ReferenceKind, string> = { departments: "Хэлтсүүд", positions: "Албан тушаалууд" };
 const PAGE_TITLE_SUFFIX = " · MACS Human Capital";
-const BACK_TEXT = "← Админ хэсэг";
 const ADD_BUTTON = "Нэмэх";
 const EDIT_BUTTON = "Засах";
 const DELETE_BUTTON = "Устгах";
@@ -121,9 +120,6 @@ export function ReferenceListPage({ kind }: { kind: ReferenceKind }) {
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
-        <AppLink to="/admin-app/" className="text-sm text-violet-700 hover:underline">
-          {BACK_TEXT}
-        </AppLink>
         <h1 className="mr-auto text-xl font-semibold">{heading}</h1>
         {view?.can_add ? (
           <button type="button" onClick={() => void startEdit("add")} className={BUTTON_CLASS}>

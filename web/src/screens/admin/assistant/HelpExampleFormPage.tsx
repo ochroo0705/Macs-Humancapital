@@ -8,6 +8,7 @@ import { useUnsavedFlag, useUnsavedGuard } from "../../../lib/unsaved";
 import { Forbidden, NotFound } from "../../../routes/ErrorPage";
 import { SAVE_FAILED_TEXT } from "../../employee/PageForm";
 import { AdminField } from "../AdminField";
+import { AdminBack } from "../AdminBack";
 
 // The correction form («Сурсан жишээ, тест»): the add form (/admin-app/help-examples/new/, prefilled from ?source=<pk>)
 // and the edit form of row :pk (/admin-app/help-examples/:pk/). The fields come from the API; the source field is hidden
@@ -159,15 +160,7 @@ export function HelpExampleFormPage() {
 
   return (
     <>
-      <nav className="flex flex-wrap items-center gap-2 text-sm" aria-label="Замын хэсэг">
-        <AppLink to="/admin-app/" className={NAV_LINK}>
-          Админ хэсэг
-        </AppLink>
-        <span className="text-slate-400">/</span>
-        <AppLink to={LIST_PATH} className={NAV_LINK}>
-          Жагсаалт
-        </AppLink>
-      </nav>
+      <AdminBack to={LIST_PATH} />
 
       {data === undefined ? (
         query.isError ? (

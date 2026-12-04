@@ -10,7 +10,13 @@ from employees.models import CompanySettings
 from employees.templatetags.hr import own_record
 from ninja import Router, Schema
 
+from api.company_logo import stored_logo
+
 meta_router = Router(tags=["meta"])
+
+# The API's shape version. Bump it when the API changes in a way a client must notice.
+# The gateway serves a tenant the newest build whose hcMinApiVersion (web/package.json) is <= this number.
+API_VERSION: int = 1
 
 
 class CompanyOut(Schema):
@@ -46,7 +52,10 @@ def _company() -> dict[str, object]:
     row = CompanySettings.objects.filter(pk=1).first()
     if row is None:
         return {"name": "", "logo_url": None}
-    return {"name": row.name, "logo_url": row.letterhead_logo.url if row.letterhead_logo else None}
+    # The logo is served by /api (company_logo), and only when that endpoint would serve it: `v` is its digest's start.
+    logo = stored_logo()
+    logo_url = None if logo is None else f"/api/v1/company/logo?v={logo.digest[:8]}"
+    return {"name": row.name, "logo_url": logo_url}
 
 
 def _user_out(user: User, request: HttpRequest) -> dict[str, object]:
@@ -82,8 +91,6 @@ def _workspace_enabled(user: User | None) -> bool:
 
 @meta_router.get("", auth=None, response=MetaOut)  # anonymous on purpose: the SPA reads it before login
 def meta(request: HttpRequest) -> dict[str, object]:
-    from api.main import API_VERSION  # local import: api.main imports this module
-
     user = getattr(request, "user", None)
     signed_in = user is not None and user.is_authenticated
     return {

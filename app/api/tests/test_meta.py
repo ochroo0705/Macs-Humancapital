@@ -10,6 +10,8 @@ from django.test import Client
 from employees.models import CompanySettings, EmployeeExt
 from leave.tests.conftest import make_employee
 
+from api.meta import API_VERSION
+
 pytestmark = pytest.mark.django_db
 
 PASSWORD = secrets.token_urlsafe(16)
@@ -44,6 +46,15 @@ def test_meta_anonymous(client: Client) -> None:
     assert body["api_version"] == 1
     assert "csrf" in body
     assert body["backend_version"] == "dev"
+
+
+def test_meta_reports_api_version(client: Client, user: User) -> None:
+    anonymous = client.get("/api/v1/meta").json()
+    assert anonymous["api_version"] == API_VERSION
+
+    client.force_login(user)
+    signed_in = client.get("/api/v1/meta").json()
+    assert signed_in["api_version"] == API_VERSION
 
 
 def test_meta_signed_in(client: Client, user: User) -> None:

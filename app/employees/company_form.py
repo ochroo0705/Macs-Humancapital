@@ -38,6 +38,12 @@ LETTERHEAD_MAX_LINES = 8  # the letterhead must fit the top of the page (see ord
 LETTERHEAD_MAX_CHARS = 120  # per line
 
 
+LETTERHEAD_LABELS = {
+    "letterhead_logo": "Лого",
+    "letterhead_lines": "Хаяг, утасны мөрүүд",
+    "letterhead_rule": "Доор нь шугам татах",
+}
+
 # The birth-place fields are form-only (EmployeeForm), so their labels are not on a model.
 BIRTH_PLACE_LABELS = {
     "birth_city": "Төрсөн аймаг, хот",
@@ -112,6 +118,9 @@ class CompanySettingsForm(forms.ModelForm):  # type: ignore[type-arg]
         current = modules.state()
         for module in modules.MODULES:
             self.fields[f"module_{module.key}"].initial = current[module.key]
+        # Plain labels for the top-of-page block (the model's names use the loanword «бланк»; changing them would need migrations).
+        for name, label in LETTERHEAD_LABELS.items():
+            self.fields[name].label = label
         notice = self.fields["selfform_notice"]
         notice.help_text = (
             "Ажилтан маягт илгээхдээ хүлээн зөвшөөрөх мэдэгдэл. {company} гэж бичвэл байгууллагын нэр, "
@@ -165,9 +174,9 @@ class CompanySettingsForm(forms.ModelForm):  # type: ignore[type-arg]
         text: str = self.cleaned_data.get("letterhead_lines") or ""
         lines = [line.strip() for line in text.splitlines() if line.strip()]
         if len(lines) > LETTERHEAD_MAX_LINES:
-            raise forms.ValidationError(f"Бланкны текст {LETTERHEAD_MAX_LINES} мөрөөс хэтрэхгүй байх ёстой.")
+            raise forms.ValidationError(f"Хаяг, утасны текст {LETTERHEAD_MAX_LINES} мөрөөс хэтрэхгүй байх ёстой.")
         if any(len(line) > LETTERHEAD_MAX_CHARS for line in lines):
-            raise forms.ValidationError(f"Бланкны мөр {LETTERHEAD_MAX_CHARS} тэмдэгтээс хэтрэхгүй байх ёстой.")
+            raise forms.ValidationError(f"Хаяг, утасны мөр {LETTERHEAD_MAX_CHARS} тэмдэгтээс хэтрэхгүй байх ёстой.")
         return text
 
     def clean_letterhead_logo(self) -> Any:
@@ -207,9 +216,9 @@ SECTIONS: tuple[Section, ...] = (
     Section("main", None, "", ("name", "director_name")),
     Section(
         "letterhead",
-        "Бланк (толгой хэсэг)",
-        "Тушаалын PDF-ийн дээд хэсгийн бланк: лого, байгууллагын мэдээлэл. Бланк нь Word загварт "
-        "орохгүй, PDF хэвлэх үед автоматаар нэмэгдэнэ.",
+        "Тушаалын дээд хэсэг (лого, хаяг)",
+        "Тушаалыг PDF-ээр хэвлэхэд хуудасны дээд талд гарах лого, байгууллагын хаяг, утас. "
+        "Word загварт оруулах шаардлагагүй: PDF хэвлэхэд өөрөө нэмэгдэнэ.",
         (
             "letterhead_logo",
             "letterhead_lines",
@@ -227,9 +236,9 @@ SECTIONS: tuple[Section, ...] = (
         "(тушаалыг цаасаар хөтөлнө). Өмнө гарсан тушаал, гарын үсэг хүлээж буй өөрчлөлт хэвээр үлдэнэ.",
         tuple(CompanySettings.ORDER_FLAGS.values()),
     ),
-    Section("slots", "Орон тоо", "", ("enforce_position_slots",)),
+    Section("slots", "Орон тооны хязгаар", "", ("enforce_position_slots",)),
     Section("contracts", "Гэрээ, туршилтын хугацаа", "", ("soon_days",)),
-    Section("sql", "Туслах: SQL хариулт", "", ("governed_sql_enabled",)),
+    Section("sql", "Туслахын өгөгдлийн хариулт", "", ("governed_sql_enabled",)),
     Section("reports", "Тайлан", "", ("report_corrections",)),
     Section(
         "own_info",

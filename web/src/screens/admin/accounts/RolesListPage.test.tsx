@@ -78,11 +78,11 @@ describe("RolesListPage", () => {
     answer = () => ({ data: listAnswer(), status: 200 });
   });
 
-  it("draws the heading, the back link, the columns and the rows with their counts", async () => {
+  it("draws the heading (no back link), the columns and the rows with their counts", async () => {
     renderPage("/admin-app/roles/");
 
     expect(await screen.findByRole("heading", { name: "Эрхийн бүлгүүд" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "← Админ хэсэг" }).getAttribute("href")).toBe("/admin-app/");
+    expect(screen.queryByRole("link", { name: "← Админ хэсэг" })).toBeNull(); // the sidebar is the way back
     expect(await screen.findByRole("columnheader", { name: "Нэр" })).toBeTruthy();
     expect(screen.getByRole("columnheader", { name: "Эрх" })).toBeTruthy();
     expect(screen.getByRole("columnheader", { name: "Хэрэглэгч" })).toBeTruthy();

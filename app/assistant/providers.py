@@ -7,8 +7,11 @@ import urllib.error
 import urllib.request
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from typing import TYPE_CHECKING, Any, Protocol
+
+from ai_client.client import LimitReached, ProxyClient, ProxyError, ProxyReply
+from django.conf import settings
 
 from assistant import config
 from assistant.entries import HelpEntry
@@ -64,6 +67,14 @@ class Choice:
 
 class ProviderError(Exception):
     """The provider call failed or its reply is not a valid choice."""
+
+
+class LimitReachedError(ProviderError):
+    """The central AI proxy refused the call: the tenant's usage limit is reached. reset_at says when it resets."""
+
+    def __init__(self, reset_at: datetime) -> None:
+        super().__init__(f"limit_reached, resets at {reset_at.isoformat()}")
+        self.reset_at = reset_at
 
 
 class _Usage:
@@ -458,15 +469,85 @@ class ClaudeProvider(_Usage):
         return self._call_json(_with_schema(system, schema), user, max_tokens=2000)
 
 
+def proxy_url_of(cfg: config.AssistantConfig) -> str:
+    """The proxy address to use: the one saved in the admin console, else the AI_PROXY_URL setting."""
+    return (cfg.proxy_url or settings.AI_PROXY_URL or "").strip()
+
+
+def _proxy_client(api_key: str, timeout: int, url: str | None = None) -> ProxyClient:
+    """The client for the proxy address (the admin console's, else the AI_PROXY_URL setting). A bad URL or key makes
+    ProxyClient raise; that is recorded here and the error is raised after the except block, so no traceback chains
+    the key or the URL."""
+    client: ProxyClient | None
+    try:
+        client = ProxyClient(settings.AI_PROXY_URL if url is None else url, api_key, timeout)
+    except Exception:  # ValueError for a bad URL or key; the message is not kept (it could name the key)
+        client = None
+    if client is None:
+        raise ProviderError("the AI proxy client could not be created")
+    return client
+
+
+class ProxyProvider(ClaudeProvider):
+    """The central AI proxy (app/ai_client). The prompts and the reply parsing are Claude's; only the model call goes
+    to the proxy, which holds the real key, enforces the limits and picks the real model. The model field is the
+    proxy alias. The call is never retried here: a retry would count against the tenant's limit again."""
+
+    name = "proxy"
+
+    def __init__(
+        self,
+        api_key: str,
+        model: str,
+        timeout: int,
+        client: ProxyClient | None = None,
+        product: str = "hr",
+        url: str | None = None,
+    ) -> None:
+        super().__init__(api_key=api_key, model=model, timeout=timeout)
+        self.product = product
+        self._client = _proxy_client(api_key, timeout, url) if client is None else client
+
+    def _call_json(self, system: str, user: str, max_tokens: int) -> Any:
+        """One call through the proxy. Failures are recorded in the except blocks and raised after them, so the
+        raised error has no context and no cause (nothing of the key or the proxy's raw answer is chained)."""
+        reply: ProxyReply | None = None
+        limit: LimitReached | None = None
+        code = ""
+        try:
+            reply = self._client.complete(
+                alias=self.model, system=system, user=user, schema=None, max_tokens=max_tokens, product=self.product
+            )
+        except LimitReached as exc:
+            limit = exc
+        except ProxyError as exc:  # includes ProxyUnavailable (code "unavailable")
+            code = exc.code
+        if limit is not None:
+            raise LimitReachedError(limit.reset_at)
+        if reply is None:
+            raise ProviderError(f"proxy {code}")
+        self._add_usage(reply.tokens_in, reply.tokens_out)
+        if not isinstance(reply.data, dict):
+            raise ProviderError("the model reply does not match the schema")
+        return reply.data
+
+
 def is_enabled() -> bool:
-    """True when the assistant is switched on and fully configured."""
+    """True when the assistant is switched on and fully configured. The proxy also needs its URL in the settings."""
     cfg = config.current()
-    return cfg.provider in ("claude", "deepseek", "gemini", "groq") and bool(cfg.api_key) and bool(cfg.model)
+    return (
+        cfg.provider in ("claude", "deepseek", "gemini", "groq", "proxy")
+        and bool(cfg.api_key)
+        and bool(cfg.model)
+        and (cfg.provider != "proxy" or bool(proxy_url_of(cfg)))
+    )
 
 
 def build_provider(cfg: config.AssistantConfig) -> Provider | None:
     """The adapter for a configuration, or None when it is off, incomplete or the adapter could not start."""
-    if cfg.provider not in ("claude", "deepseek", "gemini", "groq") or not cfg.api_key or not cfg.model:
+    if cfg.provider not in ("claude", "deepseek", "gemini", "groq", "proxy") or not cfg.api_key or not cfg.model:
+        return None
+    if cfg.provider == "proxy" and not proxy_url_of(cfg):
         return None
     try:
         if cfg.provider == "groq":
@@ -475,6 +556,8 @@ def build_provider(cfg: config.AssistantConfig) -> Provider | None:
             return DeepSeekProvider(api_key=cfg.api_key, model=cfg.model, timeout=cfg.timeout)
         if cfg.provider == "claude":
             return ClaudeProvider(api_key=cfg.api_key, model=cfg.model, timeout=cfg.timeout)
+        if cfg.provider == "proxy":
+            return ProxyProvider(api_key=cfg.api_key, model=cfg.model, timeout=cfg.timeout, url=proxy_url_of(cfg))
         return GeminiProvider(api_key=cfg.api_key, model=cfg.model, timeout=cfg.timeout)
     except ProviderError:
         logger.warning("The help assistant is off: the provider could not start.", exc_info=True)

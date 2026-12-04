@@ -17,7 +17,7 @@ afterEach(() => cleanup());
 describe("LetterheadMock", () => {
   it("is an image with the Mongolian name, and it draws the lines from the typed names", () => {
     render(<LetterheadMock values={BASE} companyName="Инфо ХХК" directorName="Б. Болд" />);
-    const paper = screen.getByRole("img", { name: "Бланкны урьдчилсан харагдац" });
+    const paper = screen.getByRole("img", { name: "Тушаалын дээд хэсгийн урьдчилсан харагдац" });
     expect(paper.textContent).toContain("Инфо ХХК");
     expect(paper.textContent).toContain("Б. Болд");
   });
@@ -51,7 +51,7 @@ describe("LetterheadMock", () => {
 
   it("shows the empty-lines text when there are no lines", () => {
     render(<LetterheadMock values={{ ...BASE, letterhead_lines: "" }} companyName="" directorName="" />);
-    expect(screen.getByText("Бланкны мөр хоосон байна")).toBeTruthy();
+    expect(screen.getByText("Хаяг, утасны мөр хоосон байна")).toBeTruthy();
   });
 
   it("hides the text and keeps the logo box for the logo-only preset", () => {

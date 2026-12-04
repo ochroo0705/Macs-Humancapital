@@ -11,6 +11,7 @@ class AssistantConfig:
     api_key: str
     model: str
     timeout: int
+    proxy_url: str = ""  # the MACS AI proxy address; empty = the AI_PROXY_URL setting (providers.proxy_url_of)
 
 
 def from_env() -> AssistantConfig:
@@ -30,4 +31,4 @@ def current() -> AssistantConfig:
     row = AssistantSettings.objects.filter(pk=1).first()
     if row is None:
         return from_env()
-    return AssistantConfig(row.provider, row.api_key, row.model, row.timeout)
+    return AssistantConfig(row.provider, row.api_key, row.model, row.timeout, row.proxy_url)

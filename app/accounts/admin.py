@@ -35,6 +35,7 @@ from .admin_rules import (
     permission_queryset,
 )
 from .audit import Category, record_safe
+from .display import login_display_name
 from .models import AccessScope, User
 from .passwords import set_temp_password
 
@@ -256,7 +257,23 @@ class UserAdmin(BaseUserAdmin[User], ModelAdmin):  # type: ignore[misc]
         ("Чухал огноо", {"fields": ("last_login", "date_joined"), "classes": ["tab"]}),
     )
     change_user_password_template = "admin/accounts/user/temp_password.html"  # noqa: S105 (a template path)
-    list_display = ("username", "first_name", "last_name", "is_active", "last_login")
+    list_display = ("username", "employee_name", "is_active", "last_login")
+    search_fields = (
+        "username",
+        "first_name",
+        "last_name",
+        "email",
+        "employee_ext__employee__given_name",
+        "employee_ext__employee__family_name",
+    )
+
+    def get_queryset(self, request: HttpRequest) -> Any:
+        return super().get_queryset(request).select_related("employee_ext__employee")
+
+    @admin.display(description="Ажилтны нэр")
+    def employee_name(self, obj: User) -> str:
+        """The linked employee's current name; the account's own first and last name are only a copy."""
+        return login_display_name(obj) or "-"
 
     def has_delete_permission(self, request: HttpRequest, obj: Any = None) -> bool:
         if obj is not None and is_last_admin(obj):

@@ -2,6 +2,7 @@
   "name": "macs-human-capital-web",
   "private": true,
   "version": "0.0.0",
+  "hcMinApiVersion": 1,
   "type": "module",
   "scripts": {
     "dev": "vite",

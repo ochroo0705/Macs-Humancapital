@@ -85,7 +85,7 @@
       });
     } else {
       var empty = el("p", "lh-empty");
-      empty.textContent = "Бланкны мөр хоосон байна";
+      empty.textContent = "Хаяг, утасны мөр хоосон байна";
       text.appendChild(empty);
     }
     if (style.showLogo) box.appendChild(logo);

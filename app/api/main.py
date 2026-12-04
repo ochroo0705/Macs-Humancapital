@@ -23,7 +23,9 @@ from api.assistant_workspace import saved_router, workspace_router
 from api.attention import attention_router
 from api.auth import auth_router
 from api.company import company_router
+from api.company_logo import company_logo_router
 from api.employee import employee_router
+from api.employee_photo import employee_photo_router
 from api.employee_writes import employee_write_router
 from api.errors import ApiError
 from api.events import events_router
@@ -48,8 +50,6 @@ from api.selfforms import selfform_list_router
 from api.slots import slot_router
 from api.staff_import import staff_import_router
 from api.today import today_router
-
-API_VERSION = 1  # bumped when the API changes shape in a way a client must notice (GET /api/v1/meta reports it)
 
 # Closed by default: every operation needs a signed-in session unless it says `auth=None` itself.
 # django_auth already enforces CSRF on unsafe methods, so csrf=True is not set (deprecated in ninja 1.4.3).
@@ -127,12 +127,14 @@ api.add_router("/selfforms", selfform_router)
 api.add_router("/selfforms", selfform_list_router)
 api.add_router("/apply", apply_router)  # the public employee form: no login, the token in the path is the key
 api.add_router("/employees", employee_router)
+api.add_router("/employees", employee_photo_router)
 api.add_router("/employees", employee_write_router)
 api.add_router("/employees", events_router)
 api.add_router("/employees", orders_router)
 api.add_router("/employees", order_files_router)
 api.add_router("/orders", order_register_router)
 api.add_router("/logs", log_router)
+api.add_router("/company", company_logo_router)  # the logo: open on purpose, before the login-only figures page
 api.add_router("/company", company_router)
 api.add_router("/slots", slot_router)
 api.add_router("/recruitment", recruitment_router)

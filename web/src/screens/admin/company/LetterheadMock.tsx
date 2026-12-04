@@ -33,7 +33,7 @@ export function LetterheadMock({ values, companyName, directorName }: Letterhead
   const lines = expandLines(textValue(values.letterhead_lines) ?? "", companyName, directorName);
 
   return (
-    <div role="img" aria-label="Бланкны урьдчилсан харагдац" className={style.classes.join(" ")}>
+    <div role="img" aria-label="Тушаалын дээд хэсгийн урьдчилсан харагдац" className={style.classes.join(" ")}>
       <div className="lh-logo" style={{ width: `${style.logoWidthPct}%` }}>
         Лого
       </div>
@@ -42,7 +42,7 @@ export function LetterheadMock({ values, companyName, directorName }: Letterhead
           {lines.length > 0 ? (
             lines.map((line, index) => <p key={index}>{line}</p>)
           ) : (
-            <p className="lh-empty">Бланкны мөр хоосон байна</p>
+            <p className="lh-empty">Хаяг, утасны мөр хоосон байна</p>
           )}
         </div>
       ) : null}

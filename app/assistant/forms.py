@@ -1,7 +1,9 @@
 import re
 from typing import Any
+from urllib.parse import urlsplit
 
 from django import forms
+from django.conf import settings
 from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
 from unfold.widgets import UnfoldAdminPasswordInput, UnfoldAdminTextInputWidget
@@ -99,7 +101,7 @@ class AssistantSettingsForm(forms.ModelForm):  # type: ignore[type-arg]
 
     class Meta:
         model = AssistantSettings
-        fields = ("provider", "api_key", "model", "timeout")
+        fields = ("provider", "proxy_url", "api_key", "model", "timeout")
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
@@ -109,7 +111,34 @@ class AssistantSettingsForm(forms.ModelForm):  # type: ignore[type-arg]
             else "Түлхүүр хадгалагдаагүй."
         )
         self.fields["provider"].help_text = "Хоосон бол туслах унтарна."
+        self.fields["proxy_url"].required = False
+        self.fields["proxy_url"].help_text = (
+            "MACS AI-ийн төв үйлчилгээний хаяг, жишээ нь https://ai.example.mn. "
+            "Хоосон бол серверийн тохиргооны (AI_PROXY_URL) хаягийг ашиглана. "
+            "Энэ үед API түлхүүр нь төв үйлчилгээнээс авсан түлхүүр (mac_…), "
+            "загвар нь төв үйлчилгээний нэр (hc-default)."
+        )
         self.fields["model"].help_text = "Жагсаалтаас сонгоно уу, эсвэл өөр загварын нэрийг гараар бичнэ үү."
+
+    def clean_proxy_url(self) -> str:
+        """A bare address: http(s)://host[:port][/prefix]. The trailing slash is dropped (the client adds the path)."""
+        raw = str(self.cleaned_data.get("proxy_url") or "").strip()
+        if not raw:
+            return ""
+        parts = urlsplit(raw)
+        if (
+            parts.scheme not in ("http", "https")
+            or not parts.hostname
+            or parts.query
+            or parts.fragment
+            or parts.username
+            or parts.password
+            or re.search(r"\s", raw)
+        ):
+            raise forms.ValidationError(
+                "Хаяг буруу байна. http:// эсвэл https://-ээр эхэлсэн бүтэн хаяг бичнэ үү (жишээ нь https://ai.example.mn)."
+            )
+        return raw.rstrip("/")
 
     def clean_api_key(self) -> str:
         return str(self.cleaned_data.get("api_key") or "").strip() or self.instance.api_key
@@ -118,6 +147,9 @@ class AssistantSettingsForm(forms.ModelForm):  # type: ignore[type-arg]
         data = super().clean() or {}
         provider, model = data.get("provider", ""), str(data.get("model", "")).strip()
         data["model"] = model
+        if provider == "proxy" and not data.get("proxy_url") and "proxy_url" not in self.errors:
+            if not settings.AI_PROXY_URL:
+                self.add_error("proxy_url", "Төв үйлчилгээний хаягийг оруулна уу.")
         if provider:
             if not model:
                 self.add_error("model", "Загвараа сонгох эсвэл бичнэ үү.")

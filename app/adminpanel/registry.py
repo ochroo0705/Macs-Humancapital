@@ -33,6 +33,28 @@ class AdminSpec:
     singleton: bool = False
 
 
+# The order of the tile groups on the admin home (2026-12-03). Before, the groups were sorted by letter, which put
+# «Бүтэц» before «Тохиргоо» for no reason. By task: people and roles first, then settings, then the assistant, then
+# the templates and the structure lists; any other group (the Django-only apps, «Хүсэлт») follows by letter.
+GROUP_ORDER: tuple[str, ...] = (
+    "Хэрэглэгч ба эрх",
+    "Тохиргоо",
+    "Туслах ба MCP",
+    "Загвар",
+    "Бүтэц",
+    "Ажилтны өгөгдөл",
+)
+
+# Screens that still open in the Django admin are grouped by their app's name, which says nothing to an admin
+# («MACS өгөгдөл», «Ажилтан»). They are put in one group by what they hold.
+APP_NAME_GROUP: dict[str, str] = {"MACS өгөгдөл": "Ажилтны өгөгдөл", "Ажилтан": "Ажилтны өгөгдөл"}
+
+
+def group_rank(label: str) -> tuple[int, str]:
+    """Sort key of a tile group: the listed groups in GROUP_ORDER, then the rest by letter."""
+    return (GROUP_ORDER.index(label), "") if label in GROUP_ORDER else (len(GROUP_ORDER), label)
+
+
 SPECS: dict[str, AdminSpec] = {
     "recruitment-settings": AdminSpec(
         slug="recruitment-settings",
@@ -47,7 +69,7 @@ SPECS: dict[str, AdminSpec] = {
         slug="annual-leave-rule",
         model=AnnualLeaveRule,
         label="Ээлжийн амралтын хуулийн тохиргоо",
-        group="Чөлөө",
+        group="Тохиргоо",
         fields=(
             "effective_from",
             "base_days",
@@ -116,7 +138,7 @@ REVIEW: dict[str, ReviewSpec] = {
         slug="help-questions",
         model=HelpQuestion,
         label="Туслахын асуултууд",
-        group="Туслах",
+        group="Туслах ба MCP",
         columns=(
             "asked_at",
             "user",
@@ -142,8 +164,8 @@ REVIEW: dict[str, ReviewSpec] = {
     "help-examples": ReviewSpec(
         slug="help-examples",
         model=HelpExample,
-        label="Сурсан жишээ, тест",
-        group="Туслах",
+        label="Туслахын сургалтын жишээ",
+        group="Туслах ба MCP",
         columns=("question", "entry_title", "kind", "active", "usage", "created_by", "created_at", "source"),
         filters=("kind", "active", "entry"),
         search=("question",),
@@ -155,7 +177,7 @@ REVIEW: dict[str, ReviewSpec] = {
         slug="verified-queries",
         model=VerifiedQuery,
         label="Баталгаажуулсан асуултууд",
-        group="Туслах",
+        group="Туслах ба MCP",
         columns=("created_at", "question", "status", "views", "proposed_by", "reviewed_by", "reviewed_at"),
         filters=("status",),
         search=("question",),
@@ -166,7 +188,7 @@ REVIEW: dict[str, ReviewSpec] = {
         slug="saved-tables",
         model=SavedTable,
         label="Хадгалсан хүснэгтүүд",
-        group="Туслах",
+        group="Туслах ба MCP",
         columns=("name", "visibility", "author", "updated_at"),
         filters=("visibility",),
         search=("name",),
@@ -175,7 +197,7 @@ REVIEW: dict[str, ReviewSpec] = {
         slug="mcp-tokens",
         model=McpToken,
         label="MCP токенууд",
-        group="MCP хандалт",
+        group="Туслах ба MCP",
         columns=("name", "user", "prefix", "created_at", "last_used_at", "revoked_at"),
         filters=("state",),
         search=("name", "prefix"),
@@ -186,7 +208,7 @@ REVIEW: dict[str, ReviewSpec] = {
         slug="mcp-calls",
         model=McpCall,
         label="MCP дуудлагын түүх",
-        group="MCP хандалт",
+        group="Туслах ба MCP",
         columns=("at", "token", "tool", "ok", "reason", "row_count", "duration_ms"),
         filters=("ok", "tool"),
         ordering=("-at",),
@@ -231,41 +253,41 @@ BESPOKE: dict[str, BespokeSpec] = {
     "help-examples": BespokeSpec(
         slug="help-examples",
         model=HelpExample,
-        label="Сурсан жишээ, тест",
-        group="Туслах",
+        label="Туслахын сургалтын жишээ",
+        group="Туслах ба MCP",
     ),
     "assistant-settings": BespokeSpec(
         slug="assistant-settings",
         model=AssistantSettings,
         label="Туслахын тохиргоо",
-        group="Туслах",
+        group="Тохиргоо",
         singleton=True,
     ),
     "checklist-templates": BespokeSpec(
         slug="checklist-templates",
         model=ChecklistTemplate,
         label=str(ChecklistTemplate._meta.verbose_name_plural),
-        group="Жагсаалт",
+        group="Загвар",
     ),
     # The Django tile sat under the employees app's name («Ажилтан»); the screen is its own React page now.
     "order-templates": BespokeSpec(
         slug="order-templates",
         model=OrderTemplate,
         label=str(OrderTemplate._meta.verbose_name_plural),
-        group="Ажилтан",
+        group="Загвар",
     ),
     # Production list tables with an HR active flag; the Django admin tiles for them sat under the macs app's name.
     "departments": BespokeSpec(
         slug="departments",
         model=Department,
         label=str(Department._meta.verbose_name_plural),
-        group="MACS өгөгдөл",
+        group="Бүтэц",
     ),
     "positions": BespokeSpec(
         slug="positions",
         model=Position,
         label=str(Position._meta.verbose_name_plural),
-        group="MACS өгөгдөл",
+        group="Бүтэц",
     ),
 }
 

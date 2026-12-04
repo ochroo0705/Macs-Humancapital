@@ -29,6 +29,7 @@ admin_roles_router = Router(tags=["admin-roles"])
 class PermItemOut(Schema):
     id: int
     label: str
+    help: str = ""  # one line on what the permission allows
 
 
 class PermCardOut(Schema):

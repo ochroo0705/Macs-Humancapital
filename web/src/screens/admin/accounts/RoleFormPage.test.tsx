@@ -40,11 +40,11 @@ function roleAnswer(overrides: Partial<RoleFormOut> = {}): RoleFormOut {
       {
         label: "Ажилтан",
         items: [
-          { id: 1, label: "Харах" },
-          { id: 2, label: "Засах" },
+          { id: 1, label: "Харах", help: "" },
+          { id: 2, label: "Засах", help: "" },
         ],
       },
-      { label: "Чөлөө", items: [{ id: 3, label: "Хүсэлт" }] },
+      { label: "Чөлөө", items: [{ id: 3, label: "Хүсэлт", help: "" }] },
     ],
     ...overrides,
   };
@@ -290,7 +290,7 @@ describe("RoleFormPage", () => {
     h.confirm.mockResolvedValue(false);
     renderPage("/admin-app/roles/5/");
     fireEvent.change(await screen.findByLabelText("Нэр *"), { target: { value: "Болд" } });
-    fireEvent.click(screen.getByRole("link", { name: "Админ хэсэг" }));
+    fireEvent.click(screen.getByRole("link", { name: /^← / }));
     await waitFor(() => expect(h.confirm).toHaveBeenCalledTimes(1));
     expect(location()).toBe("/admin-app/roles/5/");
   });

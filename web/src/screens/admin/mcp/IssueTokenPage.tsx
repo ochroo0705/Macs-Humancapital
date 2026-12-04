@@ -9,6 +9,7 @@ import { Forbidden, NotFound } from "../../../routes/ErrorPage";
 import { SAVE_FAILED_TEXT } from "../../employee/PageForm";
 import { AdminField } from "../AdminField";
 import { TokenShownPanel } from "./TokenShownPanel";
+import { AdminBack } from "../AdminBack";
 
 // The issue page of an MCP access token (/admin-app/mcp-tokens/new/). The user and the name are sent; the raw token comes
 // back once and is shown by TokenShownPanel. Leaving the page (or «Болсон») drops it: it is kept only in this page's state.
@@ -110,15 +111,7 @@ export function IssueTokenPage(): ReactNode {
 
   return (
     <>
-      <nav className="flex flex-wrap items-center gap-2 text-sm" aria-label="Замын хэсэг">
-        <AppLink to="/admin-app/" className={NAV_LINK}>
-          Админ хэсэг
-        </AppLink>
-        <span className="text-slate-400">/</span>
-        <AppLink to={LIST_PATH} className={NAV_LINK}>
-          Жагсаалт
-        </AppLink>
-      </nav>
+      <AdminBack to={LIST_PATH} />
 
       {data === undefined ? (
         query.isError ? (

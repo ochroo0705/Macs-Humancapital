@@ -78,6 +78,14 @@ def _checklist_section(user: User, employee: Employee, today: date) -> dict[str,
     return section_context(user, employee, today)
 
 
+def _can_open_staff_list(user: User) -> bool:
+    """Whether the staff-list report (the employees screen) opens for the viewer. Loaded per call: the report registry
+    imports employees."""
+    from reports import registry, staff_list
+
+    return registry.can_open(user, staff_list.REPORT)
+
+
 def _leave_section(user: User, employee: Employee, today: date) -> dict[str, object]:
     """Context of the employee page's leave block: grant periods read live. Viewing never writes grants."""
     if not leave_access.can_view(user):
@@ -270,6 +278,7 @@ def detail_facts(user: User, employee: Employee, today: date) -> dict[str, objec
         "can_attach": access.can_attach_order_files(user),  # the «Файл хавсаргах» menu item of «Бусад тушаал»
         **_leave_section(user, employee, today),
         **_checklist_section(user, employee, today),
+        "can_view_staff_list": _can_open_staff_list(user),  # else «← Ажилтнууд» goes to My page
         "can_view_salary": can_salary,
         "can_manage_salary": access.can_manage_salary(user),
         "can_view_personal": can_view_personal,
