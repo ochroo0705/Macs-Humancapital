@@ -14,7 +14,7 @@ from typing import Any
 from django.db import connection
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from autoservice import passwords, throttle, tokens
 from autoservice.registry import DEFAULT_LIMIT, DIRECTORIES, MAX_LIMIT, Directory
@@ -159,12 +159,17 @@ def _select(d: Directory, where: str, params: list[Any], limit: int, offset: int
     return rows, total
 
 
-@require_GET
+@csrf_exempt
+@require_http_methods(["GET", "POST"])
 @token_required
-def directory(request: HttpRequest, slug: str) -> JsonResponse:
+def directory(request: HttpRequest, slug: str) -> HttpResponse:
     d = DIRECTORIES.get(slug)
     if d is None:
         return error(404, "Ийм лавлах байхгүй.")
+    if request.method == "POST":
+        from autoservice import views_dirs  # noqa: PLC0415 - views_dirs imports this module
+
+        return views_dirs.create(request, slug)
     limit = _int(request.GET.get("limit"), DEFAULT_LIMIT, 1, MAX_LIMIT)
     offset = _int(request.GET.get("offset"), 0, 0, 10_000_000)
     conditions: list[str] = [f"({d.where})"] if d.where else []
