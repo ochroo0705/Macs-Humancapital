@@ -49,7 +49,7 @@ function listAnswer(year: number, enforce = false, rows: SlotRowOut[] = [ROW, RO
     next_offset: null,
     totals: { posts: 4, used: 3, free: 1 },
     enforce,
-    settings_url: "/admin/employees/companysettings/",
+    settings_url: "/admin-app/company/",
     empty_text: `${year} оны орон тоо бүртгэгдээгүй`,
   };
 }
@@ -226,7 +226,7 @@ describe("SlotsPage", () => {
     const { unmount } = renderPage("/employees/slots/?year=2026");
     expect(await screen.findByText("Асаалттай")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Байгууллагын тохиргоо" }).getAttribute("href")).toBe(
-      "/admin/employees/companysettings/",
+      "/admin-app/company/",
     );
     unmount();
 

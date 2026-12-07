@@ -2,12 +2,18 @@
 export const PORTED: RegExp[] = [
   /^\/$/,
   /^\/employees\/today\/$/,
+  // The people list: a redirect to the staff-list report (App.tsx PeopleListRedirect).
+  /^\/employees\/$/,
   /^\/employees\/\d+\/$/,
   /^\/employees\/company\/$/,
   /^\/employees\/orders\/$/,
   /^\/employees\/orders\/print\/$/,
   /^\/employees\/new\/$/,
   /^\/me\/$/,
+  // The My saved page (Миний хадгалсан): the viewer's own saved tables and report views, at /me/saved/ only.
+  /^\/me\/saved\/$/,
+  // The sign-in page (step P3 task 6). Without a trailing slash: Django's /login/ stays Django's page.
+  /^\/login$/,
   /^\/password\/change$/,
   /^\/welcome\/?$/,
   /^\/employees\/slots\/$/,
@@ -48,8 +54,8 @@ export const PORTED: RegExp[] = [
   // pages call them as API requests, so they are not page addresses here.
   /^\/employees\/import\/$/,
   /^\/employees\/import\/[0-9a-f-]{36}\/(?:map|preview|result)\/$/,
-  // The admin frame (step 7a): the home, a model's list, its new form and its edit form. The Django admin under /admin/
-  // stays Django for the models the frame does not cover.
+  // The admin frame (step 7a): the home, a model's list, its new form and its edit form. The Django admin was removed
+  // in P4; a model the frame does not cover has no route here.
   /^\/admin-app\/$/,
   /^\/admin-app\/[^/]+\/$/,
   /^\/admin-app\/[^/]+\/new\/$/,

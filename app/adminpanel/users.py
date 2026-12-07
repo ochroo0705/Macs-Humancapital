@@ -1,6 +1,6 @@
 """Request-free services for the users screen of the admin panel (the users admin service): the list of users, and
 later the form and the account actions. Every call takes a User and plain values, never an HttpRequest. Rights come
-from adminpanel.rights (the User ModelAdmin)."""
+from adminpanel.rights (the User rule in adminpanel/rules.py)."""
 
 import json
 from typing import Any, TypedDict
@@ -11,7 +11,6 @@ from accounts.audit import Category, record_safe
 from accounts.display import login_display_name
 from accounts.models import AccessScope, User
 from accounts.passwords import set_temp_password
-from django.contrib.admin.models import ADDITION, CHANGE, DELETION, LogEntry
 from django.contrib.auth.models import Group
 from django.core.exceptions import NON_FIELD_ERRORS, PermissionDenied
 from django.core.paginator import Paginator
@@ -22,6 +21,8 @@ from django.http import Http404
 from django.utils import timezone
 from macs.models import Branch, Department
 
+from adminpanel import audit
+from adminpanel.models import ADDITION, CHANGE, DELETION
 from adminpanel.rights import ESCALATION_MESSAGE, NOT_FOUND_MESSAGE, can
 from adminpanel.roles import PERMISSION_INVALID_MESSAGE, PermCard, permission_cards
 from adminpanel.service import ADD_TITLE, SaveResult
@@ -236,7 +237,7 @@ def save_user(user: User, pk: int | None, data: UserIn) -> UserSaveResult:
     direct permissions and the «Үзэх хүрээ» scope. pk None adds a user (needs the add right) and gives it a temporary
     password, returned once in temp_password; a pk edits one (needs the change right). A refused save answers ok False
     with form_errors and field_errors and writes nothing. Everything is one transaction, so a failing audit line rolls
-    the whole save back. One LogEntry for the saving user records the change, without any password."""
+    the whole save back. One audit row for the saving user records the change, without any password."""
     _check_view(user)
     row = _row_or_404(pk)
     if row is None:
@@ -292,7 +293,7 @@ def save_user(user: User, pk: int | None, data: UserIn) -> UserSaveResult:
         else:
             message = json.dumps([{"changed": {"fields": _changed_fields(form, before, obj)}}], ensure_ascii=False)
             flag = CHANGE
-        LogEntry.objects.log_actions(user.pk, [obj], flag, message, single_object=True)
+        audit.log_action(user, obj, flag, message)
     return UserSaveResult(ok=True, id=obj.pk, form_errors=[], field_errors={}, temp_password=temp_password)
 
 
@@ -308,7 +309,7 @@ SELF_DELETE_MESSAGE = "Өөрийгөө устгах боломжгүй."
 
 def reset_password(user: User, pk: int) -> PasswordResetOut:
     """Give one user a new temporary password, shown once in the answer. Needs the change right on that user (a user
-    may reset their own). The user must change it at the next sign-in. One LogEntry for the saving user, one system
+    may reset their own). The user must change it at the next sign-in. One audit row for the saving user, one system
     log line and the employee's chatter line; none of them carries the password."""
     _check_view(user)
     row = _row_or_404(pk)
@@ -318,7 +319,7 @@ def reset_password(user: User, pk: int) -> PasswordResetOut:
         raise PermissionDenied
     with transaction.atomic():
         temp_password = set_temp_password(row)
-        LogEntry.objects.log_actions(user.pk, [row], CHANGE, RESET_LOG_MESSAGE, single_object=True)
+        audit.log_action(user, row, CHANGE, RESET_LOG_MESSAGE)
         log_reset(row, user)
         record_safe(
             Category.ACCESS,
@@ -331,9 +332,9 @@ def reset_password(user: User, pk: int) -> PasswordResetOut:
 
 
 def delete_user(user: User, pk: int) -> None:
-    """Delete one user. Needs the delete right on that user, which the User ModelAdmin already refuses for the last
-    active super admin; a user may not delete themself. A LogEntry DELETION is written before the delete, in the same
-    transaction, so a failed delete leaves no log line behind."""
+    """Delete one user. Needs the delete right on that user, which the User rule in adminpanel/rules.py already
+    refuses for the last active super admin; a user may not delete themself. An audit row (DELETION) is written before
+    the delete, in the same transaction, so a failed delete leaves no log line behind."""
     _check_view(user)
     row = _row_or_404(pk)
     if row is None:
@@ -343,7 +344,7 @@ def delete_user(user: User, pk: int) -> None:
     if row.pk == user.pk:
         raise PermissionDenied(SELF_DELETE_MESSAGE)
     with transaction.atomic():
-        LogEntry.objects.log_actions(user.pk, [row], DELETION, "", single_object=True)
+        audit.log_action(user, row, DELETION, "")
         row.delete()
 
 

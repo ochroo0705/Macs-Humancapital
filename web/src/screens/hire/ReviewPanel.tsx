@@ -25,8 +25,9 @@ export type ReviewPanelProps = {
   duplicate: HireDuplicateOut | null;
   // The pk of the self-form submission HR decides on.
   submissionId: number;
-  // Called once after a successful decision with the page to open next (the Django self-forms list).
-  onDone: (redirect: string) => void;
+  // Called once after a successful decision with the page to open next (the Django self-forms list) and the server's
+  // success sentence for it (empty when the server sends none).
+  onDone: (redirect: string, message: string) => void;
 };
 
 type Decision = "send" | "reject";
@@ -120,7 +121,7 @@ export function ReviewPanel({ review, duplicate, submissionId, onDone }: ReviewP
       }
       done.current = true;
       setFinished(true);
-      onDone(result.redirect);
+      onDone(result.redirect, result.message);
     } catch {
       if (mounted.current) setError(GENERIC_FAILURE);
     } finally {

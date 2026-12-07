@@ -84,7 +84,7 @@ def _assistant_enabled(user: User | None) -> bool:
 def _workspace_enabled(user: User | None) -> bool:
     if user is None or not user.is_authenticated:
         return False
-    from assistant.ws_views import can_use_workspace  # local import: the assistant app loads its models
+    from assistant.ws_gate import can_use_workspace  # local import: the assistant app loads its models
 
     return can_use_workspace(user)
 

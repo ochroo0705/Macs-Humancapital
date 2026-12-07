@@ -17,11 +17,11 @@ from sqlcore.catalogue import Catalogue, Column, View
 from sqlcore.check import CheckedQuery, check_sql
 from sqlcore.limits import Limits, Result
 
-from assistant import sqlanswer, ws_service, ws_views
-from assistant.ws_views import CHAT_EMPTY_TEXT, CHAT_TOO_LONG_TEXT
+from assistant import sqlanswer, ws_gate, ws_service, ws_views
 from assistant.models import WorkspaceMessage, WorkspaceTab
 from assistant.ws_service import PROVIDER_LINE, REFINED_TEXT, REFUSED_LINE
 from assistant.ws_sql import Spec, spec_to_json
+from assistant.ws_views import CHAT_EMPTY_TEXT, CHAT_TOO_LONG_TEXT
 
 EMPLOYEES = View(
     name="GOV_EMPLOYEES",
@@ -83,6 +83,7 @@ def gate(monkeypatch: pytest.MonkeyPatch) -> dict[str, object]:
     state: dict[str, object] = {"views": (EMPLOYEES,)}
     monkeypatch.setattr(sqlanswer, "_setting_enabled", lambda: True)
     monkeypatch.setattr(sqlanswer, "_database_ready", lambda: True)
+    monkeypatch.setattr(ws_gate, "catalogue_views", lambda user: state["views"])
     monkeypatch.setattr(ws_views, "_catalogue_views", lambda user: state["views"])
     return state
 

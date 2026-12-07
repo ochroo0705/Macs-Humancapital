@@ -1,21 +1,21 @@
-"""The admin panel's home: one tile per model the user may see (counts for the covered models, the registry specs and
-the bespoke screens; the rest link to Django admin), and the user's own recent admin actions grouped by local day.
-Request-free: takes a User, never an HttpRequest. Rights come from adminpanel.rights (the model's ModelAdmin)."""
+"""The admin panel's home: one tile per screen the user may see (counts for the covered models, the registry specs,
+the review lists and the bespoke screens), and the user's own recent admin actions grouped by local day.
+Request-free: takes a User, never an HttpRequest. Rights come from adminpanel.rights (the rule tables in
+adminpanel.rules)."""
 
 from typing import Literal, TypedDict
 
 from accounts.models import User
-from django.apps import apps
-from django.contrib import admin
-from django.contrib.admin.models import ADDITION, CHANGE, DELETION, LogEntry
 from django.contrib.contenttypes.models import ContentType
 from django.db.models import Model
-from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import capfirst
 
-from adminpanel.registry import APP_NAME_GROUP, BESPOKE, REVIEW, SPECS, AdminSpec, BespokeSpec, ReviewSpec, group_rank
+from adminpanel.audit import ADDITION, CHANGE, DELETION
+from adminpanel.models import AdminAction
+from adminpanel.registry import BESPOKE, REVIEW, SPECS, AdminSpec, BespokeSpec, ReviewSpec, group_rank
 from adminpanel.rights import can
+from adminpanel.rules import admin_models
 
 # Content types whose admin actions are noise on the home page (app_label, model_name).
 NOISE = {("assistant", "assistantsettings")}
@@ -65,21 +65,10 @@ def home_page(user: User) -> HomeOut:
 
 def _groups(user: User) -> list[HomeGroup]:
     grouped: dict[str, list[HomeTile]] = {}
-    covered: set[type[Model]] = set()
     for spec in _covered_specs().values():
-        covered.add(spec.model)
         if not can(user, spec.model, "view"):
             continue
         grouped.setdefault(spec.group, []).append(_covered_tile(spec))
-    for model in admin.site._registry:
-        if model in covered or not can(user, model, "module"):
-            continue
-        meta = model._meta
-        url = reverse(f"admin:{meta.app_label}_{meta.model_name}_changelist")
-        app_name = str(apps.get_app_config(meta.app_label).verbose_name)
-        group_label = APP_NAME_GROUP.get(app_name, app_name)
-        tile = HomeTile(label=capfirst(str(meta.verbose_name_plural)), count=None, url=url, external=True)
-        grouped.setdefault(group_label, []).append(tile)
     return [
         HomeGroup(label=label, tiles=sorted(tiles, key=lambda tile: tile["label"]))
         for label, tiles in sorted(grouped.items(), key=lambda item: group_rank(item[0]))
@@ -106,9 +95,9 @@ def _covered_tile(spec: Covered) -> HomeTile:
 
 def _recent(user: User) -> list[RecentDay]:
     """The user's own actions on models the user may view, newest first, capped at RECENT_LIMIT after that filter."""
-    viewable = [model for model in admin.site._registry if can(user, model, "view")]
+    viewable = [model for model in admin_models() if can(user, model, "view")]
     type_ids = [ContentType.objects.get_for_model(model).pk for model in viewable]
-    entries = LogEntry.objects.filter(user_id=user.pk, content_type_id__in=type_ids).select_related("content_type")
+    entries = AdminAction.objects.filter(user_id=user.pk, content_type_id__in=type_ids).select_related("content_type")
     for app_label, model_name in NOISE:
         entries = entries.exclude(content_type__app_label=app_label, content_type__model=model_name)
     rows = list(entries.order_by("-action_time", "-pk")[:RECENT_LIMIT])
@@ -130,7 +119,7 @@ def _recent(user: User) -> list[RecentDay]:
     return [RecentDay(day=day, items=days[day]) for day in sorted(days, reverse=True)]
 
 
-def _existing_urls(rows: list[LogEntry]) -> dict[tuple[int, str], str]:
+def _existing_urls(rows: list[AdminAction]) -> dict[tuple[int, str], str]:
     """The covered screen for each (content type id, object id) in `rows` whose object still exists. The rows are
     already limited to models the user may view. One query per covered model, no query per row."""
     spec_by_model: dict[type[Model], Covered] = {spec.model: spec for spec in [*SPECS.values(), *BESPOKE.values()]}

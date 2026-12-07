@@ -1,19 +1,14 @@
 """Company letterhead: the fields on CompanySettings, the logo check in the admin form, and who may change them."""
 
 import io
-import warnings
 from pathlib import Path
 from typing import Any
 
 import pytest
-from accounts.models import User
-from django.contrib.admin.sites import AdminSite
-from django.contrib.auth.models import Permission
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import Client
 from PIL import Image
 
-from employees.admin import CompanySettingsAdmin, CompanySettingsForm
+from employees.company_form import CompanySettingsForm
 from employees.models import LETTERHEAD_LOGO_MM, CompanySettings
 
 pytestmark = pytest.mark.django_db
@@ -121,46 +116,6 @@ def test_form_accepts_png_and_jpg() -> None:
         assert form.is_valid(), form.errors
 
 
-def test_view_only_user_cannot_change_letterhead(client: Client) -> None:
-    user = User.objects.create_user("letterhead_viewer", password="x-long-pass-123")  # noqa: S106
-    user.is_staff = True
-    user.save(update_fields=["is_staff"])
-    user.user_permissions.add(
-        Permission.objects.get(codename="view_companysettings", content_type__app_label="employees")
-    )
-    client.force_login(user)
-    row = CompanySettings.get()
-
-    response = client.post(
-        f"/admin/employees/companysettings/{row.pk}/change/",
-        _form_data(letterhead_lines="Хаяг", letterhead_logo_size="large"),
-    )
-
-    assert response.status_code == 403
-    stored = CompanySettings.objects.get(pk=1)
-    assert stored.letterhead_lines == ""
-    assert stored.letterhead_logo_size == "medium"
-
-
-def test_logo_lands_in_order_files_root(client: Client, settings: Any) -> None:
-    client.force_login(User.objects.create_superuser("letterhead_admin", password="x-long-pass-123"))  # noqa: S106
-    row = CompanySettings.get()
-
-    response = client.post(
-        f"/admin/employees/companysettings/{row.pk}/change/",
-        _form_data(
-            name="Жишээ ХХК",
-            letterhead_lines="{company_name}",
-            letterhead_logo=_upload("logo.png", _image_bytes("PNG")),
-        ),
-    )
-
-    assert response.status_code == 302
-    stored = CompanySettings.objects.get(pk=1)
-    assert stored.letterhead_logo.name.startswith("letterhead/")
-    assert Path(settings.ORDER_FILES_ROOT, stored.letterhead_logo.name).is_file()
-
-
 def _solid_png(width: int, height: int) -> bytes:
     out = io.BytesIO()
     Image.new("RGB", (width, height), "red").save(out, "PNG")  # solid colour: compresses to a few kilobytes
@@ -202,13 +157,3 @@ def test_form_refuses_a_logo_with_too_many_pixels() -> None:
 
     assert not form.is_valid()
     assert "мегапиксел" in str(form.errors["letterhead_logo"])
-
-
-def test_letterhead_mock_renders_without_a_format_html_warning() -> None:
-    admin_page = CompanySettingsAdmin(CompanySettings, AdminSite())
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
-        html = admin_page.letterhead_mock(CompanySettings.get())
-
-    assert "data-letterhead-mock" in html
-    assert not [w for w in caught if "format_html" in str(w.message)]

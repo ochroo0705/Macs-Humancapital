@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 from accounts import audit_context, roles
 from accounts.models import SystemLogEntry, User
-from django.contrib.admin.models import LogEntry
+from adminpanel.models import AdminAction
 from django.contrib.auth.models import Group, Permission
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
@@ -101,7 +101,7 @@ def _snapshot() -> dict[str, Any]:
 
 
 def _audit_counts() -> tuple[int, int]:
-    return LogEntry.objects.count(), SystemLogEntry.objects.count()
+    return AdminAction.objects.count(), SystemLogEntry.objects.count()
 
 
 def _image(fmt: str = "PNG", size: tuple[int, int] = (4, 4)) -> bytes:
@@ -180,7 +180,7 @@ def test_refused_save_on_existing_row_changes_nothing(superuser: User) -> None:
     assert body["ok"] is False
     assert "soon_days" in body["field_errors"]
     assert _snapshot() == before  # the row, its modules text: unchanged
-    assert _audit_counts() == audit_before  # no LogEntry and no SystemLogEntry for a refused save
+    assert _audit_counts() == audit_before  # no AdminAction and no SystemLogEntry for a refused save
 
 
 def test_post_bad_values_json_422(superuser: User) -> None:

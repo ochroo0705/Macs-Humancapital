@@ -11,8 +11,8 @@ from datetime import date, timedelta
 from typing import Any
 
 from accounts.models import User
+from config import paths
 from django.db.models import QuerySet
-from django.urls import reverse
 from django.utils import timezone
 from employees import access, listing
 from macs.models import AwardRow, DisciplineRow, Employee
@@ -52,7 +52,7 @@ def full_name(r: ListRow) -> str:
 
 
 def detail_url(r: ListRow) -> str:
-    return reverse("employees:detail", args=[r.row.employee.pk])
+    return paths.employee(r.row.employee.pk)
 
 
 def or_none(text: str | None) -> str | None:

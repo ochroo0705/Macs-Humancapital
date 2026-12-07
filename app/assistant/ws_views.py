@@ -17,20 +17,26 @@ from urllib.parse import urlencode
 from accounts.models import User
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.models import AnonymousUser
-from django.core.cache import cache
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
-from hr_sql.host import HrHost
 
-from assistant import sqlanswer, ws_actions, ws_outputs, ws_pane, ws_run, ws_text
+from assistant import ws_actions, ws_outputs, ws_pane, ws_run, ws_text
 from assistant.models import HelpQuestion, WorkspaceTab
 from assistant.providers import get_provider
 from assistant.ws_chart import ChartSpec, chart_spec_from_json
 from assistant.ws_chartpane import ChartPage, chart_page_of, chart_table, figure_text, spec_page_of
+
+# GATE_CACHE_SECONDS and USE_PERMISSION are re-exported for the tests and the views' callers.
+from assistant.ws_gate import (  # noqa: F401
+    GATE_CACHE_SECONDS,
+    USE_PERMISSION,
+    XLSX_TYPE,
+    can_use_workspace,
+    catalogue_views,
+)
 from assistant.ws_limits import EXPORT_MAX_ROWS, MAX_TABS
 from assistant.ws_pages import chat_of, workspace_view
 from assistant.ws_query import TableQuery
@@ -55,7 +61,6 @@ SAVE_EMPTY_TEXT = ws_actions.SAVE_EMPTY_TEXT
 SAVED_TEXT = ws_actions.SAVED_TEXT
 SAVE_NAME_MAX = ws_actions.SAVE_NAME_MAX
 SAVE_VISIBILITIES = ws_actions.SAVE_VISIBILITIES
-GATE_CACHE_SECONDS = 60  # the gate answer per user is kept this long, shared by the views and the top bar
 CHAT_ERROR_HEADER = "X-Chat-Error"  # set on a refused line: the form swaps its fragment in, with the error line
 
 # The text helpers live in ws_text.py. The names below keep the old private names for the tests and
@@ -80,53 +85,9 @@ VIEW_TABLE = "table"  # the table pane's view: the tools and the rows (the defau
 VIEW_CHART = "chart"  # the other view (?view=chart): the chart and its numbers, only for a version with a valid chart
 
 
-def _catalogue_views(user: User) -> tuple:
-    """The views the viewer may read. A module-level seam: the tests replace it, so no Firebird is needed."""
-    return HrHost().catalogue_for(user).views
-
-
-USE_PERMISSION = "assistant.use_assistant"  # «Туслах ашиглах», set per role on the role form
-
-
-def _may_use(user: User) -> bool:
-    """Whether the viewer's role carries «Туслах ашиглах». A module-level seam: most tests replace it (conftest.py)."""
-    return user.has_perm(USE_PERMISSION)
-
-
-def _gate(user: User) -> bool:
-    """The gate itself: permission, switch on, governed database ready, at least one view. May raise (not caught)."""
-    if not _may_use(user):
-        return False
-    if not sqlanswer._setting_enabled():
-        return False
-    if not sqlanswer._database_ready():
-        return False
-    return bool(_catalogue_views(user))
-
-
-def can_use_workspace(user: User | AnonymousUser) -> bool:
-    """The workspace gate: «Туслах ашиглах» on the role, switch on, governed database ready, and at least one view.
-
-    The answer per signed-in user is cached for GATE_CACHE_SECONDS (only the boolean; never an exception). An
-    anonymous user answers False without touching the cache or the database.
-    Fails closed: an error while the gate is worked out answers False (the views then 404, the nav shows no entry).
-    Only the exception's type name is logged, never its message, which can carry a database detail.
-    Switching governed SQL off, or revoking a view, may take up to 60 s to show on the page; every run and refine
-    re-checks it live.
-    """
-    if not isinstance(user, User) or not user.is_authenticated:
-        return False
-    key = f"ws_gate:{user.pk}"
-    try:
-        cached = cache.get(key)
-        if cached is not None:
-            return bool(cached)
-        allowed = _gate(user)
-        cache.set(key, allowed, GATE_CACHE_SECONDS)
-        return allowed
-    except Exception as exc:
-        logger.warning("workspace gate failed: %s", type(exc).__name__)
-        return False
+# The gate lives in assistant.ws_gate (no view code there, so the API and MCP can use it). The names keep
+# their old spellings here: the views call them, and the tests patch or import them from this module.
+_catalogue_views = catalogue_views
 
 
 def _gated_user(request: HttpRequest) -> User:
@@ -511,7 +472,6 @@ def ws_table(request: HttpRequest, pk: int) -> HttpResponse:
     )
 
 
-XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 TEXT_TYPE = "text/plain; charset=utf-8"
 EXPORT_REFUSED = 409  # an export that cannot run answers with its Mongolian line (plain text) and no file
 

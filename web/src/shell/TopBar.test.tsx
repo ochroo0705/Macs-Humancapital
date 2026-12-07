@@ -146,15 +146,17 @@ describe("TopBar", () => {
     expect(await screen.findByText("3")).toBeTruthy();
   });
 
-  it("sends a nav item for a Django-only page to a full load into Django (legacy origin prefixed)", async () => {
-    vi.stubEnv("VITE_LEGACY_ORIGIN", "http://dj");
-    try {
-      renderBar([SINGLE, MENU]);
-      const link = await screen.findByRole("link", { name: /Ажилтан/ });
-      expect(link.getAttribute("href")).toBe("http://dj/employees/");
-    } finally {
-      vi.unstubAllEnvs();
-    }
+  it("sends a nav item under /admin-app/ to the React admin screen as a router link", async () => {
+    const ADMIN = {
+      key: "admin",
+      label: "Админ",
+      active: false,
+      badge: 0,
+      items: [{ label: "Админ", url: "/admin-app/", active: false, badge: 0, icon: "list", hint: "", compact: false, section: "" }],
+    };
+    renderBar([ADMIN, MENU]);
+    const link = await screen.findByRole("link", { name: /Админ/ });
+    expect(link.getAttribute("href")).toBe("/admin-app/");
   });
 
   it("renders a single-item group as a link with aria-current when it is the active one", async () => {
@@ -230,6 +232,28 @@ describe("TopBar", () => {
       expect(root?.hasAttribute("data-nav-menu")).toBe(true);
       expect(root?.parentElement).toBe(nav);
     }
+  });
+
+  it("opens the phone menu with every group's links, and a link tap closes it", async () => {
+    const { container } = renderBar([SINGLE, MENU]);
+    await screen.findByRole("link", { name: /Ажилтан/ });
+    expect(document.querySelector("[data-mobile-nav]")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Цэс" }));
+    const sheet = document.querySelector<HTMLElement>("[data-mobile-nav]");
+    expect(sheet).not.toBeNull();
+    // The menu group's items are flat rows in the sheet.
+    expect(sheet?.querySelector('a[href="/slots/"]')).not.toBeNull();
+    fireEvent.click(sheet!.querySelector('a[href="/slots/"]')!);
+    expect(document.querySelector("[data-mobile-nav]")).toBeNull();
+  });
+
+  it("closes the phone menu on Escape", async () => {
+    const { container } = renderBar([SINGLE]);
+    await screen.findByRole("link", { name: /Ажилтан/ });
+    fireEvent.click(screen.getByRole("button", { name: "Цэс" }));
+    expect(document.querySelector("[data-mobile-nav]")).not.toBeNull();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(document.querySelector("[data-mobile-nav]")).toBeNull();
   });
 
   it("makes no nav request for a user who must change the password", async () => {

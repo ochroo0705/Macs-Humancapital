@@ -18,6 +18,7 @@ from django.views.decorators.http import require_GET, require_POST
 from employees import access
 from employees.forms import StyledForm
 from employees.staff_import import reader, service, template
+from employees.staff_import.constants import PREVIEW_ERRORS, REJECTED_NAME, STATUS_LOOK
 from employees.staff_import.service import (  # noqa: F401  (re-exported: the tests import these from here)
     DEFAULT_KEYS,
     IN_PROGRESS,
@@ -28,20 +29,7 @@ from employees.staff_import.service import (  # noqa: F401  (re-exported: the te
 )
 
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-REJECTED_NAME = "алдаатай-мөрүүд.xlsx"
 TEMPLATE_NAME = "ajiltan-zagvar.xlsx"
-PREVIEW_ERRORS = {
-    "count": "Ажилтны тоо таарахгүй байна. Импорт хийгдсэнгүй. Тоог дахин бичнэ үү.",
-    "none": "Импорт хийх шинэ ажилтан алга.",
-    "claimed": "Энэ файлыг аль хэдийн импортолж байна эсвэл импортолсон байна.",
-    "file": "Файлыг уншиж чадсангүй. Файлыг дахин оруулна уу.",
-    "busy": IN_PROGRESS,
-}
-STATUS_LOOK = {
-    "new": ("Шинэ", "bg-emerald-100 text-emerald-800"),
-    "duplicate": ("Давхардсан", "bg-amber-100 text-amber-900"),
-    "error": ("Алдаатай", "bg-red-50 text-red-700 ring-1 ring-inset ring-red-200"),
-}
 STEP_URLS = {"map": "employees:import_map", "preview": "employees:import_preview", "result": "employees:import_result"}
 
 

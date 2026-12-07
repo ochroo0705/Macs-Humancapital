@@ -1,15 +1,14 @@
 """The "needs attention" strip above the employee list."""
 
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import date, timedelta
 from functools import cached_property
-from urllib.parse import urlencode
 
 from accounts.models import User
+from config import paths
 from django.db.models import Q
-from django.urls import reverse
 from django.utils import timezone
 from lists.models import DEATH, MeaningfulEntry
 from macs.models import ContactRow
@@ -162,7 +161,7 @@ def _death_meaning_missing(user: User) -> list[Attention]:
             "Жагсаалт: «Нас барсан» шалтгаан тохируулаагүй",
             "lists_death",
             MISSING,
-            url=reverse("lists:meaning"),
+            url=paths.lists_meaning(),
         )
     ]
 
@@ -182,7 +181,7 @@ def _leave_not_configured(user: User) -> list[Attention]:
             "Ээлжийн амралтын төрлийг сонгоогүй байна",
             "leave_not_configured",
             MISSING,
-            url=reverse("leave:settings"),
+            url=paths.leave_settings(),
         )
     ]
 
@@ -202,7 +201,7 @@ def _approval_role_removed(user: User) -> list[Attention]:
             "Чөлөө батлах роль устгагдсан тул тохиргоо өөрчлөгдсөн",
             "leave_approval_role_removed",
             MISSING,
-            url=reverse("leave:settings"),
+            url=paths.leave_settings(),
         )
     ]
 
@@ -224,7 +223,7 @@ def _leave_requests_waiting(user: User, today: date) -> list[Attention]:
             f"{count} чөлөөний хүсэлт таныг хүлээж байна",
             "leave_requests",
             DUE,
-            url=reverse("leave:requests"),
+            url=paths.leave_requests(),
         )
     ]
 
@@ -244,7 +243,7 @@ def _tasks_waiting(user: User, today: date) -> list[Attention]:
             f"{count} даалгавар таныг хүлээж байна",
             "checklist_tasks",
             DUE,
-            url=reverse("checklists:mine"),
+            url=paths.checklists_mine(),
         )
     ]
 
@@ -429,6 +428,10 @@ GROUP_URLS: dict[str, tuple[str, dict[str, str]]] = {
     "leave_requests": ("leave:requests", {}),
     "checklist_tasks": ("checklists:mine", {}),
 }  # "awaiting" has no entry: OrderState has no value for "waiting for a signed order"
+GROUP_PAGES: dict[str, Callable[[], str]] = {
+    "leave:requests": paths.leave_requests,
+    "checklists:mine": paths.checklists_mine,
+}  # the address of each GROUP_URLS name
 
 
 def label_clashes(items: list[Attention]) -> set[int]:
@@ -456,8 +459,7 @@ class Group:
         if self.kind not in GROUP_URLS:
             return ""
         name, query = GROUP_URLS[self.kind]
-        base = reverse(name)
-        return f"{base}?{urlencode(query)}" if query else base
+        return paths.with_query(GROUP_PAGES[name](), query)
 
     @property
     def dated(self) -> bool:

@@ -12,6 +12,7 @@ from typing import Any
 
 from accounts.models import User
 from checklists import access as checklist_access
+from config import paths
 from django.db.models import Q, QuerySet
 from django.http import QueryDict
 from django.urls import reverse
@@ -195,7 +196,7 @@ def saved_head(user: User, report: Report, query: str) -> SavedHead:
     """The saved views of the report for this viewer: the options they may see, the starter templates they may use, the
     one the cleaned address `query` matches, and whether they may change it. Each view's address and the match use the
     query as this viewer may see it."""
-    report_url = reverse("reports:report", args=[report.key])
+    report_url = paths.report(report.key)
     shown = [(v, _viewer_query(user, report, v.query)) for v in _visible_views(user, report.key)]
     current = next((v for v, own in shown if own == query), None)
     options = [
@@ -231,7 +232,7 @@ def default_view_redirect(request_get: QueryDict, is_htmx: bool, method: str, us
         return ""
     default = _visible_views(user, report.key).filter(is_default=True).first()
     cleaned = _viewer_query(user, report, default.query) if default is not None else ""
-    return _view_url(reverse("reports:report", args=[report.key]), cleaned) if cleaned else ""
+    return _view_url(paths.report(report.key), cleaned) if cleaned else ""
 
 
 def _selection_urls(user: User, report: Report) -> dict[str, str]:
@@ -282,8 +283,8 @@ def page_tools(user: User, report: Report, table: Table) -> PageTools:
         columns=report.picks_columns,
         rules=report.shows_count,
         format=report.shows_count and table.spec.layout not in ("chart", "pivot"),
-        print_url=address(reverse("reports:print", args=[report.key]), f),
-        excel_url=address(reverse("reports:excel", args=[report.key]), f) if user.has_perm(EXPORT_PERM) else "",
+        print_url=address(paths.report_print(report.key), f),
+        excel_url=address(paths.report_excel_api(report.key), f) if user.has_perm(EXPORT_PERM) else "",
         selectable=selectable,
         selection_urls=_selection_urls(user, report) if selectable else dict.fromkeys(SELECTION_KEYS, ""),
         staff_actions=report.key == "staff-list" and access.can_manage(user),

@@ -274,6 +274,35 @@ describe("ToolRibbon", () => {
     expect(where()).toBe("/reports/staff/?view=5");
   });
 
+  it("saved_select_to_a_address_that_is_not_a_react_page_is_logged_and_stays", () => {
+    const assign = vi.fn();
+    const original = window.location;
+    Object.defineProperty(window, "location", { value: { href: "", assign }, writable: true, configurable: true });
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      renderRibbon(
+        headFixture({
+          saved: {
+            can_edit_view: false,
+            current_view: null,
+            options: [{ name: "Бусад", selected: false, url: "/hire/5/" }],
+            plain_url: "/reports/staff/?view=plain",
+            template_current: false,
+            templates: [],
+          },
+        }),
+      );
+      fireEvent.change(screen.getByLabelText("Хадгалсан харагдац"), { target: { value: "/hire/5/" } });
+      expect(error).toHaveBeenCalledWith(expect.any(String), "/hire/5/");
+      expect(assign).not.toHaveBeenCalled();
+      expect(window.location.href).toBe("");
+      expect(where()).toBe("/reports/staff/?q=a");
+    } finally {
+      error.mockRestore();
+      Object.defineProperty(window, "location", { value: original, writable: true, configurable: true });
+    }
+  });
+
   it("the reset link and the staff buttons follow their rules", () => {
     renderRibbon(headFixture({ staff_actions: true }));
 

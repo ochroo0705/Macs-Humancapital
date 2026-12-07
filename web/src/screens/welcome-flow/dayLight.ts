@@ -1,6 +1,6 @@
-// The story's clock, shared with the page background. The journey sets it (minutes after midnight) as the chip moves
-// along the rail; the background listens and changes its colour and its beam of light to match. Outside the journey it
-// rests at the first stop (dawn) until the journey has been scrolled, and at the last stop (dusk) once it has passed.
+// The page background's clock (minutes after midnight). WelcomePage sets it from how far the whole page is scrolled, from
+// the first stop (dawn) at the top to the last (dusk) at the bottom; the background listens and changes its colour and its
+// beam of light to match. With reduced motion it rests at dawn.
 export const STOPS = [520, 735, 900, 1050] as const;
 
 type Listener = (minutes: number) => void;

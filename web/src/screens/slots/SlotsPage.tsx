@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import { useSlotList, type SlotListOut, type SlotRowOut } from "../../api/slots";
+import { AppLink } from "../../lib/AppLink";
 import { TLink } from "../../lib/viewTransition";
 import { Forbidden } from "../../routes/ErrorPage";
 import { SlotFormModal } from "./SlotFormModal";
@@ -103,9 +104,9 @@ export function SlotsPage({ onAdd = () => {}, onOpen = () => {} }: SlotsPageProp
             зөвхөн төлөвлөгөө хөтөлнө.
           </>
         )}
-        <a href={view.settings_url} className="ml-1 text-violet-700 hover:underline">
+        <AppLink to={view.settings_url} className="ml-1 text-violet-700 hover:underline">
           Байгууллагын тохиргоо
-        </a>
+        </AppLink>
       </div>
       {query.isError ? (
         <p role="alert" className="mt-3 text-sm text-red-600">

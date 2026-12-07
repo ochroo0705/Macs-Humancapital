@@ -17,6 +17,7 @@ from django.views.decorators.http import require_POST
 from employees import access
 from employees.selfform import service
 from employees.selfform.forms import SelfFormInvitationForm
+from employees.selfform.messages import NOTE_NEEDED, REASON_NEEDED
 from employees.services import selfform_page
 
 
@@ -118,9 +119,9 @@ def selfform_extend(request: HttpRequest, pk: int) -> HttpResponse:
     return redirect("employees:selfform_show", pk=pk)
 
 
-# The same texts as the service's own checks; the blank case is answered here, back on the hire page.
-_NOTE_NEEDED = "Засах шалтгаанаа бичнэ үү."
-_REASON_NEEDED = "Татгалзсан шалтгаанаа бичнэ үү."
+# The blank-note and blank-reason texts live in employees.selfform.messages; the names stay here for existing imports.
+_NOTE_NEEDED = NOTE_NEEDED
+_REASON_NEEDED = REASON_NEEDED
 
 
 @login_required

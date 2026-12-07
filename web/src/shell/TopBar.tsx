@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router";
 import { api } from "../api/client";
 import { AppLink } from "../lib/AppLink";
@@ -8,6 +8,7 @@ import { ScrollFloat } from "../widgets/Scrollbar";
 import { NavMenu, NavMenuProvider, type NavGroupData } from "./NavMenu";
 import { usePalettePanel } from "./palette/PalettePanelContext";
 import { LogoMark } from "./LogoMark";
+import { MobileNavButton, MobileNavDrawer } from "./MobileNavDrawer";
 import { ThemeMenu } from "./ThemeMenu";
 import { UserMenu } from "./UserMenu";
 import { useMeta } from "./useMeta";
@@ -41,6 +42,10 @@ export function TopBar() {
   const stripRef = useRef<HTMLDivElement>(null);
   const { data: groups } = useNav(pathname);
   const palette = usePalettePanel();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
+  // A page change closes the phone menu (a link tap also closes it; this covers back/forward).
+  useEffect(() => setDrawerOpen(false), [pathname]);
 
   // The active item scrolls into view after every page load (base.html line 88): once the strip has the groups for
   // the current location. A new location gives a new groups list, so the effect runs again for it.
@@ -53,19 +58,20 @@ export function TopBar() {
   return (
     <header data-app-header className="sticky top-0 z-40 bg-slate-800 text-white shadow-sm">
       <NavMenuProvider stripRef={stripRef}>
-        <nav className="flex flex-wrap items-stretch gap-1 px-4 text-sm sm:h-14 sm:flex-nowrap sm:px-6">
+        <nav className="flex h-14 items-stretch gap-1 px-4 text-sm sm:px-6">
+          <MobileNavButton open={drawerOpen} onClick={() => setDrawerOpen(true)} />
           <TLink
             to="/"
-            className="mr-2 flex shrink-0 items-center whitespace-nowrap text-base font-extrabold tracking-tight max-sm:mr-auto max-sm:min-h-14 sm:mr-4 sm:text-lg"
+            className="mr-2 flex min-w-0 shrink-0 items-center whitespace-nowrap text-base font-extrabold tracking-tight max-sm:mr-auto sm:mr-4 sm:text-lg"
           >
             <LogoMark variant="bar" size={28} className="mr-2 shrink-0" />
-            MACS&nbsp;<span className="text-violet-300">Human Capital</span>
+            MACS<span className="max-[380px]:hidden">&nbsp;<span className="text-violet-300">Human Capital</span></span>
           </TLink>
           {/* The strip scrolls sideways: scrollbars.js gives every scroll box a float rail, so does this. */}
           <ScrollFloat
             data-nav=""
             boxRef={stripRef}
-            className="flex min-w-0 flex-1 items-stretch gap-0.5 overflow-x-auto max-sm:order-last max-sm:h-11 max-sm:basis-full max-sm:border-t max-sm:border-white/10 xl:gap-1 [scrollbar-width:none]"
+            className="flex min-w-0 flex-1 items-stretch gap-0.5 overflow-x-auto max-sm:hidden xl:gap-1 [scrollbar-width:none]"
           >
             {(groups ?? []).map((group) =>
               group.items.length === 1 ? (
@@ -118,6 +124,7 @@ export function TopBar() {
           <ThemeMenu />
           <UserMenu />
         </nav>
+        {drawerOpen ? <MobileNavDrawer groups={groups ?? []} onClose={() => setDrawerOpen(false)} /> : null}
       </NavMenuProvider>
     </header>
   );

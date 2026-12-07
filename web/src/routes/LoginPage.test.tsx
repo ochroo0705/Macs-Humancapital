@@ -207,4 +207,65 @@ describe("LoginPage", () => {
 
     expect(await screen.findByText("HOME PAGE")).toBeTruthy();
   });
+
+  it("ignores an absolute next URL and goes to /", async () => {
+    vi.mocked(api.POST).mockResolvedValue({
+      data: { ok: true, must_change_password: false, csrf: "tok" },
+      response: { status: 200 },
+    } as never);
+    renderLogin("/login?next=https%3A%2F%2Fevil.example%2F");
+    await waitFor(() => expect(setCsrf).toHaveBeenCalledWith("tok"));
+
+    fireEvent.change(screen.getByLabelText("Нэвтрэх нэр"), { target: { value: "bat" } });
+    fireEvent.change(screen.getByLabelText("Нууц үг"), { target: { value: "secret" } });
+    fireEvent.click(screen.getByRole("button", { name: "Нэвтрэх" }));
+
+    expect(await screen.findByText("HOME PAGE")).toBeTruthy();
+  });
+
+  it("ignores a next with a tab after the slash (browsers strip it, so it would be //host) and goes to /", async () => {
+    vi.mocked(api.POST).mockResolvedValue({
+      data: { ok: true, must_change_password: false, csrf: "tok" },
+      response: { status: 200 },
+    } as never);
+    renderLogin("/login?next=%2F%09%2Fevil.example");
+    await waitFor(() => expect(setCsrf).toHaveBeenCalledWith("tok"));
+
+    fireEvent.change(screen.getByLabelText("Нэвтрэх нэр"), { target: { value: "bat" } });
+    fireEvent.change(screen.getByLabelText("Нууц үг"), { target: { value: "secret" } });
+    fireEvent.click(screen.getByRole("button", { name: "Нэвтрэх" }));
+
+    expect(await screen.findByText("HOME PAGE")).toBeTruthy();
+  });
+
+  it("ignores a protocol-relative next (//host) and goes to /", async () => {
+    vi.mocked(api.POST).mockResolvedValue({
+      data: { ok: true, must_change_password: false, csrf: "tok" },
+      response: { status: 200 },
+    } as never);
+    renderLogin("/login?next=%2F%2Fevil.example");
+    await waitFor(() => expect(setCsrf).toHaveBeenCalledWith("tok"));
+
+    fireEvent.change(screen.getByLabelText("Нэвтрэх нэр"), { target: { value: "bat" } });
+    fireEvent.change(screen.getByLabelText("Нууц үг"), { target: { value: "secret" } });
+    fireEvent.click(screen.getByRole("button", { name: "Нэвтрэх" }));
+
+    expect(await screen.findByText("HOME PAGE")).toBeTruthy();
+  });
+
+  it("sends a forced user to /password/change even when next is set", async () => {
+    vi.mocked(api.POST).mockResolvedValue({
+      data: { ok: true, must_change_password: true, csrf: "tok" },
+      response: { status: 200 },
+    } as never);
+    renderLogin("/login?next=%2Freports");
+    await waitFor(() => expect(setCsrf).toHaveBeenCalledWith("tok"));
+
+    fireEvent.change(screen.getByLabelText("Нэвтрэх нэр"), { target: { value: "bat" } });
+    fireEvent.change(screen.getByLabelText("Нууц үг"), { target: { value: "secret" } });
+    fireEvent.click(screen.getByRole("button", { name: "Нэвтрэх" }));
+
+    expect(await screen.findByText("PASSWORD CHANGE PAGE")).toBeTruthy();
+    expect(screen.queryByText("REPORTS PAGE")).toBeNull();
+  });
 });

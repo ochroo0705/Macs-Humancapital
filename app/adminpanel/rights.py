@@ -1,16 +1,16 @@
-"""Rights for the admin panel. Nothing is copied here: every check calls the model's registered ModelAdmin, so the
-Django admin and the admin panel always agree. An unknown slug, or a model the user may not view, is a 404 (the
-module is hidden); a model the user may view but not change is a 403."""
+"""Rights for the admin panel. Nothing is copied here: every check reads the model's rule table in adminpanel.rules (the
+rights of its former ModelAdmin class). An unknown slug, or a model the user may not view, is a 404 (the module is
+hidden); a model the user may view but not change is a 403."""
 
-from typing import Any, Literal
+from typing import Literal
 
 from accounts.models import User
-from django.contrib import admin
 from django.core.exceptions import PermissionDenied
 from django.db.models import Model
 from django.http import Http404
 
 from adminpanel.registry import SPECS, AdminSpec
+from adminpanel.rules import rules_for
 
 NOT_FOUND_MESSAGE = "Хуудас олдсонгүй"
 # A user or role change that would give or take away more than the acting user holds (users and roles services).
@@ -19,28 +19,16 @@ ESCALATION_MESSAGE = "Зөвхөн супер админ энэ эрхийг ө�
 Action = Literal["module", "view", "add", "change", "delete"]
 
 
-class _RightsRequest:
-    """The minimal request object the ModelAdmin rights methods read: they only look at `request.user`."""
-
-    def __init__(self, user: User) -> None:
-        self.user = user
-
-
 def can(user: User, model: type[Model], action: Action, obj: Model | None = None) -> bool:
-    """True when the model's registered ModelAdmin allows `action` for `user`. The Django admin site's own gate comes
-    first (the user is active and `is_staff`, as `AdminSite.has_permission` checks), so the panel is never more open
-    than the Django admin. Models without a registered ModelAdmin are never allowed."""
+    """True when the model's rule allows `action` for `user`. The Django admin site's own gate comes first (the user is
+    active and `is_staff`, as `AdminSite.has_permission` checks), so the panel is never more open than the Django admin.
+    Models without rules are never allowed."""
     if not (user.is_active and user.is_staff):
         return False
-    model_admin: Any = admin.site._registry.get(model)
-    if model_admin is None:
+    model_rules = rules_for(model)
+    if model_rules is None:
         return False
-    request = _RightsRequest(user)
-    if action == "module":
-        return bool(model_admin.has_module_permission(request))
-    if action == "add":
-        return bool(model_admin.has_add_permission(request))
-    return bool(getattr(model_admin, f"has_{action}_permission")(request, obj))
+    return bool(getattr(model_rules, action)(user, obj))
 
 
 def spec_for(user: User, slug: str, action: Action) -> AdminSpec:

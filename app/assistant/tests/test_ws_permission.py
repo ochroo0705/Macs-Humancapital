@@ -6,16 +6,16 @@ from accounts.models import User
 from django.contrib.auth.models import Group, Permission
 from django.core.cache import cache
 
-from assistant import sqlanswer, ws_views
+from assistant import sqlanswer, ws_gate, ws_views
 
 
 @pytest.fixture(autouse=True)
 def _real_check_and_open_gate(monkeypatch: pytest.MonkeyPatch) -> None:
     """The real permission check (undoing conftest's stand-in); every other part of the gate is open."""
-    monkeypatch.setattr(ws_views, "_may_use", lambda user: user.has_perm(ws_views.USE_PERMISSION))
+    monkeypatch.setattr(ws_gate, "_may_use", lambda user: user.has_perm(ws_gate.USE_PERMISSION))
     monkeypatch.setattr(sqlanswer, "_setting_enabled", lambda: True)
     monkeypatch.setattr(sqlanswer, "_database_ready", lambda: True)
-    monkeypatch.setattr(ws_views, "_catalogue_views", lambda user: (object(),))
+    monkeypatch.setattr(ws_gate, "catalogue_views", lambda user: (object(),))
     cache.clear()
 
 

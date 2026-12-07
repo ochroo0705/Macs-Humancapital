@@ -1,7 +1,8 @@
-"""User and role rules shared by the Django admin (accounts.admin) and the admin services.
+"""User and role rules shared by the admin panel's services (adminpanel) and the assistant.
 
-Kept apart from accounts.admin on purpose: the services import these rules without importing the Unfold
-admin forms. Bodies are unchanged from accounts.admin; only card_rank and log_reset lost their underscore.
+The rules were moved here from the Django admin module (accounts/admin.py, deleted in P4). Kept apart from the admin
+forms on purpose: the services import these rules without any form module. Bodies are unchanged; only card_rank and
+log_reset lost their underscore.
 """
 
 from typing import Any
@@ -67,7 +68,7 @@ PERMISSION_HELP: dict[str, str] = {
     "accounts.approve_leave": "Ажилтны чөлөөний хүсэлтийг батлах эсвэл татгалзах.",
     "accounts.issue_orders": "Хүний нөөцийн тушаал гаргах, баталгаажуулах.",
     "accounts.export_lists": "Жагсаалт, тайланг Excel файл болгон татах.",
-    "accounts.view_audit": "Хэн, хэзээ, юуг өөрчилснийг харуулсан бүртгэлийг үзэх.",
+    "accounts.view_audit": "Хэн, хэзээ, юуг өөрчилснийг харуулсан аудитыг үзэх.",
     "accounts.sign_orders": "Тушаалд дэлгэц дээр гарын үсэг зурах.",
     "accounts.attach_order_files": "Тушаалд скан эсвэл файл хавсаргах.",
     "macs.view_employees": "Бүх ажилтны жагсаалт, үндсэн мэдээллийг харах. Үгүй бол зөвхөн өөрийнхөө мэдээллийг харна.",

@@ -14,16 +14,15 @@ of employees.manage_position_slots may use it (403 "forbidden" for others, 401 f
 """
 
 from accounts.models import User
-from config import batching
+from config import batching, paths
 from django.http import HttpRequest
-from django.urls import reverse
 from django.utils import timezone
+from employees.forms import SlotForm
 from employees.models import CompanySettings
 from employees.services import slot_page, slots
 from employees.services.form_schema import add_info
 from employees.services.slot_page import exists_message
 from employees.slot_kind import MAIN, TEMPORARY
-from employees.views_slots import SlotForm
 from macs.models import Branch, NazgRow, Position
 from ninja import Router, Schema
 from ninja.errors import HttpError
@@ -144,7 +143,7 @@ def slot_list(request: HttpRequest, year: str = "", offset: str = "") -> SlotLis
         next_offset=start + size if more else None,
         totals=SlotTotalsOut(posts=total.posts, used=total.used, free=total.free),
         enforce=CompanySettings.get().enforce_position_slots,
-        settings_url=reverse("admin:employees_companysettings_changelist"),
+        settings_url=paths.admin_app("company"),
         empty_text=f"{chosen} оны орон тоо бүртгэгдээгүй",
     )
 

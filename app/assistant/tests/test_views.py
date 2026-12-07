@@ -6,12 +6,13 @@ from datetime import date
 
 import pytest
 from accounts.models import AccessScope, User
+from config import paths
 from django.test import Client
 from django.urls import reverse
-from employees.tests.helpers import next_order_number
 from employees.models import Employee
 from employees.services import history, macs_writes
 from employees.tests.conftest import _no_offboarding_templates, hire_values  # noqa: F401 (autouse)
+from employees.tests.helpers import next_order_number
 from macs.models import Branch
 
 from assistant import entries, views
@@ -264,7 +265,7 @@ def test_card_no_person_plain_link(
     client.force_login(role_user("hr"))
     body = client.post(URL, {"q": "Болд яаж харах вэ"}).content.decode()
     assert "Нээх →" in body
-    assert f'href="{reverse("employees:list")}"' in body
+    assert f'href="{paths.people_list()}"' in body
     assert "Нээх: " not in body
     assert "Аль ажилтан бэ?" not in body
     assert "Туяа" not in body

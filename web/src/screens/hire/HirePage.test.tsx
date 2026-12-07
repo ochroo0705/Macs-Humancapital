@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { nav } from "../../api/client";
 import type { EmployeeFormFieldOut } from "../../api/employeeWrites";
@@ -26,12 +26,26 @@ vi.mock("../../api/hire", () => ({
   rejectSubmission: vi.fn(),
 }));
 
-// The review panel is replaced by a stub with one button that reports a finished send-back (its onDone with a redirect).
+// The review panel is replaced by a stub with two buttons that report a finished decision (its onDone with a redirect and
+// a message): one with the server's sentence, one with no message.
 vi.mock("./ReviewPanel", async () => {
-  const { createElement } = await vi.importActual<typeof import("react")>("react");
+  const { createElement, Fragment } = await vi.importActual<typeof import("react")>("react");
   return {
-    ReviewPanel: ({ onDone }: { onDone: (redirect: string) => void }) =>
-      createElement("button", { type: "button", onClick: () => onDone("/employees/self-forms/") }, "review-done"),
+    ReviewPanel: ({ onDone }: { onDone: (redirect: string, message: string) => void }) =>
+      createElement(
+        Fragment,
+        null,
+        createElement(
+          "button",
+          { type: "button", onClick: () => onDone("/employees/self-forms/", "Анкетыг буцаалаа.") },
+          "review-done",
+        ),
+        createElement(
+          "button",
+          { type: "button", onClick: () => onDone("/employees/self-forms/", "") },
+          "review-done-empty",
+        ),
+      ),
   };
 });
 
@@ -119,6 +133,7 @@ function result(over: Partial<HireResultOut> = {}): HireResultOut {
     field_errors: {},
     form_errors: [],
     order_errors: [],
+    one_time_login: null,
     ...over,
   };
 }
@@ -164,6 +179,16 @@ afterEach(() => {
   navSpy.mockRestore();
 });
 
+// The self-forms list in these tests: shows that it opened and the router state it got.
+function StateProbe() {
+  const location = useLocation();
+  return (
+    <p>
+      self-forms list <span data-testid="router-state">{JSON.stringify(location.state)}</span>
+    </p>
+  );
+}
+
 function renderPage(path = "/employees/new/") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -172,6 +197,7 @@ function renderPage(path = "/employees/new/") {
         <Routes>
           <Route path="/employees/new/" element={<HirePage />} />
           <Route path="/employees/:pk/" element={<p>employee page</p>} />
+          <Route path="/employees/self-forms/" element={<StateProbe />} />
           <Route path="*" element={<p>other route</p>} />
         </Routes>
       </MemoryRouter>
@@ -198,7 +224,7 @@ describe("HirePage", () => {
 
   it("submit sends every value with its HTML name, the candidate and submission ids, and no photo when none chosen", async () => {
     formWith({ candidate: 5 });
-    submitMock.mockResolvedValueOnce(result({ ok: true, pk: 7, redirect: "/employees/" }));
+    submitMock.mockResolvedValueOnce(result({ ok: true, pk: 7, redirect: "/leave/new/" }));
     renderPage();
     typeInto("family_name", "Бат");
     clickSubmit();
@@ -217,7 +243,7 @@ describe("HirePage", () => {
       submission: "",
       photo: null,
     });
-    await waitFor(() => expect(navSpy).toHaveBeenCalledWith("/employees/"));
+    await waitFor(() => expect(navSpy).toHaveBeenCalledWith("/leave/new/"));
   });
 
   it("a checkbox is sent as \"on\" only when checked", async () => {
@@ -297,11 +323,47 @@ describe("HirePage", () => {
     expect(navSpy).not.toHaveBeenCalled();
   });
 
-  it("a legacy redirect after a hire goes through the full-page-load helper nav.assign", async () => {
-    submitMock.mockResolvedValueOnce(result({ ok: true, pk: 8, redirect: "/employees/" }));
+  it("a hire whose employee is not visible shows the one-time login on this page and does not navigate", async () => {
+    submitMock.mockResolvedValueOnce(
+      result({
+        ok: true,
+        pk: 21,
+        redirect: "/reports/staff-list/",
+        one_time_login: { username: "bold.out", password: "tmp-pass-9" },
+      }),
+    );
     renderPage();
     clickSubmit();
-    await waitFor(() => expect(navSpy).toHaveBeenCalledWith("/employees/"));
+    expect(await screen.findByText("tmp-pass-9")).toBeTruthy();
+    expect(screen.getByText("bold.out")).toBeTruthy();
+    expect(navSpy).not.toHaveBeenCalled();
+    expect(screen.queryByText("other route")).toBeNull();
+    expect(screen.queryByText("employee page")).toBeNull();
+    expect(isUnsaved("hire")).toBe(false);
+  });
+
+  it("the continue link of the one-time-login panel goes to the redirect in-app", async () => {
+    submitMock.mockResolvedValueOnce(
+      result({
+        ok: true,
+        pk: 21,
+        redirect: "/reports/staff-list/",
+        one_time_login: { username: "bold.out", password: "tmp-pass-9" },
+      }),
+    );
+    renderPage();
+    clickSubmit();
+    expect(await screen.findByText("tmp-pass-9")).toBeTruthy();
+    fireEvent.click(screen.getByRole("link", { name: "Ажилтнуудын жагсаалт" }));
+    expect(await screen.findByText("other route")).toBeTruthy();
+    expect(navSpy).not.toHaveBeenCalled();
+  });
+
+  it("a redirect to a page React does not serve, after a hire, goes through the full-page-load helper nav.assign", async () => {
+    submitMock.mockResolvedValueOnce(result({ ok: true, pk: 8, redirect: "/leave/new/" }));
+    renderPage();
+    clickSubmit();
+    await waitFor(() => expect(navSpy).toHaveBeenCalledWith("/leave/new/"));
     expect(screen.queryByText("employee page")).toBeNull();
   });
 
@@ -359,7 +421,7 @@ describe("HirePage", () => {
   });
 
   it("a successful hire clears the unsaved mark before navigating", async () => {
-    submitMock.mockResolvedValueOnce(result({ ok: true, pk: 8, redirect: "/employees/" }));
+    submitMock.mockResolvedValueOnce(result({ ok: true, pk: 8, redirect: "/leave/new/" }));
     let unsavedAtNav: boolean | null = null;
     navSpy.mockImplementation(() => {
       unsavedAtNav = isUnsaved("hire");
@@ -367,7 +429,7 @@ describe("HirePage", () => {
     renderPage();
     typeInto("family_name", "Бат");
     clickSubmit();
-    await waitFor(() => expect(navSpy).toHaveBeenCalledWith("/employees/"));
+    await waitFor(() => expect(navSpy).toHaveBeenCalledWith("/leave/new/"));
     expect(unsavedAtNav).toBe(false);
   });
 
@@ -386,17 +448,27 @@ describe("HirePage", () => {
     expect(event.defaultPrevented).toBe(false);
   });
 
-  it("the review panel onDone clears the unsaved mark before the page load", () => {
+  it("a review decision navigates in-app to the self-forms list with the success notice, and clears the unsaved mark", async () => {
     formWith({ review: { contact: [], education: [], family: [], has_photo: false, hr_note: "", submitted_at: "" }, submission: 3 });
-    let unsavedAtLoad: boolean | null = null;
-    navSpy.mockImplementation(() => {
-      unsavedAtLoad = isUnsaved("hire");
-    });
     renderPage();
     typeInto("family_name", "Бат");
+    expect(isUnsaved("hire")).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "review-done" }));
-    expect(navSpy).toHaveBeenCalledWith("/employees/self-forms/");
-    expect(unsavedAtLoad).toBe(false);
+    expect(await screen.findByText("self-forms list")).toBeTruthy();
+    expect(screen.getByTestId("router-state").textContent).toBe(
+      JSON.stringify({ notice: { text: "Анкетыг буцаалаа.", tone: "success" } }),
+    );
+    expect(isUnsaved("hire")).toBe(false);
+    expect(navSpy).not.toHaveBeenCalled();
+  });
+
+  it("a review decision with an empty message navigates to the list with no notice in router state", async () => {
+    formWith({ review: { contact: [], education: [], family: [], has_photo: false, hr_note: "", submitted_at: "" }, submission: 3 });
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "review-done-empty" }));
+    expect(await screen.findByText("self-forms list")).toBeTruthy();
+    // No router state at all (the router reports a missing state as null), so no notice reaches the list.
+    expect(screen.getByTestId("router-state").textContent).toBe("null");
   });
 
   it("a refused hire keeps the page unsaved", async () => {

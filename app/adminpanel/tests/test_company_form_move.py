@@ -1,25 +1,8 @@
-"""The company settings form moved to employees/company_form.py. The Django admin imports the same names back, and its
-fieldsets are built from the shared SECTIONS table, so the two cannot drift apart."""
+"""The company settings form lives in employees/company_form.py: the section table and the form's fields agree."""
 
 import pytest
 from accounts import modules
-from employees import admin, company_form
 from employees.company_form import ALL_FIELDS, SECTIONS, class_for_panel
-
-
-def test_admin_reexports_the_moved_names():
-    assert admin.CompanySettingsForm is company_form.CompanySettingsForm
-    assert admin.MODULE_FIELDS is company_form.MODULE_FIELDS
-    assert admin.approval_field_label is company_form.approval_field_label
-
-
-def test_sections_match_admin_fieldsets():
-    fieldsets = admin.CompanySettingsAdmin.fieldsets
-    assert len(fieldsets) == len(SECTIONS)
-    for section, (title, options) in zip(SECTIONS, fieldsets, strict=True):
-        assert title == section.title
-        expected = section.fields + ("letterhead_mock",) if section.key == "letterhead" else section.fields
-        assert tuple(options["fields"]) == expected
 
 
 def test_section_titles_and_keys_in_order():

@@ -9,8 +9,8 @@ import { useMainWidth } from "../../shell/mainWidth";
 const PAGE_TITLE_SUFFIX = " · MACS Human Capital";
 const MAIN_WIDTH = "max-w-none px-4 sm:px-6"; // a list page: full width (UI_RULES §4)
 const TITLES = {
-  employee: "Ажилтны бүртгэл",
-  system: "Системийн бүртгэл",
+  employee: "Ажилтны аудит",
+  system: "Системийн аудит",
 } as const;
 
 export type LogFrameProps = {
@@ -43,7 +43,7 @@ export function LogFrame({ current, tabs, excel, children }: LogFrameProps) {
               aria-current={current === "employee" ? "page" : undefined}
               className={`px-3 py-2 ${current === "employee" ? "bg-violet-600 text-white" : "bg-surface text-slate-700 hover:bg-slate-50"}`}
             >
-              Ажилтны бүртгэл
+              Ажилтны аудит
             </AppLink>
           )}
           {tabs.system && (
@@ -52,7 +52,7 @@ export function LogFrame({ current, tabs, excel, children }: LogFrameProps) {
               aria-current={current === "system" ? "page" : undefined}
               className={`px-3 py-2 ${current === "system" ? "bg-violet-600 text-white" : "bg-surface text-slate-700 hover:bg-slate-50"}`}
             >
-              Системийн бүртгэл
+              Системийн аудит
             </AppLink>
           )}
         </nav>

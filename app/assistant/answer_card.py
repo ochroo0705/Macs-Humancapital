@@ -12,9 +12,9 @@ from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
 
 from accounts.models import User
+from config import paths
 from django.core.exceptions import TooManyFieldsSent
 from django.http import QueryDict
-from django.urls import reverse
 from django.utils import timezone
 from employees.palette import PersonHit
 from employees.services.palette_rows import PaletteOpen, open_target
@@ -182,7 +182,7 @@ def chart_of(user: User, ta: TableAnswer) -> dict[str, str] | None:
         replace(f, columns=(), sort="", group="", layout="chart", lby=column.key, lchart="donut" if pie else "")
     )
     return {
-        "url": f"{reverse('reports:report', args=[REPORT.key])}?{params}",
+        "url": f"{paths.report(REPORT.key)}?{params}",
         "label": column.label,
         "kind": "дугуй" if pie else "багана",
     }

@@ -1,19 +1,10 @@
-import { legacyOrigin } from "./AppLink";
-
-// The employee photo is served by Django (same origin in production). In dev the React server is on another port, so
-// a path gets the Django origin. Shared by the rail and the header.
+// The employee photo is an /api path (/api/v1/employees/<pk>/photo) served same-origin by the API, in dev too (the
+// Vite server proxies /api). A photo URL is used as it comes, so this module needs no origin.
 export function photoSrc(url: string): string {
-  return url.startsWith("/") ? legacyOrigin() + url : url;
+  return url;
 }
 
-// `photo_srcset` is "<url> 2x, <url> 3x": each candidate's URL gets the same origin as `src`. Undefined when empty.
+// `photo_srcset` is "<url> 2x, <url> 3x". Returned as it comes, undefined when empty.
 export function photoSrcSet(srcset: string): string | undefined {
-  if (!srcset) return undefined;
-  return srcset
-    .split(",")
-    .map((candidate) => {
-      const [url, descriptor] = candidate.trim().split(/\s+/);
-      return descriptor ? `${photoSrc(url)} ${descriptor}` : photoSrc(url);
-    })
-    .join(", ");
+  return srcset || undefined;
 }

@@ -12,9 +12,8 @@ from datetime import date
 from typing import Any
 
 from accounts.models import User
-from config import batching
+from config import batching, paths
 from django.http import HttpRequest, HttpResponse
-from django.urls import reverse
 from django.utils import timezone
 from employees import access as employee_access
 from employees.models import Employee
@@ -297,7 +296,7 @@ def leave_list(
         rows=[_row_out(row, person, may_record, today) for row, person in batch],
         next_offset=start + size if more else None,
         can_record=may_record,
-        report_url=reverse("reports:report", args=[REPORT_NAME]) if user.has_perm("reports.view_reports") else None,
+        report_url=paths.report(REPORT_NAME) if user.has_perm("reports.view_reports") else None,
         not_configured=not_configured,
         missing_holidays=[LeaveMissingYearOut(year=year, can_register=may_settings) for year in missing],
         types=[LeaveChoiceOut(value=t.pk, label=str(t)) for t in LeaveTypeRow.objects.all()],

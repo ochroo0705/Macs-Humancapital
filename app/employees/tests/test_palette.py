@@ -5,6 +5,7 @@ from typing import Any
 
 import pytest
 from accounts.models import User
+from config import paths
 from django.contrib.auth.models import Group, Permission
 from django.db import connection
 from django.db.models import F
@@ -64,7 +65,7 @@ def test_screens_with_empty_query_list_every_allowed_screen(listed: Employee) ->
         "Амралтын үлдэгдэл",
         "Ажилд авах",
         "Тайлан",
-        "Ажилтны бүртгэл",
+        "Ажилтны аудит",
     ]
     if hr.has_perm("lists.manage_lists"):
         expected.append("Жагсаалтууд")
@@ -79,7 +80,7 @@ def test_screens_hide_what_the_user_may_not_open(listed: Employee) -> None:
     titles = [s.title for s in palette.screens(emp, "")]
     assert "Миний даалгавар" in titles
     assert "Өнөөдөр" not in titles  # as the top bar: Today is for those who see the staff
-    assert "Ажилтны бүртгэл" not in titles
+    assert "Ажилтны аудит" not in titles
     assert "Тушаалын бүртгэл" not in titles
     assert "Жагсаалтууд" not in titles
     assert "Тайлан" not in titles
@@ -333,7 +334,8 @@ def test_people_only_include_employees_hr_has_touched(actor: User, job_values: d
         start=date(2026, 1, 5),
         job=job_values,
         salary=Decimal("2500000"),
-        by=actor,
+        by=actor,
+
         order_number=next_order_number(),
     )
     EmployeeExt.objects.filter(employee=emp).delete()  # history.hire writes the HR row; drop it to model "not touched"
@@ -365,7 +367,8 @@ def test_people_mark_leavers(listed: Employee, actor: User, job_values: dict[str
         reason="",
         note="",
         by=actor,
-        fired_reason=named(FiredReason, "Өөрийн хүсэлтээр"),
+        fired_reason=named(FiredReason, "Өөрийн хүсэлтээр"),
+
         order_number=next_order_number(),
     )
     hr = _user("HR", "pal_hr9")
@@ -392,7 +395,8 @@ def test_people_do_not_match_phone_or_register_no(actor: User, job_values: dict[
         start=date(2026, 1, 5),
         job=job_values,
         salary=Decimal("2500000"),
-        by=actor,
+        by=actor,
+
         order_number=next_order_number(),
     )
     ensure_ext(emp)
@@ -573,7 +577,8 @@ def test_palette_marks_leavers(client: Client, actor: User, job_values: dict[str
         reason="",
         note="",
         by=actor,
-        fired_reason=named(FiredReason, "Өөрийн хүсэлтээр"),
+        fired_reason=named(FiredReason, "Өөрийн хүсэлтээр"),
+
         order_number=next_order_number(),
     )
     client.force_login(_user("HR", "pal_v3"))
@@ -762,7 +767,8 @@ def test_no_person_actions_for_a_left_person(actor: User, job_values: dict[str, 
         reason="",
         note="",
         by=actor,
-        fired_reason=named(FiredReason, "Өөрийн хүсэлтээр"),
+        fired_reason=named(FiredReason, "Өөрийн хүсэлтээр"),
+
         order_number=next_order_number(),
     )
     hr = _user("HR", "pal_pa6")
@@ -805,7 +811,8 @@ def test_palette_shows_no_person_actions_for_a_left_person(
         reason="",
         note="",
         by=actor,
-        fired_reason=named(FiredReason, "Өөрийн хүсэлтээр"),
+        fired_reason=named(FiredReason, "Өөрийн хүсэлтээр"),
+
         order_number=next_order_number(),
     )
     client.force_login(_user("HR", "pal_pa9"))
@@ -868,7 +875,8 @@ def test_recent_drops_a_person_with_no_hr_row(actor: User, job_values: dict[str,
         start=date(2026, 1, 5),
         job=job_values,
         salary=Decimal("2500000"),
-        by=actor,
+        by=actor,
+
         order_number=next_order_number(),
     )
     EmployeeExt.objects.filter(employee=emp).delete()
@@ -1012,7 +1020,8 @@ def test_empty_box_context_group_is_absent_for_a_left_person(
         reason="",
         note="",
         by=actor,
-        fired_reason=named(FiredReason, "Өөрийн хүсэлтээр"),
+        fired_reason=named(FiredReason, "Өөрийн хүсэлтээр"),
+
         order_number=next_order_number(),
     )
     client.force_login(_user("HR", "pal_ctx4"))
@@ -1363,7 +1372,7 @@ def test_empty_state_keeps_its_text_and_offers_the_employee_list(client: Client,
     body = client.get(reverse("employees:palette"), {"q": "zzzzqq"}).content.decode()
     assert "data-palette-empty" in body and "Юу ч олдсонгүй" in body
     assert body.index("Юу ч олдсонгүй") < body.index("Эсвэл нээх:") < body.index("Ажилтнууд</span>")
-    link = _anchor(body, reverse("employees:list"))
+    link = _anchor(body, paths.people_list())  # the people list is the staff-list report
     assert "data-palette-item" in link and 'role="option"' in link  # keyboard-selectable like any row
     client.force_login(_user("Employee", "pal_empty2"))
     body = client.get(reverse("employees:palette"), {"q": "zzzzqq"}).content.decode()
@@ -1577,8 +1586,8 @@ def _hire_simple() -> Employee:
 def test_logs_are_offered_by_their_own_rights(listed: Employee) -> None:
     hr = _user("HR", "pal_new7")
     auditor = _user("Auditor", "pal_new8")
-    employee_log = palette.Screen("Ажилтны бүртгэл", reverse("logs:employee"))
-    system_log = palette.Screen("Системийн бүртгэл", reverse("logs:system"))
+    employee_log = palette.Screen("Ажилтны аудит", reverse("logs:employee"))
+    system_log = palette.Screen("Системийн аудит", reverse("logs:system"))
     assert employee_log in palette.screens(hr, "")
     assert (system_log in palette.screens(hr, "")) == hr.has_perm("accounts.view_audit")
     # The employees screen is the staff-list report: only who may open that report is offered it.
@@ -1586,7 +1595,7 @@ def test_logs_are_offered_by_their_own_rights(listed: Employee) -> None:
         palette.Screen("Миний даалгавар", reverse("checklists:mine")),
         system_log,
     ]
-    assert palette.screens(auditor, "бүртгэл") == [system_log]
+    assert palette.screens(auditor, "аудит") == [system_log]
 
 
 def test_import_and_admin_need_their_rights(listed: Employee) -> None:
@@ -1594,7 +1603,7 @@ def test_import_and_admin_need_their_rights(listed: Employee) -> None:
     accountant = _user("Accountant", "pal_new10")
     assert [a.title for a in palette.actions(hr, "импорт")] == ["Ажилтан импортлох"]
     assert palette.actions(accountant, "импорт") == []
-    admin_page = palette.Screen("Админ хэсэг", reverse("admin:index"))
+    admin_page = palette.Screen("Админ хэсэг", "/admin-app/")
     assert admin_page not in palette.screens(hr, "админ")
     hr.is_staff = True
     hr.save(update_fields=["is_staff"])
@@ -1676,6 +1685,10 @@ def test_every_offered_entry_opens_for_that_user(client: Client, role: str) -> N
     assert entries  # every signed-in user is offered something (at least the password change)
     refused = []
     for title, url, modal in entries:
+        if url.startswith("/admin-app/"):
+            # A React admin screen: Django has no route for it (the SPA serves it), so the test client cannot open it.
+            # Who may open it is checked by test_import_and_admin_need_their_rights and the admin panel API tests.
+            continue
         response = client.get(url, headers={"HX-Request": "true"} if modal else {})
         if response.status_code != 200:
             refused.append((title, url, response.status_code))

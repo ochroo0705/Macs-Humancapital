@@ -5,9 +5,11 @@ the view, and the data (a QueryDict or a dict of the form's fields). The errors 
 form's own field and form error lists, so each caller shows them its own way."""
 
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any
 
 from accounts.models import User
+from config import paths
 from django.core.exceptions import NON_FIELD_ERRORS, PermissionDenied
 from django.db import IntegrityError, transaction
 from django.http import Http404, QueryDict
@@ -17,7 +19,15 @@ from reports import registry
 from reports.filters import parse_filters, to_query
 from reports.forms import SavedViewForm
 from reports.models import SavedView
-from reports.services.page_head import PRIVATE, SHARED, _cleaned_for, _may_change, _sees_private
+from reports.services.page_head import (
+    PRIVATE,
+    SHARED,
+    _cleaned_for,
+    _may_change,
+    _sees_private,
+    _view_url,
+    _viewer_query,
+)
 from reports.types import Report
 
 DUPLICATE_NAME = "Ийм нэртэй харагдац байна."
@@ -159,6 +169,43 @@ def update_view(user: User, view: SavedView, data: QueryDict | dict[str, Any]) -
             raise
         return SaveResult(view=None, field_errors={"name": [DUPLICATE_NAME]})
     return SaveResult(view=view)
+
+
+@dataclass(frozen=True)
+class OwnView:
+    """One of the viewer's own saved views, for the «Миний харагдац» list: its report, when it was last changed, and the
+    address that opens it as this viewer sees it."""
+
+    id: int
+    name: str
+    report_key: str
+    report_title: str
+    visibility: str
+    updated: datetime
+    open_url: str
+
+
+def own_views(user: User) -> list[OwnView]:
+    """The views the user authored, newest change first. A view is skipped when its report is gone, keeps no saved
+    views, or the viewer may not open it: that is not an error, the view just is not listed."""
+    rows = []
+    for view in SavedView.objects.filter(author=user).order_by("-updated_at"):
+        report = registry.get(view.report)
+        if report is None or not report.saved_views or not registry.can_open(user, report):
+            continue
+        report_url = paths.report(report.key)
+        rows.append(
+            OwnView(
+                id=view.pk,
+                name=view.name,
+                report_key=report.key,
+                report_title=report.title,
+                visibility=view.visibility,
+                updated=view.updated_at,
+                open_url=_view_url(report_url, _viewer_query(user, report, view.query)),
+            )
+        )
+    return rows
 
 
 def delete_view(user: User, view: SavedView) -> str:

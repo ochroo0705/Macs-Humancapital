@@ -33,6 +33,10 @@ PREVIEW_FAILED_MESSAGE = "Загварыг бөглөж чадсангүй. Та
 NOT_EDITABLE_MESSAGE = "Энэ загварыг энд засах боломжгүй. Word файл оруулах эсвэл стандарт загварт буцаана уу."
 NOT_DOCX_MESSAGE = "Зөвхөн Word (.docx) файл оруулна уу."
 TOO_BIG_MESSAGE = "Файл 5 MB-аас хэтрэхгүй байх ёстой."
+BAD_REQUEST_MESSAGE = "Хүсэлтийн өгөгдөл буруу байна."
+BAD_UPDATED_AT_MESSAGE = "«updated_at» талбар дутуу эсвэл буруу байна."
+BAD_LETTERHEAD_MESSAGE = "«Бланк дээр гаргах» сонголт үнэн эсвэл худал байх ёстой."
+BAD_EMPLOYEE_MESSAGE = "«employee_id» талбар буруу байна."
 
 
 class TemplateRefused(Exception):

@@ -10,9 +10,7 @@ from accounts.models import User
 from assistant.models import AssistantSettings
 from checklists.models import ChecklistKind, ChecklistTemplate
 from django.conf import settings
-from django.contrib.admin.models import CHANGE, LogEntry
 from django.contrib.auth.models import Group, Permission
-from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import capfirst
 from employees.models import ActivityEntry, CompanySettings, Department, OrderTemplate, OrderType, Position
@@ -20,8 +18,10 @@ from employees.services import macs_writes
 from leave.models import AnnualLeaveRule
 from recruitment.models import RecruitmentSettings
 
-from adminpanel import home
+from adminpanel import audit, home
 from adminpanel.home import home_page
+from adminpanel.models import CHANGE, AdminAction
+from adminpanel.registry import SPECS
 
 WELCOME_ON = "welcome" in settings.INSTALLED_APPS
 if WELCOME_ON:
@@ -56,11 +56,11 @@ def _tiles(out: dict) -> dict[str, dict]:  # type: ignore[type-arg]
 
 
 def _log_at(user: User, obj: object, when: datetime, flag: int = CHANGE) -> None:
-    """Write one admin LogEntry for `obj`, then move its action_time to `when` (an aware datetime)."""
-    LogEntry.objects.log_actions(user.pk, [obj], flag, "test", single_object=True)
-    latest = LogEntry.objects.order_by("-pk").first()
+    """Write one audit row for `obj`, then move its action_time to `when` (an aware datetime)."""
+    audit.log_action(user, obj, flag, "test")
+    latest = AdminAction.objects.order_by("-pk").first()
     assert latest is not None
-    LogEntry.objects.filter(pk=latest.pk).update(action_time=when)
+    AdminAction.objects.filter(pk=latest.pk).update(action_time=when)
 
 
 def _local(year: int, month: int, day: int, hour: int) -> datetime:
@@ -77,13 +77,14 @@ def test_covered_model_tile_has_count_and_react_url(superuser: User) -> None:
     assert tile["external"] is False
 
 
-def test_uncovered_model_links_to_django_admin(superuser: User) -> None:
-    meta = ActivityEntry._meta  # not covered by the panel: departments and positions are bespoke screens now
-    tile = _tiles(home_page(superuser))[capfirst(meta.verbose_name_plural)]
-    assert tile["external"] is True
-    assert tile["count"] is None
-    assert tile["url"] == reverse(f"admin:{meta.app_label}_{meta.model_name}_changelist")
-    assert tile["url"].startswith("/admin/")
+def test_model_without_a_screen_gets_no_tile(superuser: User, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Every model the panel covers has a React screen, so no tile falls back to the Django admin. The activity log's
+    # spec is taken out of the registry for this test only: its model then has no tile at all.
+    monkeypatch.delitem(SPECS, "activity-log")
+    meta = ActivityEntry._meta
+    urls = [tile["url"] for group in home_page(superuser)["groups"] for tile in group["tiles"]]
+    assert capfirst(meta.verbose_name_plural) not in _tiles(home_page(superuser))
+    assert not any(url.startswith("/admin/") for url in urls)
 
 
 def test_hidden_model_not_listed(hr_user: User) -> None:
@@ -119,7 +120,8 @@ def test_recent_excludes_assistant_settings_and_groups_by_day(superuser: User) -
 
 def test_recent_capped_at_30(superuser: User) -> None:
     recruitment = RecruitmentSettings.get()
-    LogEntry.objects.log_actions(superuser.pk, [recruitment] * 35, CHANGE, "test")
+    for _ in range(35):
+        audit.log_action(superuser, recruitment, CHANGE, "test")
     total = sum(len(day["items"]) for day in home_page(superuser)["recent"])
     assert total == 30
 
@@ -152,7 +154,8 @@ def test_recent_skips_models_user_cannot_view_and_cap_fills_from_visible(monkeyp
     the user may see (the cap applies after the view filter)."""
     admin_user = _user("home_capfill", roles.ADMIN)
     recruitment = RecruitmentSettings.get()
-    LogEntry.objects.log_actions(admin_user.pk, [recruitment] * 35, CHANGE, "test")
+    for _ in range(35):
+        audit.log_action(admin_user, recruitment, CHANGE, "test")
     real_can = home.can
 
     def without_leave_view(user: User, model: type, action: str, obj: object = None) -> bool:
@@ -168,7 +171,7 @@ def test_recent_skips_models_user_cannot_view_and_cap_fills_from_visible(monkeyp
             base_days_minor_or_disabled=24,
             brackets=[],
         )
-        LogEntry.objects.log_actions(admin_user.pk, [rule], CHANGE, "test", single_object=True)
+        audit.log_action(admin_user, rule, CHANGE, "test")
 
     items = [item for day in home_page(admin_user)["recent"] for item in day["items"]]
     assert len(items) == 30
@@ -203,12 +206,6 @@ def test_users_and_roles_tiles_are_covered(superuser: User) -> None:
     assert roles_tile["count"] == Group.objects.count()
     assert roles_tile["url"] == "/admin-app/roles/"
     assert roles_tile["external"] is False
-
-
-def test_no_duplicate_django_tile_for_users(superuser: User) -> None:
-    """Django's own user and group changelists must not appear as tiles: the covered screens replace them."""
-    urls = [tile["url"] for group in home_page(superuser)["groups"] for tile in group["tiles"]]
-    assert not any(url.startswith(("/admin/accounts/user/", "/admin/auth/group/")) for url in urls)
 
 
 def test_user_tile_shown_with_view_user_right() -> None:
@@ -248,14 +245,6 @@ def test_company_tile_is_covered_without_count(superuser: User) -> None:
     assert tile["count"] is None
     assert tile["url"] == "/admin-app/company/"
     assert tile["external"] is False
-
-
-def test_no_duplicate_django_tile_for_company(superuser: User) -> None:
-    """Django's own company-settings changelist must not appear as a tile: the covered screen replaces it."""
-    meta = CompanySettings._meta
-    urls = [tile["url"] for group in home_page(superuser)["groups"] for tile in group["tiles"]]
-    assert f"/admin/{meta.app_label}/{meta.model_name}/" not in urls
-    assert not any(url.startswith(f"/admin/{meta.app_label}/{meta.model_name}/") for url in urls)
 
 
 def test_company_tile_hidden_without_view_right() -> None:
@@ -311,28 +300,6 @@ THREE_TILES = {
 }
 
 
-def test_three_tiles_covered_not_duplicated_with_django(superuser: User) -> None:
-    """The checklist templates, departments and positions tiles open their React screens, count their rows, and are not
-    repeated as Django admin tiles."""
-    out = home_page(superuser)
-    tiles = _tiles(out)
-    counts = {
-        TEMPLATES_LABEL: ChecklistTemplate.objects.count(),
-        DEPARTMENTS_LABEL: Department.objects.count(),
-        POSITIONS_LABEL: Position.objects.count(),
-    }
-    for label, url in THREE_TILES.items():
-        assert tiles[label]["url"] == url
-        assert tiles[label]["count"] == counts[label]
-        assert tiles[label]["external"] is False
-    django_urls = {
-        reverse(f"admin:{model._meta.app_label}_{model._meta.model_name}_changelist")
-        for model in (ChecklistTemplate, Department, Position)
-    }
-    all_urls = {tile["url"] for group in out["groups"] for tile in group["tiles"]}
-    assert not django_urls & all_urls
-
-
 def test_tiles_hidden_without_view_right() -> None:
     leave_only = _user("home_three_leave_only")
     leave_only.user_permissions.add(Permission.objects.get(content_type__app_label="leave", codename="view_leave"))
@@ -369,19 +336,6 @@ def test_recent_actions_link_to_react(superuser: User) -> None:
 
 
 ORDER_TEMPLATES_LABEL = str(OrderTemplate._meta.verbose_name_plural)
-
-
-def test_order_templates_tile_covered_not_duplicated_with_django(superuser: User) -> None:
-    """The order templates tile opens its React screen, counts the six rows, and is not repeated as a Django tile."""
-    OrderTemplate.ensure_all()
-    out = home_page(superuser)
-    tile = _tiles(out)[ORDER_TEMPLATES_LABEL]
-    assert tile["url"] == "/admin-app/order-templates/"
-    assert tile["count"] == 6
-    assert tile["external"] is False
-    django_url = reverse(f"admin:{OrderTemplate._meta.app_label}_{OrderTemplate._meta.model_name}_changelist")
-    all_urls = {tile["url"] for group in out["groups"] for tile in group["tiles"]}
-    assert django_url not in all_urls
 
 
 def test_order_templates_tile_hidden_without_view_right() -> None:

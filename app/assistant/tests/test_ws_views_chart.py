@@ -14,7 +14,7 @@ from sqlcore.catalogue import Catalogue, Column, View
 from sqlcore.check import CheckedQuery
 from sqlcore.limits import Limits, Result
 
-from assistant import sqlanswer, ws_run, ws_views
+from assistant import sqlanswer, ws_gate, ws_run, ws_views
 from assistant.models import WorkspaceTab
 from assistant.ws_chart import ChartSpec, chart_spec_to_json
 from assistant.ws_service import add_version, new_tab
@@ -71,6 +71,7 @@ def gate(monkeypatch: pytest.MonkeyPatch) -> dict[str, object]:
     state: dict[str, object] = {"views": (EMPLOYEES,)}
     monkeypatch.setattr(sqlanswer, "_setting_enabled", lambda: True)
     monkeypatch.setattr(sqlanswer, "_database_ready", lambda: True)
+    monkeypatch.setattr(ws_gate, "catalogue_views", lambda user: state["views"])
     monkeypatch.setattr(ws_views, "_catalogue_views", lambda user: state["views"])
     return state
 

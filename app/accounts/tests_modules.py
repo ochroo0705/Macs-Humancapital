@@ -104,15 +104,3 @@ def _settings_form(row: CompanySettings, **extra: str) -> dict[str, object]:
         "selfform_default_hours": row.selfform_default_hours,
         **extra,
     }
-
-
-def test_admin_switches_modules_on_the_company_settings_page() -> None:
-    row = CompanySettings.get()
-    client = Client()
-    client.force_login(User.objects.create_superuser("mod_super", password="x"))  # noqa: S106 (test user)
-    url = reverse("admin:employees_companysettings_change", args=[row.pk])
-    page = client.get(url).content.decode()
-    assert "module_slots" in page and "module_recruitment" in page
-    response = client.post(url, _settings_form(row, module_recruitment="on"))  # slots left unticked = off
-    assert response.status_code == 302
-    assert modules.state() == {"slots": False, "recruitment": True}

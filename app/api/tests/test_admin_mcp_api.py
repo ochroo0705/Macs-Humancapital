@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 from accounts import roles
 from accounts.models import User
-from django.contrib.admin.models import LogEntry
+from adminpanel.models import AdminAction
 from django.contrib.auth.models import Group, Permission
 from django.test import Client
 from hr_mcp.models import McpToken
@@ -88,7 +88,7 @@ def test_issue_token_response_is_no_store(superuser: User) -> None:
     assert body["prefix"] == body["token"][:8]
     row = McpToken.objects.get(pk=body["id"])
     assert row.user_id == owner.pk
-    log = LogEntry.objects.filter(user_id=superuser.pk, object_id=str(row.pk)).get()
+    log = AdminAction.objects.filter(user_id=superuser.pk, object_id=str(row.pk)).get()
     assert body["token"] not in log.object_repr
     assert body["token"] not in log.change_message
 

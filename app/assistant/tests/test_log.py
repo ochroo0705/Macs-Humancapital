@@ -2,8 +2,6 @@ import pytest
 from accounts.models import User
 from django.conf import settings
 from django.contrib.auth.models import Group
-from django.test import Client
-from django.urls import reverse
 
 from assistant.models import HelpQuestion, Outcome
 
@@ -26,13 +24,6 @@ def test_admin_group_may_view_log() -> None:
     perms = {"codename": "view_helpquestion", "content_type__app_label": "assistant"}
     assert Group.objects.get(name="Admin").permissions.filter(**perms).exists()
     assert not Group.objects.get(name="HR").permissions.filter(**perms).exists()
-
-
-def test_admin_list_is_read_only(client: Client) -> None:
-    admin_user = User.objects.create_superuser("help_admin", "help_admin@example.com", PASSWORD)
-    client.force_login(admin_user)
-    assert client.get(reverse("admin:assistant_helpquestion_changelist")).status_code == 200
-    assert client.get(reverse("admin:assistant_helpquestion_add")).status_code == 403
 
 
 def test_settings_types() -> None:

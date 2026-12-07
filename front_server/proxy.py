@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
+from pathlib import Path
 
 import httpx2
 from starlette.background import BackgroundTask
 from starlette.requests import Request
-from starlette.responses import PlainTextResponse, Response, StreamingResponse
+from starlette.responses import HTMLResponse, PlainTextResponse, Response, StreamingResponse
 
 # Lowercased header names as bytes. Headers travel as raw bytes end to end: Starlette decodes
 # incoming values as latin-1 and httpx2 encodes str values as ASCII, so a UTF-8 byte would fail.
@@ -21,7 +22,8 @@ HOP_BY_HOP = frozenset(
         b"upgrade",
     }
 )
-BAD_GATEWAY_TEXT = "Bad gateway"
+# The page shown when the backend cannot be reached: a plain copy of app/templates/500.html (no template tags).
+SERVER_ERROR_PAGE = (Path(__file__).resolve().parent / "pages" / "500.html").read_bytes()
 BAD_REQUEST_TEXT = "Bad request"
 TOO_LARGE_TEXT = "Request body too large"
 
@@ -134,7 +136,7 @@ async def proxy_request(
         if too_large:
             return PlainTextResponse(TOO_LARGE_TEXT, status_code=413)
         if isinstance(exc, httpx2.TransportError):
-            return PlainTextResponse(BAD_GATEWAY_TEXT, status_code=502)
+            return HTMLResponse(SERVER_ERROR_PAGE, status_code=502, headers={"Cache-Control": "no-store"})
         raise
 
     async def relay() -> AsyncIterator[bytes]:

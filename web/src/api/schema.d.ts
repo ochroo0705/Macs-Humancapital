@@ -3160,6 +3160,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/saved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My Saved List */
+        get: operations["api_my_saved_my_saved_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/signature": {
         parameters: {
             query?: never;
@@ -6365,6 +6382,11 @@ export interface components {
         HireDecisionOut: {
             /** Form Errors */
             form_errors: string[];
+            /**
+             * Message
+             * @default
+             */
+            message: string;
             /** Ok */
             ok: boolean;
             /** Redirect */
@@ -6445,6 +6467,7 @@ export interface components {
             form_errors: string[];
             /** Ok */
             ok: boolean;
+            one_time_login: components["schemas"]["OneTimeLoginOut"] | null;
             /** Order Errors */
             order_errors: string[];
             /** Pk */
@@ -7762,6 +7785,45 @@ export interface components {
             welcome_enabled: boolean;
             /** Workspace Enabled */
             workspace_enabled: boolean;
+        };
+        /** MySavedListOut */
+        MySavedListOut: {
+            /** Kind */
+            kind: string;
+            /** Q */
+            q: string;
+            /** Rows */
+            rows: components["schemas"]["MySavedRowOut"][];
+            /** Visibility */
+            visibility: string;
+        };
+        /** MySavedRowOut */
+        MySavedRowOut: {
+            /** Can Delete */
+            can_delete: boolean;
+            /** Id */
+            id: number;
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /** Open Url */
+            open_url: string;
+            /** Report Key */
+            report_key: string;
+            /** Report Title */
+            report_title: string;
+            /**
+             * Updated
+             * Format: date-time
+             */
+            updated: string;
+            /** Updated On */
+            updated_on: string;
+            /** Visibility */
+            visibility: string;
+            /** Visibility Label */
+            visibility_label: string;
         };
         /** NamedOptionOut */
         NamedOptionOut: {
@@ -16530,6 +16592,30 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    api_my_saved_my_saved_list: {
+        parameters: {
+            query?: {
+                q?: string;
+                kind?: string;
+                visibility?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MySavedListOut"];
+                };
             };
         };
     };

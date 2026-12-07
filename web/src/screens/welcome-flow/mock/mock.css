@@ -658,7 +658,9 @@
 
 @container (min-width: 400px) {
   .mock-assistant-body {
-    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    /* The table column is as wide as its one-line rows need (auto), the chart takes what is left and scales down. A fixed
+       1.6fr / 1fr split let the table run underneath the chart when the frame was a little narrow. */
+    grid-template-columns: auto minmax(0, 1fr);
     gap: 1em;
   }
 

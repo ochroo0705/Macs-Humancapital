@@ -165,9 +165,9 @@ def test_garbage_address_gives_200(hr: User, own: Employee) -> None:
 
 
 def test_system_tab_only_for_view_audit(hr: User, own: Employee) -> None:
-    assert "Системийн бүртгэл" not in _client(hr).get(URL).content.decode()
+    assert "Системийн аудит" not in _client(hr).get(URL).content.decode()
     admin = _user("log_page_admin", "Admin", first="Болд", last="Админ")
-    assert "Системийн бүртгэл" in _client(admin).get(URL).content.decode()
+    assert "Системийн аудит" in _client(admin).get(URL).content.decode()
 
 
 def test_htmx_offset_with_superscript_two_gives_200(hr: User, own: Employee) -> None:

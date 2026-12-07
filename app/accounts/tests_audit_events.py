@@ -12,7 +12,7 @@ from django.contrib.auth.models import Group, Permission
 from django.test import Client, RequestFactory
 from django.urls import reverse
 from employees.daily_sync import run_daily_sync
-from employees.models import HrOrder, OrderTemplate, OrderType, StaffImportDraft
+from employees.models import HrOrder, StaffImportDraft
 from employees.services import orders
 from employees.staff_import.run import run_import
 from employees.tests.conftest import actor, hired, job_values  # noqa: F401 (fixtures)
@@ -177,17 +177,3 @@ def test_employee_filter_is_not_written_to_the_log(client: Client, hired: Any) -
         assert "Ажилтан: сонгосон" in row.message
         assert hired.family_name not in row.message and hired.given_name not in row.message
         assert hired.code not in row.message
-
-
-def test_admin_order_template_download_is_logged_with_its_own_code() -> None:
-    admin_user = User.objects.create_superuser("template_admin", "admin@example.test", PASSWORD)
-    client = Client()
-    client.force_login(admin_user)
-    template, _ = OrderTemplate.objects.get_or_create(order_type=OrderType.HIRED)
-
-    response = client.get(reverse("admin:employees_ordertemplate_download", args=[template.pk]))
-
-    assert response.status_code == 200
-    [row] = _rows("order_template_download")
-    assert row.category == "export" and row.message == "Тушаалын загвар: Ажилд орсон"
-    assert _rows("download_order") == []

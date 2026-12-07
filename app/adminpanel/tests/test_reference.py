@@ -6,7 +6,6 @@ from typing import Any
 
 import pytest
 from accounts.models import User
-from django.contrib.admin.models import ADDITION, CHANGE, DELETION, LogEntry
 from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import PermissionDenied
@@ -18,6 +17,7 @@ from employees.services import macs_writes
 from employees.services.macs_writes import ListEntryInUse
 from macs.models import Employee
 
+from adminpanel.models import ADDITION, CHANGE, DELETION, AdminAction
 from adminpanel.reference import delete_reference, list_reference, save_reference
 
 pytestmark = pytest.mark.django_db
@@ -54,7 +54,7 @@ def _used(kind: str, row: Any) -> None:
 
 def _logs(user: User, kind: str, flag: int, pk: int) -> int:
     content_type = ContentType.objects.get_for_model(MODEL[kind])
-    return LogEntry.objects.filter(
+    return AdminAction.objects.filter(
         user_id=user.pk, content_type=content_type, object_id=str(pk), action_flag=flag
     ).count()
 

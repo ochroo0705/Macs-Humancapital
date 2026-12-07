@@ -10,7 +10,7 @@ import segno
 from accounts.models import SystemLogEntry, User
 from django.contrib.auth.models import Group
 from django.forms.models import model_to_dict
-from django.test import Client, RequestFactory
+from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
 
@@ -324,31 +324,12 @@ def superuser_client(client: Client) -> Client:
     return client
 
 
-def test_admin_change_page_shows_selfform_fieldset(superuser_client: Client) -> None:
-    row = CompanySettings.get()
-    response = superuser_client.get(reverse("admin:employees_companysettings_change", args=[row.pk]))
-    content = response.content.decode()
-    assert response.status_code == 200
-    assert "Өөрөө бөглөх анкет" in content
-    for name in (
-        "selfform_base_url",
-        "selfform_notice",
-        "selfform_retention_days",
-        "selfform_default_hours",
-    ):
-        assert f'name="{name}"' in content
-
-
 def _admin_form(row: CompanySettings, **overrides: Any) -> Any:
-    from django.contrib.admin.sites import site
+    from employees.company_form import class_for_panel
 
-    admin = site._registry[CompanySettings]
-    request = RequestFactory().get("/")
-    request.user = User.objects.create_superuser("company_form", password=PASSWORD)  # noqa: S106
     data = {k: v for k, v in model_to_dict(row).items() if v is not None}
     data.update(overrides)
-    form_class = admin.get_form(request, row)
-    return form_class(data=data, instance=row)
+    return class_for_panel()(data=data, instance=row)
 
 
 @pytest.mark.parametrize(

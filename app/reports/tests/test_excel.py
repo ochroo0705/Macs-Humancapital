@@ -66,7 +66,7 @@ def test_excel_unknown_report_is_404(client: Client, login_hr: User) -> None:
 
 def test_excel_button_only_with_export_switch(client: Client, login_as: Callable[..., User]) -> None:
     login_as(client, "HR", "hr-with-export")
-    assert 'href="/reports/staff-list/excel/' in client.get("/reports/staff-list/").content.decode()
+    assert 'href="/api/v1/reports/staff-list/excel' in client.get("/reports/staff-list/").content.decode()
     _remove_export_switch()
     login_as(client, "HR", "hr-without-export")
     assert "/excel/" not in client.get("/reports/staff-list/").content.decode()

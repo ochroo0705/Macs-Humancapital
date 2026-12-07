@@ -1,16 +1,14 @@
 """Django settings for MACS Human Capital. Secrets and per-machine values come from ../.env."""
 
 from pathlib import Path
-from typing import Any, cast
 
 import django_stubs_ext
 import environ
 from django.core.exceptions import ImproperlyConfigured
-from django.templatetags.static import static
-from django.urls import reverse_lazy
-from django.utils.translation import gettext_lazy as _
 
-django_stubs_ext.monkeypatch()  # lets admin/model classes take type parameters at runtime
+from config import paths
+
+django_stubs_ext.monkeypatch()  # lets Django's generic classes (QuerySet, managers) take type parameters at runtime
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 env = environ.Env(DJANGO_DEBUG=(bool, False))
@@ -40,8 +38,6 @@ MCP_RATE_PER_MINUTE = env.int("MCP_RATE_PER_MINUTE", default=30)  # requests per
 MCP_ALLOWED_HOSTS = env.list("MCP_ALLOWED_HOSTS", default=["127.0.0.1:*", "localhost:*"])  # Host header allow-list
 
 INSTALLED_APPS = [
-    "unfold",  # admin theme; must come before django.contrib.admin
-    "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
@@ -59,6 +55,7 @@ INSTALLED_APPS = [
     "logs",
     "assistant",
     "hr_mcp",
+    "adminpanel",  # the admin panel's own audit table (AdminAction), replacing Django admin's LogEntry
     "api",
 ]
 
@@ -179,6 +176,7 @@ elif DB_ENGINE == "firebird":
         "checklists": "checklists.migrations_fb",
         "assistant": "assistant.migrations_fb",
         "hr_mcp": "hr_mcp.migrations_fb",
+        "adminpanel": "adminpanel.migrations_fb",
     }
 else:
     raise ImproperlyConfigured(f"DB_ENGINE must be 'postgres' or 'firebird', not {DB_ENGINE!r}.")
@@ -241,8 +239,9 @@ ORDER_PDF_FONT_SETS = [
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 LOGIN_URL = "login"
-LOGIN_REDIRECT_URL = "home"
-LOGOUT_REDIRECT_URL = "login"
+# "/" is what the name "home" resolves to, so Django's own login view lands on the same page.
+LOGIN_REDIRECT_URL = paths.home()
+LOGOUT_REDIRECT_URL = "login"  # left as a URL name: paths.login() is "/login" and Django's page is "/login/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 # Changed static files get a new URL (hash after collectstatic, ?v=mtime otherwise): config/storage.py
 STORAGES = {
@@ -301,171 +300,5 @@ if not DEBUG:
         "https",
     )
 
-# The admin "+" opens its add form in an iframe modal (static/js/admin_related_modal.js).
 # Other sites still cannot frame us.
 X_FRAME_OPTIONS = "SAMEORIGIN"
-
-# Admin theme (django-unfold). The admin is the back office for logins and roles;
-# HR staff work in the app's own screens.
-UNFOLD = {
-    "SITE_TITLE": "MACS Human Capital",
-    "SITE_HEADER": "MACS Human Capital",
-    "SITE_SUBHEADER": _("Back office"),
-    "SITE_SYMBOL": "badge",
-    "SITE_URL": "/",
-    "SHOW_HISTORY": True,
-    "SHOW_VIEW_ON_SITE": False,
-    "SHOW_LANGUAGES": True,
-    # Same red as the app's "violet" scale in static/css/input.css (UI_RULES §8).
-    "COLORS": {
-        "primary": {
-            "50": "#fdf0ee",
-            "100": "#fadbd8",
-            "200": "#f5b7b1",
-            "300": "#f1948a",
-            "400": "#ec7063",
-            "500": "#e74c3c",
-            "600": "#c0392b",
-            "700": "#a93226",
-            "800": "#922b21",
-            "900": "#7b241c",
-            "950": "#4a1410",
-        },
-    },
-    "STYLES": [lambda request: static("css/admin_polish.css")],  # tabs, checkbox grids, focus rings
-    "SCRIPTS": [
-        lambda request: static("js/admin_theme_sync.js"),  # one theme choice with the app (must load before Alpine)
-        lambda request: static("js/admin_related_modal.js"),  # "+" opens a modal, not a window
-        lambda request: static("js/admin_effective_perms.js"),  # role permissions shown ticked on the user page
-        lambda request: static("js/admin_row_click.js"),  # whole list row opens the record
-        lambda request: static("js/admin_tab_errors.js"),  # a form with errors opens the tab that holds the first one
-        lambda request: static("js/money.js"),  # money boxes group digits by commas as typed (UI_RULES §2b)
-        lambda request: static("js/select.js"),  # our dropdown on every admin select too (UI_RULES §2)
-    ],
-    "SIDEBAR": {
-        "show_search": False,
-        "show_all_applications": False,
-        "navigation": [
-            {
-                "title": "Нүүр",
-                "items": [
-                    {"title": "Хяналтын самбар", "icon": "dashboard", "link": reverse_lazy("admin:index")},
-                ],
-            },
-            {
-                "title": _("Access"),
-                "collapsible": True,
-                "items": [
-                    {"title": _("Users"), "icon": "person", "link": reverse_lazy("admin:accounts_user_changelist")},
-                    {"title": _("Roles"), "icon": "shield_person", "link": reverse_lazy("admin:auth_group_changelist")},
-                ],
-            },
-            {
-                "title": "MCP хандалт",
-                "collapsible": True,
-                "items": [
-                    {
-                        "title": "MCP токенууд",
-                        "icon": "key",
-                        "link": reverse_lazy("admin:hr_mcp_mcptoken_changelist"),
-                        "permission": lambda request: request.user.is_superuser,
-                    },
-                    {
-                        "title": "MCP дуудлагын түүх",
-                        "icon": "history",
-                        "link": reverse_lazy("admin:hr_mcp_mcpcall_changelist"),
-                        "permission": lambda request: request.user.is_superuser,
-                    },
-                ],
-            },
-            {
-                "title": "Ажилтан",
-                "collapsible": True,
-                "items": [
-                    {
-                        "title": "Хэлтсүүд",
-                        "icon": "apartment",
-                        "link": reverse_lazy("admin:macs_department_changelist"),
-                    },
-                    {
-                        "title": "Албан тушаалууд",
-                        "icon": "work",
-                        "link": reverse_lazy("admin:macs_position_changelist"),
-                    },
-                ],
-            },
-            {
-                "title": "Тохиргоо",
-                "collapsible": True,
-                "items": [
-                    {
-                        "title": "Байгууллагын тохиргоо",
-                        "icon": "settings",
-                        "link": reverse_lazy("admin:employees_companysettings_changelist"),
-                    },
-                    {
-                        "title": "Тушаалын загварууд",
-                        "icon": "description",
-                        "link": reverse_lazy("admin:employees_ordertemplate_changelist"),
-                    },
-                    {
-                        "title": "Жагсаалтын загвар",
-                        "icon": "checklist",
-                        "link": reverse_lazy("admin:checklists_checklisttemplate_changelist"),
-                    },
-                ],
-            },
-            {
-                "title": "Туслах",
-                "collapsible": True,
-                "items": [
-                    {
-                        "title": "Туслахын асуултууд",
-                        "icon": "forum",
-                        "link": reverse_lazy("admin:assistant_helpquestion_changelist"),
-                    },
-                    {
-                        "title": "Сурсан жишээ, тест",
-                        "icon": "school",
-                        "link": reverse_lazy("admin:assistant_helpexample_changelist"),
-                    },
-                    {
-                        "title": "Баталгаажуулсан асуултууд",  # needs native read
-                        "icon": "verified",
-                        "link": reverse_lazy("admin:assistant_verifiedquery_changelist"),
-                        "permission": lambda request: request.user.has_perm("assistant.view_verifiedquery"),
-                    },
-                    {
-                        "title": "Хадгалсан хүснэгтүүд",
-                        "icon": "table_chart",
-                        "link": reverse_lazy("admin:assistant_savedtable_changelist"),
-                        "permission": lambda request: request.user.has_perm("assistant.view_savedtable"),
-                    },
-                    {
-                        "title": "Туслахын тохиргоо",
-                        "icon": "tune",
-                        "link": reverse_lazy("admin:assistant_assistantsettings_changelist"),
-                        "permission": lambda request: request.user.has_perm("assistant.change_assistantsettings"),
-                    },
-                ],
-            },
-        ],
-    },
-}
-
-# Demo requests from the public welcome page (app/welcome). Shown only when that app is installed.
-if PUBLIC_WELCOME:
-    cast(dict[str, Any], UNFOLD["SIDEBAR"])["navigation"].append(
-        {
-            "title": "Нийтийн хуудас",
-            "collapsible": True,
-            "items": [
-                {
-                    "title": "Демо хүсэлтүүд",
-                    "icon": "contact_mail",
-                    "link": reverse_lazy("admin:welcome_demorequest_changelist"),
-                    "permission": lambda request: request.user.has_perm("welcome.view_demorequest"),
-                },
-            ],
-        },
-    )

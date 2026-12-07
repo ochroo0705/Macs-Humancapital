@@ -51,7 +51,7 @@ def test_empty_state_has_no_purge_button(hr_user: User, vacancy: Vacancy) -> Non
 
 
 def test_settings_link_only_for_admin(hr_user: User, vacancy: Vacancy) -> None:
-    link = reverse("admin:recruitment_recruitmentsettings_changelist")
+    link = "/admin-app/recruitment-settings/"
     assert link not in _login(hr_user).get(reverse(URL)).content.decode()
     admin_user = User.objects.create_user("rec_admin", password="x-long-pass-123")  # noqa: S106
     admin_user.groups.add(Group.objects.get(name="Admin"))

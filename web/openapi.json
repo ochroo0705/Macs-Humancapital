@@ -4542,6 +4542,11 @@
             "title": "Form Errors",
             "type": "array"
           },
+          "message": {
+            "default": "",
+            "title": "Message",
+            "type": "string"
+          },
           "ok": {
             "title": "Ok",
             "type": "boolean"
@@ -4807,6 +4812,16 @@
             "title": "Ok",
             "type": "boolean"
           },
+          "one_time_login": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OneTimeLoginOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "order_errors": {
             "items": {
               "type": "string"
@@ -4849,7 +4864,8 @@
           "form_errors",
           "order_errors",
           "candidate",
-          "submission"
+          "submission",
+          "one_time_login"
         ],
         "title": "HireResultOut",
         "type": "object"
@@ -8707,6 +8723,101 @@
           "workspace_enabled"
         ],
         "title": "MetaOut",
+        "type": "object"
+      },
+      "MySavedListOut": {
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "q": {
+            "title": "Q",
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/MySavedRowOut"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "visibility": {
+            "title": "Visibility",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rows",
+          "q",
+          "kind",
+          "visibility"
+        ],
+        "title": "MySavedListOut",
+        "type": "object"
+      },
+      "MySavedRowOut": {
+        "properties": {
+          "can_delete": {
+            "title": "Can Delete",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "open_url": {
+            "title": "Open Url",
+            "type": "string"
+          },
+          "report_key": {
+            "title": "Report Key",
+            "type": "string"
+          },
+          "report_title": {
+            "title": "Report Title",
+            "type": "string"
+          },
+          "updated": {
+            "format": "date-time",
+            "title": "Updated",
+            "type": "string"
+          },
+          "updated_on": {
+            "title": "Updated On",
+            "type": "string"
+          },
+          "visibility": {
+            "title": "Visibility",
+            "type": "string"
+          },
+          "visibility_label": {
+            "title": "Visibility Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name",
+          "report_key",
+          "report_title",
+          "visibility",
+          "visibility_label",
+          "updated",
+          "updated_on",
+          "open_url",
+          "can_delete"
+        ],
+        "title": "MySavedRowOut",
         "type": "object"
       },
       "NamedOptionOut": {
@@ -29572,6 +29683,64 @@
           }
         ],
         "summary": "Withdraw Request",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/v1/me/saved": {
+      "get": {
+        "operationId": "api_my_saved_my_saved_list",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "visibility",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Visibility",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MySavedListOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "My Saved List",
         "tags": [
           "me"
         ]

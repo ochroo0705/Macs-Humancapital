@@ -99,6 +99,26 @@ vi.mock("./OrderSignModal", async () => {
   };
 });
 
+vi.mock("../leave/LeaveFormModal", async () => {
+  const { createElement, useRef } = await import("react");
+  return {
+    LeaveFormModal: (props: { mode: { kind: string; employee?: number | null }; canSettings?: boolean; onClose: () => void }) => {
+      const id = useRef(++h.serial);
+      return createElement(
+        "div",
+        {
+          "data-testid": "leave-add",
+          "data-id": id.current,
+          "data-pk": String(props.mode.employee ?? ""),
+          "data-kind": props.mode.kind,
+          "data-settings": String(props.canSettings ?? false),
+        },
+        createElement("button", { type: "button", onClick: props.onClose }, "stub close"),
+      );
+    },
+  };
+});
+
 // A component that asks the hook for the openers, one button each.
 function Buttons() {
   const popups = useEmployeePopups();
@@ -130,6 +150,9 @@ function Buttons() {
       </button>
       <button type="button" onClick={() => popups.openOrderSign(63)}>
         open-sign
+      </button>
+      <button type="button" onClick={() => popups.openLeaveAdd()}>
+        open-leave-add
       </button>
     </>
   );
@@ -188,6 +211,45 @@ describe("EmployeePopups", () => {
     expect(modal.getAttribute("data-type")).toBe("transfer");
     expect(modal.getAttribute("data-pk")).toBe("7");
     expect(modal.getAttribute("data-open")).toBe("true");
+  });
+
+  it("openLeaveAdd mounts the leave add form for the page's employee, and passes the settings right", () => {
+    renderPopups();
+    expect(screen.queryByTestId("leave-add")).toBeNull();
+    fireEvent.click(screen.getByText("open-leave-add"));
+    const modal = screen.getByTestId("leave-add");
+    expect(modal.getAttribute("data-kind")).toBe("add");
+    expect(modal.getAttribute("data-pk")).toBe("7");
+    expect(modal.getAttribute("data-settings")).toBe("false");
+  });
+
+  it("openLeaveAdd for another employee opens the form for that employee", () => {
+    function Other() {
+      const popups = useEmployeePopups();
+      return (
+        <button type="button" onClick={() => popups.openLeaveAdd(9, true)}>
+          open-leave-other
+        </button>
+      );
+    }
+    render(
+      <EmployeePopups pk={7}>
+        <Other />
+      </EmployeePopups>,
+    );
+    fireEvent.click(screen.getByText("open-leave-other"));
+    expect(screen.getByTestId("leave-add").getAttribute("data-pk")).toBe("9");
+    expect(screen.getByTestId("leave-add").getAttribute("data-settings")).toBe("true");
+  });
+
+  it("closing the leave add form unmounts it, and the next open mounts a new one", () => {
+    renderPopups();
+    fireEvent.click(screen.getByText("open-leave-add"));
+    const first = idOf("leave-add");
+    fireEvent.click(screen.getByText("stub close"));
+    expect(screen.queryByTestId("leave-add")).toBeNull();
+    fireEvent.click(screen.getByText("open-leave-add"));
+    expect(idOf("leave-add")).not.toBe(first);
   });
 
   it("openEvent passes another type through unchanged", () => {

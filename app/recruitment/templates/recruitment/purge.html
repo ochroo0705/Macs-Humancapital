@@ -6,7 +6,7 @@
 <h1 class="mt-2 text-xl font-semibold">Татгалзсан ажил хүсэгч цэвэрлэх</h1>
 <p class="mt-2 text-sm text-slate-600">
   Татгалзсан эсвэл өөрөө татгалзсан ажил хүсэгчийг {{ months }} сарын дараа устгана (файл, сэтгэгдэлтэй нь). Автоматаар устгахгүй: энд дарж баталгаажуулна.
-  {% if is_admin %}<a href="{% url 'admin:recruitment_recruitmentsettings_changelist' %}" class="text-violet-700 hover:underline">Хадгалах хугацаа өөрчлөх</a>{% else %}Хугацааг админ өөрчилнө.{% endif %}
+  {% if is_admin %}<a href="/admin-app/recruitment-settings/" class="text-violet-700 hover:underline">Хадгалах хугацаа өөрчлөх</a>{% else %}Хугацааг админ өөрчилнө.{% endif %}
 </p>
 {% if done is not None %}<p class="mt-3 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800" role="status">Устгасан: {{ done }} ажил хүсэгч.</p>{% endif %}
 

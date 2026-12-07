@@ -1,4 +1,3 @@
-import copy
 import re
 
 import pytest
@@ -65,7 +64,7 @@ def test_permission_labels_are_mongolian() -> None:
     from django.contrib.auth.models import Permission
     from django.utils import translation
 
-    from accounts.admin import permission_label
+    from accounts.admin_rules import permission_label
 
     with translation.override("mn"):
         add_user = permission_label(Permission.objects.get(codename="add_user"))
@@ -75,55 +74,16 @@ def test_permission_labels_are_mongolian() -> None:
 
 
 @pytest.mark.django_db
-def test_role_editor_groups_permissions_into_cards() -> None:
-    from django.utils import translation
-
-    from accounts.admin import permission_formfield
-
-    with translation.override("mn"):
-        field = copy.deepcopy(permission_formfield())  # forms copy their fields; grouping must survive
-        groups = [group for group, _options in field.widget.choices]
-    assert groups == [
-        "Үйл ажиллагааны эрх",
-        "Ажилтан",
-        "Даалгаврын жагсаалт",
-        "Чөлөө, амралт",
-        "Жагсаалтууд",
-        "Ажилд авах",
-        "Тайлан",
-    ]
-    switches = {label for _value, label in field.widget.choices[0][1]}
-    assert switches == {
-        "Чөлөө, амралт батлах",
-        "Тушаал гаргах / баталгаажуулах",
-        "Жагсаалтыг Excel рүү гаргах",
-        "Үйл ажиллагааны бүртгэл харах",
-        "Тушаалд дэлгэц дээр гарын үсэг зурах",
-    }
-    employee_card = {label for _value, label in field.widget.choices[1][1]}
-    assert "Цалин, даатгалын мэдээллийг харах" in employee_card
-    checklist_card = {label for _value, label in field.widget.choices[2][1]}
-    assert checklist_card == {"Жагсаалтын загвар засах", "Жагсаалт дуусаагүй байхад ажлаас гаргах"}
-    leave_card = {label for _value, label in field.widget.choices[3][1]}
-    assert leave_card == {"Чөлөө харах", "Чөлөө бүртгэх", "Чөлөөний тохиргоо", "Өөрийн чөлөө хүсэх"}
-    lists_card = {label for _value, label in field.widget.choices[4][1]}
-    assert lists_card == {"Жагсаалт засах"}
-    recruitment_card = {label for _value, label in field.widget.choices[5][1]}
-    assert recruitment_card == {"Ажилд авах ажил удирдах"}
-
-
-@pytest.mark.django_db
 def test_role_editor_skips_permissions_of_removed_apps() -> None:
     """A removed app (payroll, D-038) leaves its permission rows behind; the role editor must not crash on them."""
     from django.contrib.auth.models import Permission
     from django.contrib.contenttypes.models import ContentType
 
-    from accounts.admin import permission_formfield, permission_queryset
+    from accounts.admin_rules import permission_queryset
 
     gone = ContentType.objects.create(app_label="payroll", model="payrollrule")
     stale = Permission.objects.create(content_type=gone, codename="manage_payroll_settings", name="Цалингийн тохиргоо")
     assert stale not in permission_queryset()
-    assert permission_formfield().widget.choices  # building the cards does not raise
 
 
 def test_full_name_is_family_name_first() -> None:

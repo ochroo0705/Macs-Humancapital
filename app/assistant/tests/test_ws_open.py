@@ -16,9 +16,10 @@ from django.test import Client
 from django.urls import reverse
 from sqlcore.catalogue import Catalogue, Column, View
 
-from assistant import services, sqlanswer, views as assistant_views, ws_service, ws_views
+from assistant import services, sqlanswer, ws_gate, ws_service, ws_views
+from assistant import views as assistant_views
 from assistant.models import HelpQuestion, Outcome, WorkspaceTab
-from assistant.tests.test_sql_tool import GOOD_SQL, QUESTION, SqlPlanProvider, _plan, _ok, _refused
+from assistant.tests.test_sql_tool import GOOD_SQL, QUESTION, SqlPlanProvider, _ok, _plan, _refused
 from assistant.ws_limits import MAX_TABS
 from assistant.ws_service import new_tab
 
@@ -44,6 +45,7 @@ def _seams(monkeypatch: pytest.MonkeyPatch) -> None:
     """The gate starts closed (switch off); the checker sees one view, so the stored SQL passes check_sql."""
     monkeypatch.setattr(sqlanswer, "_setting_enabled", lambda: False)
     monkeypatch.setattr(sqlanswer, "_database_ready", lambda: True)
+    monkeypatch.setattr(ws_gate, "catalogue_views", lambda user: (EMPLOYEES,))
     monkeypatch.setattr(ws_views, "_catalogue_views", lambda user: (EMPLOYEES,))
     monkeypatch.setattr(ws_service, "catalogue_for", lambda user: CATALOGUE)
 

@@ -1,7 +1,6 @@
 import { useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 import { useSaveTable, type WorkspaceSaveIn } from "../../api/assistantWorkspace";
-import { legacyOrigin } from "../../lib/AppLink";
 import { isPorted } from "../../lib/ported";
 import { ToolIcon } from "../reports/ToolIcon";
 import type { PaneSpec } from "./address";
@@ -46,11 +45,11 @@ export function SaveForm({ tab, spec }: { tab: { id: number; title: string }; sp
   // Set from the first submit until its answer: a second submit (a double click) before the button shows busy sends nothing.
   const sending = useRef(false);
 
-  // The saved table's page: the router when the path is ported, else a full page load into Django (AppLink's rule).
+  // The saved table's page: the router when the path is a React page; otherwise it is logged and the page stays.
   function openSaved(id: number) {
     const to = savedHref(id);
     if (isPorted(to)) navigate(to);
-    else window.location.assign(legacyOrigin() + to);
+    else console.error("The saved table page is not a React page, the page stays:", to);
   }
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {

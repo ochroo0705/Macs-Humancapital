@@ -151,11 +151,11 @@ def test_assistant_enabled_only_for_a_signed_in_user_when_on(
 def test_workspace_enabled_only_for_a_signed_in_user_passing_the_gate(
     client: Client, user: User, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from assistant import ws_views
+    from assistant import ws_gate
 
-    monkeypatch.setattr(ws_views, "can_use_workspace", lambda u: True)
+    monkeypatch.setattr(ws_gate, "can_use_workspace", lambda u: True)
     assert client.get("/api/v1/meta").json()["workspace_enabled"] is False  # anonymous
     client.force_login(user)
     assert client.get("/api/v1/meta").json()["workspace_enabled"] is True
-    monkeypatch.setattr(ws_views, "can_use_workspace", lambda u: False)
+    monkeypatch.setattr(ws_gate, "can_use_workspace", lambda u: False)
     assert client.get("/api/v1/meta").json()["workspace_enabled"] is False

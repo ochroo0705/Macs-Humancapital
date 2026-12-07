@@ -21,7 +21,7 @@ TOO_MANY = "Нэг удаад 500 хүртэл нүд"
 NOT_ALLOWED = "Энэ нүдийг засах эрхгүй"
 NO_CHOICE = '"{}" гэсэн сонголт алга'
 AMBIGUOUS = '"{}" гэсэн сонголт давхардсан'
-BAD_DATE = "Огноог ЖЖЖЖ-СС-ӨӨ хэлбэрээр бичнэ үү"
+BAD_DATE = "Огноог YYYY-MM-DD хэлбэрээр бичнэ үү"
 
 # Year first, then month and day; the same separator twice: 2001-02-03, 2001.02.03 or 2001/02/03.
 _DATE_RE = re.compile(r"^(\d{4})([.\-/])(\d{1,2})\2(\d{1,2})$")

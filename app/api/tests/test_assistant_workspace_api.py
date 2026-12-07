@@ -3,7 +3,7 @@ rights (a tab or a saved table that is not the viewer's is a 404 like a missing 
 it, the remembered settings, hostile address parameters, and the no-store header.
 
 No Firebird: the gate's switch and database seams are monkeypatched on assistant.sqlanswer, the catalogue seam is
-assistant.ws_views._catalogue_views, and HrHost is patched in ws_run, as in assistant/tests/test_ws_views_table.py.
+assistant.ws_gate.catalogue_views, and HrHost is patched in ws_run, as in assistant/tests/test_ws_views_table.py.
 """
 
 import io
@@ -14,7 +14,7 @@ from urllib.parse import unquote
 
 import pytest
 from accounts.models import User
-from assistant import sqlanswer, ws_actions, ws_run, ws_service, ws_text, ws_views
+from assistant import sqlanswer, ws_actions, ws_gate, ws_run, ws_service, ws_text, ws_views
 from assistant.models import HelpQuestion, Outcome, SavedTable, WorkspaceMessage, WorkspaceTab, WorkspaceVersion
 from assistant.ws_actions import EMPTY_TITLE_TEXT
 from assistant.ws_chart import CHART_MAX_ROWS, KINDS, ChartSpec, chart_spec_to_json
@@ -93,7 +93,7 @@ def gate(monkeypatch: pytest.MonkeyPatch) -> dict[str, object]:
     state: dict[str, object] = {"views": ()}
     monkeypatch.setattr(sqlanswer, "_setting_enabled", lambda: True)
     monkeypatch.setattr(sqlanswer, "_database_ready", lambda: True)
-    monkeypatch.setattr(ws_views, "_catalogue_views", lambda user: state["views"])
+    monkeypatch.setattr(ws_gate, "catalogue_views", lambda user: state["views"])
     return state
 
 
@@ -1208,7 +1208,7 @@ def test_tab_print_cut_flag_and_count_at_the_ceiling(
     db: None, client: Client, gate: dict[str, object], host: FakeHost, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     open_gate(gate)
-    monkeypatch.setattr(ws_views, "EXPORT_MAX_ROWS", 2)
+    monkeypatch.setattr(ws_gate, "EXPORT_MAX_ROWS", 2)
     monkeypatch.setattr(ws_run, "EXPORT_MAX_ROWS", 2)
     user = _user("out_cut")
     tab = _tab(user)
@@ -1243,7 +1243,7 @@ def test_tab_copy_cut_flag(
     db: None, client: Client, gate: dict[str, object], host: FakeHost, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     open_gate(gate)
-    monkeypatch.setattr(ws_views, "EXPORT_MAX_ROWS", 2)
+    monkeypatch.setattr(ws_gate, "EXPORT_MAX_ROWS", 2)
     monkeypatch.setattr(ws_run, "EXPORT_MAX_ROWS", 2)
     user = _user("out_copy_cut")
     tab = _tab(user)

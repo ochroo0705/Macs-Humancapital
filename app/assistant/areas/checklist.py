@@ -10,6 +10,7 @@ from datetime import date
 
 from accounts.models import User
 from checklists import access as checklist_access
+from config import paths
 
 from assistant.entry import HelpEntry
 
@@ -109,7 +110,8 @@ ENTRIES: tuple[HelpEntry, ...] = (
             "«Хугацаа (өдөр)» талбарт загвар эхлэх өдрөөс хэдэн өдрийн дараах хугацааг бичээд хадгална. "
             "Хасах утгатай байж болно.",
         ),
-        url_name="admin:checklists_checklisttemplate_changelist",
+        url_name="",
+        path=paths.admin_app("checklist-templates"),
         modal=False,
         need=_templates,
         labels=("Тохиргоо", "Жагсаалтын загвар", "Хариуцах", "Шууд удирдлага", "Хугацаа (өдөр)"),

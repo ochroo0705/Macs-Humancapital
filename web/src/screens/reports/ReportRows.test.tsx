@@ -231,17 +231,22 @@ describe("ReportRows selection", () => {
     expect(getByTestId("address").textContent).toBe("/employees/7/");
   });
 
-  it("selection off: a plain click on a Django-only link loads that page", () => {
+  it("selection off: a plain click on a link that is not a React page is logged and the page stays", () => {
     const original = window.location;
-    Object.defineProperty(window, "location", { value: { href: "" }, writable: true, configurable: true });
+    const assign = vi.fn();
+    Object.defineProperty(window, "location", { value: { href: "", assign }, writable: true, configurable: true });
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
-      const groups: ReportGroupOut[] = [{ label: "", count: 1, rows: [[personCell("Бат", 7, "/reports/staff/7/")]] }];
+      const groups: ReportGroupOut[] = [{ label: "", count: 1, rows: [[personCell("Бат", 7, "/hire/7/")]] }];
       const { getByText, getByTestId } = renderPeople(fakeSelection(createState()), groups);
 
       fireEvent.click(getByText("Бат").closest("td")!);
-      expect(window.location.href).toBe("/reports/staff/7/");
+      expect(error).toHaveBeenCalledWith(expect.any(String), "/hire/7/");
+      expect(window.location.href).toBe("");
+      expect(assign).not.toHaveBeenCalled();
       expect(getByTestId("address").textContent).toBe("/reports/staff/");
     } finally {
+      error.mockRestore();
       Object.defineProperty(window, "location", { value: original, writable: true, configurable: true });
     }
   });

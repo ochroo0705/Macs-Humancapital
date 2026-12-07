@@ -10,6 +10,7 @@ from datetime import date
 from urllib.parse import urlencode
 
 from accounts.models import User
+from config import paths
 from django.urls import reverse
 from employees import access
 from employees.listing import employee_rows
@@ -88,7 +89,7 @@ def _names_someone(text: str, field: AskableField) -> bool:
 
 
 def _field_url(pk: int, field: AskableField) -> str:
-    return reverse("employees:detail", args=[pk]) + f"#{field.tab}-{field.key}"
+    return paths.with_fragment(paths.employee(pk), f"{field.tab}-{field.key}")
 
 
 def field_address(pk: int, field_key: str) -> str:

@@ -29,7 +29,7 @@ from logs.system_query import SystemLogFilter
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 ROW_LIMIT = 100_000  # rows one file holds; a longer list is cut and says so on its last line
 CHUNK = 500  # rows fetched from the database at a time
-SHEET = "Бүртгэл"
+SHEET = "Аудит"
 BOLD = Font(bold=True)
 EMPTY = "(хоосон)"
 EMPLOYEE_HEADERS = ["Огноо", "Хэн", "Ажилтан", "Код", "Төрөл", "Мессеж", "Өөрчлөлт"]

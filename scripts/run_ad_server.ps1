@@ -13,6 +13,7 @@
 # Without -Build the script needs web\dist\ported.json from an earlier build.
 # Django runs with --noreload: after a change to a .py file or a template, run this script again.
 # The MCP server runs beside it on 127.0.0.1:8765 (the address Claude's "macs-hr" connection uses).
+# It is also public on the same funnel under a path: https://ochroo-1.tail9a560e.ts.net:10000/mcp (bearer token required).
 # The central AI proxy (E:\WorkProjects\macs-ai-proxy, next to this folder) runs on 127.0.0.1:8099 and is public through a second funnel:
 #   https://ochroo-1.tail9a560e.ts.net:8443/   (the admin is /admin/, the API is /v1/complete). It is skipped when that folder is missing.
 param([switch]$Stop, [switch]$Build)
@@ -103,6 +104,8 @@ Remove-Item Env:FRONT_HOST, Env:FRONT_PORT, Env:DJANGO_URL, Env:WEB_DIST
 
 # MCP server on the same database. It is off unless MCP_ENABLED=true, so set it for this process only.
 $env:MCP_ENABLED = "true"
+# The public name must be in the host check, or the funnel's calls get HTTP 421. The bare name and the :* form both cover the funnel port.
+$env:MCP_ALLOWED_HOSTS = "127.0.0.1:*,localhost:*,${host_},${host_}:*"
 $env:PYTHONUTF8 = "1"
 $m = Start-Process -FilePath (Join-Path $root ".venv\Scripts\python.exe") `
     -ArgumentList "app/manage.py", "run_mcp" `
@@ -140,5 +143,10 @@ if ($px) {
     tailscale funnel --bg --https=$proxyFunnelPort "http://127.0.0.1:$proxyPort"
     "AI proxy: https://${host_}:${proxyFunnelPort}/   (admin: /admin/, API: /v1/complete, logs: .tmp_aiproxy.log.err)"
 }
+# MCP, public on the same funnel port under /mcp (all three funnel ports are taken, so it shares :$funnelPort by path).
+# Every call still needs a bearer token from the admin (MCP токенууд); the funnel only makes the address reachable.
+tailscale funnel --bg --https=$funnelPort --set-path=/mcp "http://127.0.0.1:${mcpPort}/mcp"
+Remove-Item Env:MCP_ALLOWED_HOSTS
 "Logs: .tmp_runserver.log.err (Django), .tmp_front.log.err (front server)"
-"MCP: http://127.0.0.1:${mcpPort}/mcp   (logs: .tmp_mcp.log.err)"
+"MCP: https://${host_}:${funnelPort}/mcp   (local: http://127.0.0.1:${mcpPort}/mcp, logs: .tmp_mcp.log.err)"
+"     header: Authorization: Bearer <token from the admin, MCP токенууд>"

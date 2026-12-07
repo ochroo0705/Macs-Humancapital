@@ -4,10 +4,9 @@ from typing import Any
 
 import pytest
 from accounts.models import User
-from django.test import Client
 
 from employees import access
-from employees.admin import approval_field_label
+from employees.company_form import approval_field_label
 from employees.models import CompanySettings, Employee
 from employees.self_edit import APPROVAL_DEFAULT, ELIGIBLE, approval_fields, field_tier, kind_tier
 from employees.services import history
@@ -41,31 +40,6 @@ def _settings_post(**extra: object) -> dict[str, object]:
     }
     data.update(extra)
     return data
-
-
-@pytest.mark.django_db
-def test_admin_saves_the_checked_fields_as_a_sorted_list(client: Client) -> None:
-    client.force_login(User.objects.create_superuser("self_edit_admin", password="x-long-pass-123"))  # noqa: S106
-    row = CompanySettings.get()
-    response = client.post(
-        f"/admin/employees/companysettings/{row.pk}/change/",
-        _settings_post(self_edit_approval_fields=["register_no", "private_phone"]),
-    )
-    assert response.status_code == 302
-    assert CompanySettings.objects.get(pk=1).self_edit_approval_fields == ["private_phone", "register_no"]
-
-
-@pytest.mark.django_db
-def test_admin_refuses_a_field_outside_eligible(client: Client) -> None:
-    client.force_login(User.objects.create_superuser("self_edit_admin2", password="x-long-pass-123"))  # noqa: S106
-    row = CompanySettings.get()
-    before = list(row.self_edit_approval_fields)
-    response = client.post(
-        f"/admin/employees/companysettings/{row.pk}/change/",
-        _settings_post(self_edit_approval_fields=["salary_amount"]),
-    )
-    assert response.status_code == 200
-    assert CompanySettings.objects.get(pk=1).self_edit_approval_fields == before
 
 
 @pytest.mark.django_db

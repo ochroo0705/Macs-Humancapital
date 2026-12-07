@@ -21,7 +21,6 @@ Routes that look up a sub-object BEFORE the gate (order, event, salary or job ro
 a 404, and it gets no positive probe.
 
 The rules come from docs/phase1/permission-matrix.md, checked against the view code (the code wins).
-Skipped: the Django admin (`/admin/`, namespace "admin") has its own model permissions and is not listed here.
 """
 
 from __future__ import annotations
@@ -323,7 +322,7 @@ NOT_PROVEN: dict[str, str] = {
     "lists:delete": "needs a list entry of a lookup list (pk); not built here",
 }
 
-SKIPPED_NAMESPACES = frozenset({"admin"})  # Django admin: its own model permissions, not this registry
+SKIPPED_NAMESPACES: frozenset[str] = frozenset()  # no URL namespace is skipped; the Django admin is gone (P4)
 
 # Unnamed URL patterns that may exist, keyed by the view's dotted path, with the reason. Anything else unnamed fails.
 UNNAMED_ALLOWED: dict[str, str] = {

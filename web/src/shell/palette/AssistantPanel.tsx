@@ -7,7 +7,6 @@
 // Not here yet: the floating button (a later step).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import type { PaletteOut, PaletteRowOut } from "../../api/palette";
-import { legacyOrigin } from "../../lib/AppLink";
 import { usePresence } from "../../lib/presence";
 import { useTransitionNavigate } from "../../lib/viewTransition";
 import { modalStack } from "../../widgets/modalLogic";
@@ -191,8 +190,6 @@ function PaletteBody({ assistantOn, thread }: PaletteBodyProps) {
     activateRow(row, {
       closePanel: (restoreFocus) => close(restoreFocus),
       goPorted,
-      // A full page load into Django (the list page for a legacy row), as AppLink does it.
-      legacy: (path) => window.location.assign(legacyOrigin() + path),
       popups,
     });
   };

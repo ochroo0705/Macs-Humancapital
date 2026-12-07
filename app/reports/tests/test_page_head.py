@@ -121,7 +121,7 @@ def test_tools_follow_report_flags_and_export_right(hr_user: User, report: Repor
     assert tools.rules is report.shows_count
     assert tools.format is True  # a table layout: the format pop-up is offered
     assert tools.print_url.startswith(reverse("reports:print", args=[KEY]))
-    assert tools.excel_url.startswith(reverse("reports:excel", args=[KEY]))
+    assert tools.excel_url.startswith(f"/api/v1/reports/{KEY}/excel")
 
     plain_tools = _head(_no_rights_user(), report).tools
     assert plain_tools.excel_url == ""

@@ -29,7 +29,7 @@ def test_a_checklist_template_becomes_an_entry_naming_its_tasks() -> None:
     assert "Тусгай гарах загвар" in entry.title
     assert "Түлхүүр хүлээлгэх; Компьютер хураах" in " ".join(entry.steps)
     assert "Түлхүүр хүлээлгэх" in entry.words
-    assert entry.url().endswith(f"/{template.pk}/change/")
+    assert entry.url() == f"/admin-app/checklist-templates/{template.pk}/"
     assert entry.key not in ENTRY_BY_KEY
 
 

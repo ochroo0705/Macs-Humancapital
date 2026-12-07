@@ -24,12 +24,12 @@ function homeAnswer(overrides: Partial<AdminHomeOut> = {}): AdminHomeOut {
         label: "Тохиргоо",
         tiles: [
           { label: "Хүсэлт", count: 7, external: false, url: "/admin-app/demo-request/" },
-          { label: "Банк", count: null, external: true, url: "/admin/payroll/bank/" },
+          { label: "Банк", count: null, external: true, url: "/admin-app/payroll/bank/" },
         ],
       },
       {
         label: "Хандалт",
-        tiles: [{ label: "Хэрэглэгч", count: 3, external: true, url: "/admin/accounts/user/" }],
+        tiles: [{ label: "Хэрэглэгч", count: 3, external: true, url: "/admin-app/accounts/user/" }],
       },
     ],
     recent: [

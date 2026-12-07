@@ -1,6 +1,7 @@
 import type { ChangeEvent } from "react";
 import type { components } from "../../api/schema";
-import { AppLink, legacyOrigin } from "../../lib/AppLink";
+import { AppLink } from "../../lib/AppLink";
+import { isPorted } from "../../lib/ported";
 import { TLink, useTransitionNavigate } from "../../lib/viewTransition";
 import { ColumnsModal } from "./popups/ColumnsModal";
 import { FormatModal } from "./popups/FormatModal";
@@ -16,8 +17,8 @@ import type { ReportSelection } from "./useReportSelection";
 // are copied from the template. The API decides which tools exist (head.tools, head.saved, print_url, excel_url,
 // selectable, staff_actions); this component only draws them. «Багана», «Шүүлтүүр», «Хэлбэр», «Хадгалах» and «Засах»
 // report the pop-up they want through `onOpen`; the page owns the one open pop-up (ReportPopUp below). Print and Excel
-// are React-served: print opens /reports/<key>/print/ in a new tab, Excel downloads /api/v1/reports/<key>/excel, both
-// with the report's address query. «Сонгох» toggles the row selection of the page (`selection`). The reset link and the
+// are React-served: the server gives their addresses (head.print_url opens the print page in a new tab, head.excel_url
+// downloads the export), both with the report's address query. «Сонгох» toggles the row selection of the page (`selection`). The reset link and the
 // saved-view select stay in the report's own address (in-app).
 
 type ReportHeadOut = components["schemas"]["ReportHeadOut"];
@@ -31,7 +32,7 @@ export interface ToolRibbonProps {
   reportKey: string;
   head: ReportHeadOut;
   clearUrl: string; // bar.clear_url: the «Бүгдийг арилгах» address
-  query?: string; // the report's address query without the batch position: the print and Excel links carry it
+  query?: string; // the report's address query without the batch position: the settings pop-ups and the modified mark use it
   selection?: ReportSelection; // the page's row selection; given only when the table layout is on screen
   onOpen: (pop: Exclude<OpenPopUp, null>) => void;
   marksOn?: boolean; // the editable-column marks' choice (EditMarks.useEditMarks); the pencil shows its pressed state
@@ -39,9 +40,9 @@ export interface ToolRibbonProps {
 }
 
 const GROUP_CLASS =
-  "inline-flex max-w-full overflow-x-auto divide-x divide-slate-300 rounded-lg border border-slate-300 bg-surface text-sm [&>*]:inline-flex [&>*]:items-center [&>*]:gap-1.5 [&>*]:whitespace-nowrap [&>*]:px-3 [&>*]:py-2 [&>*:hover]:bg-slate-50";
+  "inline-flex max-w-full overflow-x-auto max-sm:[&>*]:px-2.5 divide-x divide-slate-300 rounded-lg border border-slate-300 bg-surface text-sm [&>*]:inline-flex [&>*]:items-center [&>*]:gap-1.5 [&>*]:whitespace-nowrap [&>*]:px-3 [&>*]:py-2 [&>*:hover]:bg-slate-50";
 const SAVE_GROUP_CLASS =
-  "inline-flex divide-x divide-slate-300 rounded-lg border border-slate-300 bg-surface text-sm [&>*]:inline-flex [&>*]:items-center [&>*]:gap-1.5 [&>*]:whitespace-nowrap [&>*]:px-3 [&>*]:py-2 [&>*:hover]:bg-slate-50";
+  "inline-flex shrink-0 divide-x divide-slate-300 rounded-lg border border-slate-300 bg-surface text-sm [&>*]:inline-flex [&>*]:items-center [&>*]:gap-1.5 [&>*]:whitespace-nowrap [&>*]:px-3 [&>*]:py-2 [&>*:hover]:bg-slate-50";
 const ICON_BUTTON =
   "flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-surface text-slate-700 hover:bg-slate-50";
 const ICON_PRIMARY = "flex h-9 w-9 items-center justify-center rounded-lg bg-violet-600 text-white hover:bg-violet-700";
@@ -53,30 +54,13 @@ const RESET_NEUTRAL_CLASS =
 const RESET_MODIFIED_CLASS =
   "relative flex h-9 w-9 items-center justify-center rounded-lg border border-violet-600 bg-surface text-violet-700 hover:bg-slate-50";
 
-// The Django origin address of a path (exports and the report pages that open a legacy view).
-function legacy(path: string): string {
-  return legacyOrigin() + path;
-}
-
-// The full Django report page at the given address (the other layouts' link on the page).
-export function legacyReportAddress(reportKey: string, search: string): string {
-  return legacy(`/reports/${reportKey}/${search}`);
-}
-
-// True when the address is another address of this same report (the router serves it).
-function isSameReport(url: string, reportKey: string): boolean {
-  return url.startsWith(`/reports/${reportKey}/`);
-}
-
 // The saved-view select: the «—» entry is the plain address, then the saved views and the starter templates. Choosing
-// one opens its address: in-app when it is this report, otherwise on the Django origin. «Хадгалах» and «Засах» report
-// the saved-view pop-up they want.
+// one opens its address in-app; an address that is not a React page is logged and the page stays. «Хадгалах» and «Засах»
+// report the saved-view pop-up they want.
 function SavedViews({
-  reportKey,
   saved,
   onOpen,
 }: {
-  reportKey: string;
   saved: ReportSavedOut;
   onOpen: (pop: "save" | "edit") => void;
 }) {
@@ -85,19 +69,19 @@ function SavedViews({
 
   function onChange(event: ChangeEvent<HTMLSelectElement>) {
     const url = event.target.value;
-    if (isSameReport(url, reportKey)) go(url);
-    else window.location.href = legacy(url);
+    if (isPorted(url)) go(url);
+    else console.error("The saved view is not a React page, the page stays:", url);
   }
 
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-1 max-sm:w-full">
       <div className="flex items-center gap-2">
         <select
           aria-label="Хадгалсан харагдац"
           data-search="off"
           value={chosen}
           onChange={onChange}
-          className="w-48 max-w-full shrink-0 truncate rounded-lg border border-slate-300 py-2 pl-3 pr-8 text-sm"
+          className="w-48 max-w-full shrink-0 truncate max-sm:w-auto max-sm:min-w-0 max-sm:flex-1 rounded-lg border border-slate-300 py-2 pl-3 pr-8 text-sm"
         >
           <option value={saved.plain_url}>—</option>
           {saved.options.length > 0 ? (
@@ -131,13 +115,12 @@ function SavedViews({
           ) : null}
         </div>
       </div>
-      <span className="text-xs text-slate-500">Харагдац</span>
+      <span className="text-xs text-slate-500 max-sm:hidden">Харагдац</span>
     </div>
   );
 }
 
 export function ToolRibbon({
-  reportKey,
   head,
   clearUrl,
   query = "",
@@ -152,12 +135,11 @@ export function ToolRibbon({
   const showMarks = editKinds.length > 0 && onToggleMarks !== undefined;
   const showToggle = head.selectable && selection !== undefined;
   const showExport = head.print_url !== "" || head.excel_url !== "" || showToggle;
-  const search = query === "" ? "" : `?${query}`;
   const modified = isModifiedQuery(query, clearUrl);
 
   return (
-    <div data-sticky-anchor="" className="mb-4 flex flex-wrap items-end gap-x-6 gap-y-3">
-      {head.saved !== null ? <SavedViews reportKey={reportKey} saved={head.saved} onOpen={onOpen} /> : null}
+    <div data-sticky-anchor="" className="mb-4 flex flex-wrap items-end gap-x-6 gap-y-3 max-sm:mb-3 max-sm:gap-x-2 max-sm:gap-y-2">
+      {head.saved !== null ? <SavedViews saved={head.saved} onOpen={onOpen} /> : null}
 
       {columns || rules || format || showMarks ? (
         <div className="flex flex-col gap-1">
@@ -184,7 +166,7 @@ export function ToolRibbon({
               <EditMarks kinds={editKinds} on={marksOn} onToggle={onToggleMarks} />
             ) : null}
           </div>
-          <span className="text-xs text-slate-500">Тохируулах</span>
+          <span className="text-xs text-slate-500 max-sm:hidden">Тохируулах</span>
         </div>
       ) : null}
 
@@ -192,13 +174,13 @@ export function ToolRibbon({
         <div className="flex flex-col gap-1">
           <div className={GROUP_CLASS}>
             {head.print_url !== "" ? (
-              <a href={`/reports/${reportKey}/print/${search}`} target="_blank" rel="noopener">
+              <a href={head.print_url} target="_blank" rel="noopener">
                 <ToolIcon kind="print" />
                 Хэвлэх
               </a>
             ) : null}
             {head.excel_url !== "" ? (
-              <a href={`/api/v1/reports/${reportKey}/excel${search}`}>
+              <a href={head.excel_url}>
                 <ToolIcon kind="excel" />
                 Excel
               </a>
@@ -210,7 +192,7 @@ export function ToolRibbon({
               </button>
             ) : null}
           </div>
-          <span className="text-xs text-slate-500">Гаргах, сонгох</span>
+          <span className="text-xs text-slate-500 max-sm:hidden">Гаргах, сонгох</span>
         </div>
       ) : null}
 
@@ -232,7 +214,7 @@ export function ToolRibbon({
             <span aria-hidden="true" className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-violet-600 ring-2 ring-surface" />
           ) : null}
         </TLink>
-        <span className="text-center text-xs text-slate-500">Эхнээс</span>
+        <span className="text-center text-xs text-slate-500 max-sm:hidden">Эхнээс</span>
       </div>
 
       {head.staff_actions ? (
@@ -245,7 +227,7 @@ export function ToolRibbon({
               <ToolIcon kind="person_add" />
             </AppLink>
           </div>
-          <span className="text-right text-xs text-slate-500">Ажилтан</span>
+          <span className="text-right text-xs text-slate-500 max-sm:hidden">Ажилтан</span>
         </div>
       ) : null}
     </div>

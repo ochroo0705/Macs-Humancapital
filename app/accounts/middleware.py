@@ -9,6 +9,7 @@ from django.shortcuts import redirect
 from django.urls import reverse
 
 from accounts import audit_context
+from accounts.auth_service import PASSWORD_CHANGE_EXEMPT_API, PASSWORD_CHANGE_EXEMPT_API_PREFIXES
 
 
 def client_ip(request: HttpRequest) -> str | None:
@@ -47,10 +48,6 @@ class AuditContextMiddleware:
             audit_context.clear_context()
 
 
-API_EXEMPT_PREFIXES = ("/api/v1/auth/",)
-API_EXEMPT_PATHS = ("/api/v1/meta", "/api/v1/meta/")
-
-
 class ForcePasswordChangeMiddleware:
     """While `must_change_password` is set, every page redirects to the change form.
 
@@ -67,7 +64,9 @@ class ForcePasswordChangeMiddleware:
             if not self._exempt(request.path):
                 if request.path.startswith("/api/"):
                     # The SPA reads this code and shows the change form; a redirect would hand it an HTML page.
-                    exempt = request.path.startswith(API_EXEMPT_PREFIXES) or request.path in API_EXEMPT_PATHS
+                    exempt = request.path.startswith(PASSWORD_CHANGE_EXEMPT_API_PREFIXES) or (
+                        request.path in PASSWORD_CHANGE_EXEMPT_API
+                    )
                     if not exempt:
                         return JsonResponse(
                             {"field_errors": {}, "form_errors": [], "code": "password_change_required"}, status=403
@@ -85,7 +84,6 @@ class ForcePasswordChangeMiddleware:
     def _exempt(path: str) -> bool:
         return (
             path == reverse("password_change")
-            or path == reverse("logout")
+            or path == "/logout/"
             or path.startswith(settings.STATIC_URL)
-            or path.startswith("/admin/jsi18n/")
         )

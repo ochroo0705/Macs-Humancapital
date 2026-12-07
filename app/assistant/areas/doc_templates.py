@@ -13,6 +13,7 @@ from datetime import date
 
 from accounts.models import User
 from checklists.models import ChecklistKind, ChecklistTemplate
+from config import paths
 from employees.models import OrderTemplate, OrderType
 
 from assistant.entry import HelpEntry
@@ -67,13 +68,13 @@ def _checklist_entry(template: ChecklistTemplate) -> HelpEntry:
             f"«{template.name}» загварыг нээнэ.",
             tasks,
         ),
-        url_name="admin:checklists_checklisttemplate_change",
+        url_name="",
+        path=paths.admin_app("checklist-templates", template.pk),
         modal=False,
         need=_manages_checklists,
         labels=("Тохиргоо", "Жагсаалтын загвар", template.name),
         words=(template.name, *shown),
         note=" ".join(notes),
-        url_args=(str(template.pk),),
     )
 
 
@@ -106,13 +107,11 @@ def _order_entry(order_type: OrderType, row: OrderTemplate | None) -> HelpEntry:
             "Файл оруулаагүй бол стандарт загвар ашиглагдана.",
             "«Хадгалах» дарна.",
         ),
-        url_name="admin:employees_ordertemplate_change"
-        if row is not None
-        else "admin:employees_ordertemplate_changelist",
+        url_name="",
+        path=paths.admin_app("order-templates", row.pk if row is not None else None),
         modal=False,
         need=_edits_order_templates,
         labels=("Тохиргоо", "Тушаалын загварууд", label, "Хадгалах"),
         words=(f"{label} тушаал", f"{label} тушаалын загвар"),
         note=note,
-        url_args=(str(row.pk),) if row is not None else (),
     )

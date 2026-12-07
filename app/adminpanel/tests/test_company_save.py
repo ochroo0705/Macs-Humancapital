@@ -8,14 +8,15 @@ from typing import Any
 import pytest
 from accounts import audit_context, modules
 from accounts.models import SystemLogEntry, User
-from django.contrib.admin.models import ADDITION, CHANGE, LogEntry
 from django.contrib.auth.models import Permission
 from django.core.exceptions import PermissionDenied
 from django.http import Http404
 from employees.company_form import ELIGIBLE
 from employees.models import CompanySettings
 
+from adminpanel import audit
 from adminpanel.company import save_company
+from adminpanel.models import ADDITION, CHANGE, AdminAction
 
 pytestmark = pytest.mark.django_db
 
@@ -86,9 +87,9 @@ def _boom(*args: object, **kwargs: object) -> None:
     raise RuntimeError("log is down")
 
 
-def _company_log(pk: int = 1) -> list[LogEntry]:
+def _company_log(pk: int = 1) -> list[AdminAction]:
     return list(
-        LogEntry.objects.filter(
+        AdminAction.objects.filter(
             content_type__app_label="employees", content_type__model="companysettings", object_id=str(pk)
         ).order_by("pk")
     )
@@ -257,7 +258,7 @@ def test_refused_save_writes_nothing(actor: User) -> None:
     row_before = CompanySettings.objects.get(pk=1)
     modules_before = row_before.modules
     system_before = SystemLogEntry.objects.count()
-    log_before = LogEntry.objects.count()
+    log_before = AdminAction.objects.count()
 
     result = save_company(actor, _values(soon_days="0", module_recruitment=False, name="Нэр"), None, False)
 
@@ -268,7 +269,7 @@ def test_refused_save_writes_nothing(actor: User) -> None:
     assert row.modules == modules_before
     assert modules.state()["recruitment"] is True
     assert SystemLogEntry.objects.count() == system_before
-    assert LogEntry.objects.count() == log_before
+    assert AdminAction.objects.count() == log_before
 
 
 def _fail_on_modules_line(original: Any) -> Any:
@@ -304,7 +305,7 @@ def test_audit_failure_rolls_back_everything(actor: User, monkeypatch: pytest.Mo
 def test_rolled_back_log_entry_leaves_module_cache_correct(actor: User, monkeypatch: pytest.MonkeyPatch) -> None:
     save_company(actor, _values(), None, False)
 
-    monkeypatch.setattr(LogEntry.objects, "log_actions", _boom)
+    monkeypatch.setattr(audit, "log_action", _boom)
     with pytest.raises(RuntimeError):
         save_company(actor, _values(module_recruitment=False), None, False)
     monkeypatch.undo()

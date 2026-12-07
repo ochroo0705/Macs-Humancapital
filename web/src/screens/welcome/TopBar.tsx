@@ -1,4 +1,5 @@
 import { copy } from "./copy";
+import { TLink } from "../../lib/viewTransition";
 
 // Slim bar on the dark tone. The brand links to the top of this page (#hero), never to the app root. The section links
 // show from 640px up; on phones only the login and demo actions stay.
@@ -15,9 +16,9 @@ export function TopBar() {
               {item.label}
             </a>
           ))}
-          <a className="w-link" href="/login">
+          <TLink className="w-link" to="/login">
             {copy.login}
-          </a>
+          </TLink>
           <a className="w-button" href="#demo">
             {copy.demoCta}
           </a>

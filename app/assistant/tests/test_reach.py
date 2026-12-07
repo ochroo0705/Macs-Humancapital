@@ -5,9 +5,9 @@ from datetime import date, timedelta
 
 import pytest
 from accounts.models import User
-from checklists.models import ChecklistKind, ChecklistTemplate, ChecklistTemplateTask
+from checklists.models import ChecklistKind, ChecklistTemplate
 from checklists.services import lifecycle
-from django.contrib.auth.models import Group, Permission
+from django.contrib.auth.models import Permission
 from django.http import QueryDict
 from django.test import Client
 from django.urls import reverse
@@ -20,7 +20,6 @@ from employees.models import (
     EventType,
     HrOrder,
     JobRecord,
-    OrderTemplate,
     SalaryRecord,
 )
 from employees.services import macs_writes, orders, personal_writes, slots
@@ -30,7 +29,7 @@ from leave.services import records as leave_records
 from leave.services import requests as request_service
 from leave.services.records import Draft
 from macs.models import Branch, FamilyRelation, LeaveTypeRow, MaritalStatus
-from recruitment.models import Candidate, RecruitmentSettings
+from recruitment.models import Candidate
 from recruitment.services import pipeline
 from reports import registry
 from reports.filters import parse_filters, to_query
@@ -39,7 +38,6 @@ from reports.table import build_table
 
 from assistant.entries import ENTRIES, ENTRY_BY_KEY, allowed_entries
 from assistant.evalset import ROLE_ENTRIES, ROLES
-from assistant.models import HelpQuestion, Outcome
 from assistant.tests.conftest import PASSWORD, ROLE_SETUP, TODAY
 from assistant.tests.helpers import (
     hire_one,
@@ -61,6 +59,13 @@ def _skip_unless_offered(key: str, role: str) -> None:
     """The role lists are built from the real rules (ROLE_ENTRIES), so a pair the role is not offered is skipped."""
     if key not in ROLE_ENTRIES[role]:
         pytest.skip(f"{key} is not offered to {role}")
+
+
+def _skip_react_screen(url: str) -> None:
+    """A React admin screen (/admin-app/...): Django has no route for it, so the test client cannot read its page. Its
+    offer rules are still checked where the test asks for them; its labels are not checked server-side any more."""
+    if url.startswith("/admin-app/"):
+        pytest.skip(f"{url} is a React screen; Django serves no page for it")
 
 
 def _set_approval(on: bool) -> None:
@@ -243,14 +248,6 @@ def _open_offboarding_pages(client: Client, role_user: Callable[[str], User]) ->
     return [_page(client, reverse("employees:detail", args=[person.pk]), False)]
 
 
-def _template_pages(client: Client, role_user: Callable[[str], User]) -> list[str]:
-    """An offboarding template with one task: its change page, whose task rows (inline) show «Хариуцах» and
-    «Хугацаа (өдөр)»."""
-    template = ChecklistTemplate.objects.create(kind=ChecklistKind.OFFBOARDING, name="Тест загвар")
-    ChecklistTemplateTask.objects.create(template=template, title="Тест даалгавар", manager=True)
-    return [_page(client, reverse("admin:checklists_checklisttemplate_change", args=[template.pk]), False)]
-
-
 def _vacancy_list_page(client: Client, role_user: Callable[[str], User]) -> list[str]:
     """The vacancy list, where «Ажлын байр нээх» and «Хуучин татгалзсан…» buttons are for a manager."""
     return [_page(client, reverse("recruitment:vacancies"), False)]
@@ -345,47 +342,6 @@ def _slot_pages(client: Client, role_user: Callable[[str], User]) -> list[str]:
     ]
 
 
-def _user_change_page(client: Client, role_user: Callable[[str], User]) -> list[str]:
-    """A user's admin page: the temporary password button, «Үзэх хүрээ» and the «Идэвхтэй» switch."""
-    return [_page(client, reverse("admin:accounts_user_change", args=[role_user("hr").pk]), False)]
-
-
-def _group_change_page(client: Client, role_user: Callable[[str], User]) -> list[str]:
-    """The Admin role group's admin page (its permission cards and «Хадгалах»)."""
-    group = Group.objects.get(name="Admin")
-    return [_page(client, reverse("admin:auth_group_change", args=[group.pk]), False)]
-
-
-def _company_change_page(client: Client, role_user: Callable[[str], User]) -> list[str]:
-    """The company settings' admin page: the order switches and the slot limit."""
-    row = CompanySettings.get()
-    return [_page(client, reverse("admin:employees_companysettings_change", args=[row.pk]), False)]
-
-
-def _order_template_change_page(client: Client, role_user: Callable[[str], User]) -> list[str]:
-    """The first order template's admin page, with its file field and «Хадгалах»."""
-    OrderTemplate.ensure_all()
-    template = OrderTemplate.objects.order_by("pk").first()
-    assert template is not None
-    return [_page(client, reverse("admin:employees_ordertemplate_change", args=[template.pk]), False)]
-
-
-def _reference_change_pages(client: Client, role_user: Callable[[str], User]) -> list[str]:
-    """A department's and a position's admin pages, each with «Идэвхтэй» and «Хадгалах»."""
-    department = macs_writes.save_department("Санхүү")
-    position = macs_writes.save_position("Нягтлан")
-    return [
-        _page(client, reverse("admin:macs_department_change", args=[department.pk]), False),
-        _page(client, reverse("admin:macs_position_change", args=[position.pk]), False),
-    ]
-
-
-def _recruitment_change_page(client: Client, role_user: Callable[[str], User]) -> list[str]:
-    """The one row of the recruitment settings, on its change page with «Хадгалах»."""
-    row = RecruitmentSettings.get()
-    return [_page(client, reverse("admin:recruitment_recruitmentsettings_change", args=[row.pk]), False)]
-
-
 def _leave_row_pages(client: Client, role_user: Callable[[str], User]) -> list[str]:
     """Two recorded leaves of a new hire, one already started and one still ahead: the list shows «Буруу гэж
     тэмдэглэх» and «Цуцлах», and the edit pop-up of one of them shows «Хадгалах»."""
@@ -404,12 +360,6 @@ def _leave_row_pages(client: Client, role_user: Callable[[str], User]) -> list[s
         _page(client, reverse("leave:list"), False),  # fetched again: the page the test took first had no rows
         _page(client, reverse("leave:edit", args=[started.pk]), True),
     ]
-
-
-def _question_pages(client: Client, role_user: Callable[[str], User]) -> list[str]:
-    """A question in the assistant's log: the log lists it with the «Засах» link (the corrections right)."""
-    HelpQuestion.objects.create(question="Тест асуулт", outcome=Outcome.NONE)
-    return [_page(client, reverse("admin:assistant_helpquestion_changelist"), False)]
 
 
 EXTRA_PAGES: dict[str, ExtraPages] = {
@@ -452,18 +402,10 @@ EXTRA_PAGES: dict[str, ExtraPages] = {
     "recruit.purge": _purge_page,
     "checklist.undo": _open_offboarding_pages,
     "checklist.start": _start_pages,
-    "checklist.templates": _template_pages,
     "report.export": _staff_list_page,
     "report.saved_view": _saved_view_pages,
     "list.entry": _list_entry_pages,
     "settings.slot_edit": _slot_pages,
-    "settings.users": _user_change_page,
-    "settings.roles": _group_change_page,
-    "settings.company": _company_change_page,
-    "settings.order_templates": _order_template_change_page,
-    "settings.departments": _reference_change_pages,
-    "settings.recruitment": _recruitment_change_page,
-    "settings.assistant": _question_pages,
     "leave.edit": _leave_row_pages,
 }
 
@@ -491,6 +433,7 @@ def _waiting_detail(role_user: Callable[[str], User]) -> tuple[User, str]:
 def test_every_entry_opens_for_its_user(role_user: Callable[[str], User], key: str, role: str) -> None:
     _skip_unless_offered(key, role)
     entry = ENTRY_BY_KEY[key]
+    _skip_react_screen(entry.url())
     kind, approval = ROLE_SETUP[role]
     _set_approval(approval)
     client = _client(role_user(kind))
@@ -501,6 +444,7 @@ def test_every_entry_opens_for_its_user(role_user: Callable[[str], User], key: s
 def test_every_label_is_on_screen(role_user: Callable[[str], User], key: str, role: str) -> None:
     _skip_unless_offered(key, role)
     entry = ENTRY_BY_KEY[key]
+    _skip_react_screen(entry.url())
     kind, approval = ROLE_SETUP[role]
     _set_approval(approval)
     client = _client(role_user(kind))
@@ -536,6 +480,7 @@ def test_admin_only_entry_for_a_superuser(key: str) -> None:
     every right): it is offered, and its labels are on the admin page and its pop-ups."""
     root = User.objects.create_superuser("help_root", password=PASSWORD)
     entry = ENTRY_BY_KEY[key]
+    _skip_react_screen(entry.url())
     client = _client(root)
     bodies = [_page(client, entry.url(), entry.modal)]
     bodies.extend(EXTRA_PAGES[key](client, lambda kind: root))
@@ -579,6 +524,8 @@ def test_admin_entry_needs_the_right_of_its_page(
     user = User.objects.get(pk=user.pk)  # a fresh instance, so the permission cache is empty
     entry = ENTRY_BY_KEY[key]
     assert (key in [e.key for e in allowed_entries(user, TODAY)]) is offered
+    if entry.url().startswith("/admin-app/"):
+        return  # a React screen: Django answers its shell or 404, not the page; the offer rule above is the check
     status = _client(user).get(entry.url()).status_code
     assert (status == 200) is offered, f"{key} with {perm}: page answered {status}"
 

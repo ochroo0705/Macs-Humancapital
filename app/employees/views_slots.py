@@ -9,25 +9,21 @@ from datetime import date
 from typing import Any
 
 from accounts.models import User
-from config import batching
-from django import forms
+from config import batching, paths
 from django.contrib.auth.decorators import login_required, permission_required
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET
-from macs.models import Branch, NazgRow, Position
+from macs.models import NazgRow
 
-from employees.forms import StyledForm
+from employees.forms import SlotForm
 from employees.models import CompanySettings
 from employees.services import slot_page, slots
-from employees.services.slot_page import MAX_YEAR, MIN_YEAR
 from employees.services.slot_page import exists_message as _exists_message
 from employees.services.slot_page import year_param as _year_param
-from employees.slot_kind import MAIN, TEMPORARY
-
-KIND_CHOICES = [(MAIN, slots.KIND_LABELS[MAIN]), (TEMPORARY, slots.KIND_LABELS[TEMPORARY])]
+from employees.slot_kind import MAIN
 
 manage_slots = permission_required("employees.manage_position_slots", raise_exception=True)
 
@@ -36,28 +32,6 @@ def _done() -> HttpResponse:
     response = HttpResponse(status=204)
     response["HX-Refresh"] = "true"
     return response
-
-
-class SlotForm(StyledForm):
-    position = forms.ModelChoiceField(Position.objects.order_by("name"), label="Албан тушаал")
-    branch = forms.ModelChoiceField(Branch.objects.order_by("name"), label="Салбар")
-    kind = forms.ChoiceField(choices=KIND_CHOICES, label="Төрөл")
-    year = forms.IntegerField(label="Он", min_value=MIN_YEAR, max_value=MAX_YEAR)
-    qty = forms.IntegerField(label="Орон тоо", min_value=0, max_value=100000)
-
-    def __init__(self, *args: Any, row: NazgRow | None = None, **kwargs: Any) -> None:
-        super().__init__(*args, **kwargs)
-        self.row = row
-
-    def clean(self) -> dict[str, Any]:
-        data = super().clean() or {}
-        if self.errors:
-            return data
-        key = {k: data[k] for k in ("position", "branch", "kind", "year")}
-        holder = NazgRow.objects.filter(**key).first()
-        if holder is not None and (self.row is None or holder.pk != self.row.pk):
-            self.add_error(None, _exists_message(holder))
-        return data
 
 
 def _modal(request: HttpRequest, form: SlotForm, row: NazgRow | None) -> HttpResponse:
@@ -99,7 +73,7 @@ def slot_list(request: HttpRequest) -> HttpResponse:
         "next_query": batch.next_query,
         "totals": totals,
         "enforce": CompanySettings.get().enforce_position_slots,
-        "settings_url": reverse("admin:employees_companysettings_changelist"),
+        "settings_url": paths.admin_app("company"),
     }
     template = "employees/_slot_rows.html" if request.headers.get("HX-Request") else "employees/slots_list.html"
     return render(request, template, context)

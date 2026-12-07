@@ -30,10 +30,11 @@ function within(target: EventTarget, selector: string): boolean {
   return target instanceof Element && target.closest(selector) !== null;
 }
 
-// Opens a record's link: in-app for a ported path, else a full load. The grid's Enter uses it too.
+// Opens a record's link: in-app for a ported path. A path that is not a React page is logged and the page stays. The
+// grid's Enter uses it too.
 export function openRecord(href: string, go: (to: string) => void) {
   if (isPorted(href)) go(href);
-  else window.location.href = href;
+  else console.error("The record link is not a React page, the page stays:", href);
 }
 
 // The link the row opens is the first cell's link, as the document handler did (`td a[href]`). Ctrl, Cmd or a middle click

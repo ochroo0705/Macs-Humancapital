@@ -1,23 +1,27 @@
 """The request-free saved-view service (services/saved_views.py): what a save may store, which default it may displace,
 the name clash, and who may rename or delete a view. The Django views and the React API both call these."""
 
+import json
 from collections.abc import Callable
+from urllib.parse import urlencode
 
 import pytest
 from accounts.models import User
 from django.core.exceptions import PermissionDenied
 from django.http import Http404, QueryDict
 from django.test import Client
+from django.urls import reverse
 
 from reports import registry
 from reports.models import SavedView
-from reports.services import saved_views
+from reports.services import page_head, saved_views
 from reports.services.saved_views import (
     DUPLICATE_NAME,
     TOO_LONG,
     create_view,
     delete_view,
     initial_query,
+    own_views,
     update_view,
     view_for,
 )
@@ -161,3 +165,40 @@ def test_initial_query_is_cleaned_address() -> None:
     query = initial_query(QueryDict("cols=code&bogus=1"))
     assert "cols=code" in query
     assert "bogus" not in query
+
+
+def test_own_views_lists_only_the_authors_views(hr_user: User, login_as: Callable[..., User]) -> None:
+    other = login_as(Client(), "HR", "svc-own-other")
+    _view(other, "Бусдын хамтын")
+    _view(other, "Бусдын хувийн", visibility="private")
+    own_shared = _view(hr_user, "Миний хамтын")
+    own_private = _view(hr_user, "Миний хувийн", visibility="private")
+    names = {v.id: v.name for v in own_views(hr_user)}
+    assert names == {own_shared.pk: "Миний хамтын", own_private.pk: "Миний хувийн"}
+
+
+def test_own_views_skips_a_report_the_viewer_cannot_open_or_that_is_gone(hr_user: User) -> None:
+    SavedView.objects.create(report="no-such-report", name="Алга", query=COLS, author=hr_user)
+    # HR lacks macs.view_salary, which the loans report needs
+    SavedView.objects.create(report="loans", name="Зээл", query="cols=code", author=hr_user)
+    kept = _view(hr_user, "Үлдэх")
+    assert [v.id for v in own_views(hr_user)] == [kept.pk]
+
+
+def test_own_views_open_url_uses_the_viewer_query(hr_user: User) -> None:
+    view = _view(hr_user, "Адрес")
+    (listed,) = own_views(hr_user)
+    report = _report()
+    expected = page_head._view_url(
+        reverse("reports:report", args=[report.key]), page_head._viewer_query(hr_user, report, view.query)
+    )
+    assert listed.open_url == expected
+
+
+def test_own_views_stale_rule_column_gives_the_plain_address(hr_user: User) -> None:
+    # a rule on salary, which HR may not see: the rule is dropped for this viewer, so the view opens plain
+    rules = json.dumps({"op": "and", "items": [{"c": "salary", "o": "gte", "v": "100"}]})
+    query = urlencode({"rules": rules})
+    SavedView.objects.create(report=REPORT_KEY, name="Цалингийн дүрэм", query=query, author=hr_user)
+    (listed,) = own_views(hr_user)
+    assert listed.open_url.endswith(page_head.PLAIN_VIEW)

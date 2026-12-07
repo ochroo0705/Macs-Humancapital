@@ -10,8 +10,8 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from accounts.models import User
+from config import paths
 from django.http import HttpRequest
-from django.urls import reverse
 from django.utils import timezone
 from django.utils.safestring import SafeString, mark_safe
 
@@ -73,8 +73,8 @@ def _row(inv: SelfFormInvitation, now: datetime) -> ListRow:
         state=label,
         badge=badge,
         when=inv.submitted_at if submitted else inv.expires_at,
-        show_path=reverse("employees:selfform_show", args=[inv.pk]),
-        hire_path=f"{reverse('employees:add')}?submission={inv.pk}" if submitted else "",
+        show_path=paths.selfform(inv.pk),
+        hire_path=paths.with_query(paths.employee_new(), {"submission": str(inv.pk)}) if submitted else "",
     )
 
 
@@ -92,7 +92,7 @@ def show_data(user: User, pk: int, request: HttpRequest) -> ShowData:
         url=url,
         qr_svg=qr_or_none(url),
         default_hours=CompanySettings.get().selfform_default_hours,
-        hire_path=f"{reverse('employees:add')}?submission={invitation.pk}",
+        hire_path=paths.with_query(paths.employee_new(), {"submission": str(invitation.pk)}),
     )
 
 

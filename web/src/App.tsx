@@ -1,11 +1,12 @@
 import { lazy, Suspense, useEffect } from "react";
-import { Route, Routes } from "react-router";
+import { Route, Routes, useLocation } from "react-router";
 import { AppShell } from "./shell/AppShell";
 import { RequireAuth } from "./shell/RequireAuth";
 import LoginPage from "./routes/LoginPage";
 import PasswordChangePage from "./routes/PasswordChangePage";
-import { NotFound } from "./routes/ErrorPage";
+import { AppErrorBoundary, NotFound } from "./routes/ErrorPage";
 import { MePage } from "./screens/me/MePage";
+import { MySavedPage } from "./screens/me/MySavedPage";
 import { TodayPage } from "./screens/today/TodayPage";
 import { EmployeePage } from "./screens/employee/EmployeePage";
 import { CompanyPage } from "./screens/company/CompanyPage";
@@ -43,6 +44,7 @@ import { MapPage } from "./screens/staffImport/MapPage";
 import { PreviewPage } from "./screens/staffImport/PreviewPage";
 import { ResultPage } from "./screens/staffImport/ResultPage";
 import { Landing } from "./routes/Landing";
+import { PeopleListRedirect } from "./routes/PeopleListRedirect";
 import { WelcomeRoute } from "./routes/WelcomeRoute";
 import { AdminHomePage } from "./screens/admin/AdminHomePage";
 import { AdminLayout } from "./screens/admin/AdminLayout";
@@ -67,7 +69,17 @@ import { ConfirmProvider } from "./widgets/confirm";
 // and the lazy import is dropped with it.
 const WidgetsPage = import.meta.env.DEV ? lazy(() => import("./routes/WidgetsPage")) : null;
 
+// The root: a render error anywhere below shows the 500 page, and the error clears when the address changes.
 export default function App() {
+  const { pathname } = useLocation();
+  return (
+    <AppErrorBoundary resetKey={pathname}>
+      <AppRoutes />
+    </AppErrorBoundary>
+  );
+}
+
+function AppRoutes() {
   useEffect(() => {
     document.documentElement.lang = "mn";
   }, []);
@@ -121,6 +133,8 @@ export default function App() {
           }
         >
           <Route path="/" element={<Landing />} />
+          {/* The people list is the staff-list report: this address only redirects there (filters kept). */}
+          <Route path="/employees/" element={<PeopleListRedirect />} />
           <Route path="/employees/today/" element={<TodayPage />} />
           <Route path="/me/" element={<MePage />} />
           <Route path="/employees/company/" element={<CompanyPage />} />
@@ -152,6 +166,8 @@ export default function App() {
           <Route path="/assistant/workspace/" element={<WorkspacePage />} />
           <Route path="/assistant/workspace/:pk/" element={<WorkspacePage />} />
           <Route path="/assistant/saved/" element={<SavedListPage />} />
+          {/* The viewer's own saved things (tables and report views), one list. */}
+          <Route path="/me/saved/" element={<MySavedPage />} />
           <Route path="/assistant/saved/:pk/" element={<SavedPage />} />
           {/* The staff import wizard (step 6f): upload, then the map, preview and result pages of a draft. The run, the template
               and the rejected-rows file are not pages: the React pages call them as API requests. */}
@@ -191,6 +207,7 @@ export default function App() {
             <Route path="/admin-app/:slug/new/" element={<AdminFormPage />} />
             <Route path="/admin-app/:slug/:pk/" element={<AdminFormPage />} />
           </Route>
+          {/* The 403 page, inside the signed-in shell. */}
           {/* Any other path inside the signed-in shell. */}
           <Route path="*" element={<NotFound />} />
         </Route>

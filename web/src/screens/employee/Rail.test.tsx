@@ -132,12 +132,10 @@ describe("Rail", () => {
     expect(container.querySelector("#rail-who img")?.getAttribute("src")).toBe("/media/photos/1.jpg");
   });
 
-  it("prefixes a photo path with the Django origin when one is set", () => {
+  it("keeps an API photo path as it comes, even when a Django origin is set", () => {
     vi.stubEnv("VITE_LEGACY_ORIGIN", "http://127.0.0.1:8000");
-    const { container } = renderRail(head({ photo_url: "/media/photos/1.jpg" }));
-    expect(container.querySelector("#rail-who img")?.getAttribute("src")).toBe(
-      "http://127.0.0.1:8000/media/photos/1.jpg",
-    );
+    const { container } = renderRail(head({ photo_url: "/api/v1/employees/1/photo" }));
+    expect(container.querySelector("#rail-who img")?.getAttribute("src")).toBe("/api/v1/employees/1/photo");
   });
 
   it("leaves a photo path unprefixed when the origin is empty", () => {

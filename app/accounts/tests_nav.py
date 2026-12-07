@@ -42,7 +42,7 @@ def test_hr_gets_six_groups_with_menus() -> None:
         "employees": ["Ажилтнууд", "Тушаалын бүртгэл", "Өөрөө бөглөх анкет", *STAFF_TYPES],
         "leave": ["Чөлөө, амралт"],
         "recruitment": ["Ажилд авах"],
-        "reports": ["Тайлан", "Компанийн байдал", "Бүртгэл"],
+        "reports": ["Тайлан", "Компанийн байдал", "Аудит"],
         "settings": ["Жагсаалтууд", "Орон тооны төлөвлөгөө"],
     }
 
@@ -63,7 +63,7 @@ def test_my_page_is_not_a_top_link_for_hr() -> None:
 def test_auditor_sees_only_the_system_log_as_a_plain_link() -> None:
     reports = {g.key: g for g in _nav(_user("nav_audit", "Auditor"))}["reports"]
     assert reports.single is not None
-    assert reports.single.label == "Бүртгэл"
+    assert reports.single.label == "Аудит"
     assert reports.single.url == reverse("logs:system")
 
 

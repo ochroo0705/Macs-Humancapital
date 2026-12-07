@@ -739,8 +739,8 @@ class ActivityEntry(models.Model):
     objects = AppendOnlyQuerySet.as_manager()
 
     class Meta:
-        verbose_name = "Үйл ажиллагааны бүртгэл"
-        verbose_name_plural = "Үйл ажиллагааны бүртгэл"
+        verbose_name = "Үйл ажиллагааны аудит"
+        verbose_name_plural = "Үйл ажиллагааны аудит"
         ordering = ["-at", "-id"]
 
     def __str__(self) -> str:

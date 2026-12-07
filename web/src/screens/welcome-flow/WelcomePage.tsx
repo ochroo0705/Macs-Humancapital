@@ -18,10 +18,11 @@ import { STOPS, dayLight } from "./dayLight";
 import { TopBar } from "./TopBar";
 import { PageScrollbar } from "../../widgets/Scrollbar";
 
-// Experiment (continuous scroll): one fixed background behind the whole page, driven by the story's clock (dayLight).
+// Experiment (continuous scroll): one fixed background behind the whole page, driven by a clock (dayLight) that follows how far
+// the whole page is scrolled: dawn at the top, dusk at the bottom.
 // Four palette layers cross-fade (dawn, midday, afternoon, dusk) and a beam of light, like sun through a window, changes
 // its angle, place, warmth and strength with the time. A faint grain sits on top of the layers, under the content. Every
-// section paints transparent (welcome.css). Without the pinned journey the clock never moves, so the page stays at dawn.
+// section paints transparent (welcome.css). With reduced motion the clock never moves, so the page stays at dawn.
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const ramp = (m: number, from: number, to: number) => Math.min(1, Math.max(0, (m - from) / (to - from)));
 const ease = (t: number) => t * t * (3 - 2 * t);
@@ -99,6 +100,32 @@ export default function WelcomePage() {
     };
   }, []);
 
+  // The background clock follows the whole page's scroll: dawn at the top to dusk at the bottom, so every section sits in
+  // its own part of the day, on phones and short screens too. The journey's clock label is its own story time and no longer
+  // drives this. Reduced motion leaves the page at dawn.
+  useEffect(() => {
+    if (!canAnimate()) {
+      return;
+    }
+    let trigger: ScrollTrigger | undefined;
+    try {
+      registerGsap();
+      const apply = (progress: number) => dayLight.set(lerp(STOPS[0], STOPS[STOPS.length - 1], progress));
+      trigger = ScrollTrigger.create({
+        start: 0,
+        end: "max",
+        onUpdate: (self) => apply(self.progress),
+        onRefresh: (self) => apply(self.progress),
+      });
+    } catch (error) {
+      console.warn("Background clock is off:", error);
+    }
+    return () => {
+      trigger?.kill();
+      dayLight.set(STOPS[0]);
+    };
+  }, []);
+
   // Smooth scrolling for the wheel (Lenis), only when motion is allowed. It runs on GSAP's ticker and tells ScrollTrigger
   // about every scroll, so the journey's scrub and the wheel share one clock. Anchor links (the skip links, the nav) glide through Lenis too, in under a second so a skip feels like a skip. Touch
   // keeps the browser's own scrolling. It is created on arriving and destroyed on leaving, so it does not leak into the app.
@@ -110,7 +137,7 @@ export default function WelcomePage() {
     let tick: ((time: number) => void) | undefined;
     try {
       registerGsap();
-      const instance = new Lenis({ anchors: { duration: 0.8 } });
+      const instance = new Lenis({ anchors: { duration: 0.8, offset: -57 } });
       lenis = instance;
       instance.on("scroll", ScrollTrigger.update);
       tick = (time: number) => instance.raf(time * 1000);

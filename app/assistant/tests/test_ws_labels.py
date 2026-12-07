@@ -144,6 +144,7 @@ def test_a_label_failure_shows_the_names(
     def broken(user: object) -> tuple:
         raise RuntimeError("catalogue failed")
 
+    monkeypatch.setattr("assistant.ws_gate.catalogue_views", broken)
     monkeypatch.setattr("assistant.ws_views._catalogue_views", broken)
     html = _pane(client, tab)
 

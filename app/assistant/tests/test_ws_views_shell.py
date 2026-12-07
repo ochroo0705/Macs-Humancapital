@@ -15,7 +15,7 @@ from django.test import Client, RequestFactory
 from django.urls import resolve, reverse
 from sqlcore.catalogue import Column, View
 
-from assistant import sqlanswer, ws_views
+from assistant import sqlanswer, ws_gate, ws_views
 from assistant.models import WorkspaceTab
 from assistant.ws_limits import MAX_TABS
 from assistant.ws_service import new_tab
@@ -42,6 +42,7 @@ def gate(monkeypatch: pytest.MonkeyPatch) -> dict[str, object]:
     state: dict[str, object] = {"views": ()}
     monkeypatch.setattr(sqlanswer, "_setting_enabled", lambda: False)
     monkeypatch.setattr(sqlanswer, "_database_ready", lambda: True)
+    monkeypatch.setattr(ws_gate, "catalogue_views", lambda user: state["views"])
     monkeypatch.setattr(ws_views, "_catalogue_views", lambda user: state["views"])
     return state
 
@@ -226,6 +227,7 @@ def test_gate_error_fails_closed_without_500(
     def broken(_user: object) -> tuple:
         raise RuntimeError("secret detail")
 
+    monkeypatch.setattr(ws_gate, "catalogue_views", broken)
     monkeypatch.setattr(ws_views, "_catalogue_views", broken)
     client.force_login(user)
 
@@ -279,6 +281,7 @@ def test_gate_answer_is_cached_for_the_viewer(
         return (EMPLOYEES,)
 
     monkeypatch.setattr(sqlanswer, "_setting_enabled", lambda: True)
+    monkeypatch.setattr(ws_gate, "catalogue_views", counted)
     monkeypatch.setattr(ws_views, "_catalogue_views", counted)
 
     assert ws_views.can_use_workspace(user) is True
@@ -292,6 +295,7 @@ def test_gate_answer_is_per_user(
     allowed = role_user("staff")
     closed = role_user("staff")
     monkeypatch.setattr(sqlanswer, "_setting_enabled", lambda: True)
+    monkeypatch.setattr(ws_gate, "catalogue_views", lambda viewer: (EMPLOYEES,) if viewer.pk == allowed.pk else ())
     monkeypatch.setattr(ws_views, "_catalogue_views", lambda viewer: (EMPLOYEES,) if viewer.pk == allowed.pk else ())
 
     assert ws_views.can_use_workspace(allowed) is True
@@ -311,6 +315,7 @@ def test_gate_error_is_not_cached(
         return (EMPLOYEES,)
 
     monkeypatch.setattr(sqlanswer, "_setting_enabled", lambda: True)
+    monkeypatch.setattr(ws_gate, "catalogue_views", flaky)
     monkeypatch.setattr(ws_views, "_catalogue_views", flaky)
 
     assert ws_views.can_use_workspace(user) is False  # fails closed
@@ -323,6 +328,7 @@ def test_anonymous_user_never_reaches_the_gate(
 ) -> None:
     calls: list[object] = []
     monkeypatch.setattr(sqlanswer, "_setting_enabled", lambda: calls.append("setting") or True)
+    monkeypatch.setattr(ws_gate, "catalogue_views", lambda viewer: calls.append("catalogue") or (EMPLOYEES,))
     monkeypatch.setattr(ws_views, "_catalogue_views", lambda viewer: calls.append("catalogue") or (EMPLOYEES,))
 
     assert ws_views.can_use_workspace(AnonymousUser()) is False

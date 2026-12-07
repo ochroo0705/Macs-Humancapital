@@ -2,11 +2,13 @@ from __future__ import annotations
 
 import socket
 from collections.abc import Iterator
+from pathlib import Path
 
 import httpx2
 import pytest
 from starlette.requests import Request
 
+from front_server import proxy
 from front_server.proxy import _target_url
 from front_server.tests.conftest import RAW_COOKIE, RAW_NOTE, STACK_INDEX, Stack, TrapStub
 
@@ -97,7 +99,10 @@ def test_django_down_gives_502_but_ported_pages_still_load(stack: Stack, http: h
     stack.stop_stub()
     response = http.get(stack.front_url + "/api/echo")
     assert response.status_code == 502
-    assert response.text == "Bad gateway"
+    assert response.headers["content-type"].startswith("text/html")
+    assert response.headers["cache-control"] == "no-store"
+    assert response.text == (Path(proxy.__file__).parent / "pages" / "500.html").read_text(encoding="utf-8")
+    assert "Системд алдаа гарлаа" in response.text
     page = http.get(stack.front_url + "/employees/12/")
     assert page.status_code == 200
     assert page.text == STACK_INDEX

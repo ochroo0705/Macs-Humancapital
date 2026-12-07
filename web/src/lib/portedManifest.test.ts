@@ -20,11 +20,28 @@ describe("portedManifest", () => {
     expect(isPorted("/welcome/")).toBe(true);
   });
 
+  it("serves the React login page at /login, with or without its next query", () => {
+    expect(isPorted("/login")).toBe(true);
+    expect(isPorted("/login?next=%2Freports")).toBe(true);
+  });
+
   it("serves the three lists pages but not the Django quick-add address", () => {
     expect(isPorted("/lists/")).toBe(true);
     expect(isPorted("/lists/meaning/")).toBe(true);
     expect(isPorted("/lists/bank/")).toBe(true);
     expect(isPorted("/lists/bank/quick/")).toBe(false);
+  });
+
+  it("serves the My saved page (/me/saved/) from the React app but not an address under it", () => {
+    expect(isPorted("/me/saved/")).toBe(true);
+    expect(isPorted("/me/saved/1/")).toBe(false);
+  });
+
+  it("serves the people list address (a redirect to the staff-list report), but not an address under it", () => {
+    expect(isPorted("/employees/")).toBe(true);
+    expect(isPorted("/employees/?department=7")).toBe(true);
+    expect(isPorted("/employees/import/")).toBe(true);
+    expect(isPorted("/employees/12/edit/")).toBe(false);
   });
 
   it("serves /checklists/mine/ from the React app but not a checklist task action", () => {

@@ -7,8 +7,8 @@ from decimal import Decimal
 from typing import Any
 
 from accounts.models import User
+from config import paths
 from django.db.models import QuerySet
-from django.urls import reverse
 from django.utils import timezone
 from employees import access, listing
 from employees.models import JobStatus, ext_of
@@ -68,7 +68,7 @@ class StaffRow:
 
 
 def _detail_url(s: StaffRow) -> str:
-    return reverse("employees:detail", args=[s.row.employee.pk])
+    return paths.employee(s.row.employee.pk)
 
 
 def _name(obj: Any) -> str | None:

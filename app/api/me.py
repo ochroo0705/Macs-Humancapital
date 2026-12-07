@@ -11,8 +11,8 @@ from typing import Any
 
 from accounts.models import User
 from checklists.services import lifecycle
+from config.numfmt import trim_float
 from django.http import Http404, HttpRequest, HttpResponse
-from django.template.defaultfilters import floatformat
 from django.utils import timezone
 from employees import attention
 from employees.access import own_employee
@@ -88,7 +88,7 @@ class PeriodOut(Schema):
     start: str  # YYYY-MM-DD
     end: str  # YYYY-MM-DD
     current: bool
-    granted: str  # floatformat(x, "-1") as the template shows it
+    granted: str  # trim_float(x): one decimal, dropped when whole, as the template shows it
     taken: str
     left: str
     negative: bool  # the balance is below zero
@@ -121,7 +121,7 @@ class RecordedOut(Schema):
     leave_type: str
     start: str  # YYYY-MM-DD
     end: str  # YYYY-MM-DD
-    days: str  # floatformat(x, "-1")
+    days: str  # trim_float(x): one decimal, dropped when whole
 
 
 class MeOut(Schema):
@@ -203,7 +203,7 @@ def _request_out(entry: dict[str, Any]) -> dict[str, Any]:
 
 
 def _balance_out(facts: dict[str, Any]) -> dict[str, Any]:
-    """The balance as the page shows it: the current and upcoming periods, with floatformat amounts."""
+    """The balance as the page shows it: the current and upcoming periods, with trim_float amounts."""
     return {
         "start_missing": facts["start_missing"],
         "configured": facts["leave_configured"],
@@ -213,9 +213,9 @@ def _balance_out(facts: dict[str, Any]) -> dict[str, Any]:
                 "start": p.start.isoformat(),
                 "end": p.end.isoformat(),
                 "current": p.current,
-                "granted": str(floatformat(p.granted, "-1")),
-                "taken": str(floatformat(p.taken, "-1")),
-                "left": str(floatformat(p.left, "-1")),
+                "granted": trim_float(p.granted),
+                "taken": trim_float(p.taken),
+                "left": trim_float(p.left),
                 "negative": p.left < 0,
             }
             for p in facts["periods"]
@@ -274,7 +274,7 @@ def me(request: HttpRequest) -> dict[str, Any]:
                 "leave_type": str(lv.leave_type),
                 "start": lv.start.isoformat(),
                 "end": lv.end.isoformat(),
-                "days": str(floatformat(lv.days, "-1")),
+                "days": trim_float(lv.days),
             }
             for lv in facts["recorded"]
         ],

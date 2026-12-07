@@ -21,7 +21,8 @@ type AppLinkProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> & {
   children: ReactNode;
 };
 
-// Ported paths use the router (client-side, with the page cross-fade). Other paths are a full page load into Django.
+// Ported paths use the router (client-side, with the page cross-fade). Any other path is a router link too: React shows
+// its NotFound screen for it. The Django admin is gone (P4): its screens are the /admin-app/ routes.
 export function AppLink({ to, className, children, ...rest }: AppLinkProps) {
   if (isPlainHref(to)) {
     return (
@@ -30,22 +31,18 @@ export function AppLink({ to, className, children, ...rest }: AppLinkProps) {
       </a>
     );
   }
-  if (isPorted(to)) {
-    return (
-      <TLink
-        {...rest}
-        to={to}
-        className={className}
-        aria-current={rest["aria-current"] === "page" ? "page" : undefined}
-      >
-        {children}
-      </TLink>
-    );
+  if (!isPorted(to) && import.meta.env.DEV) {
+    console.warn(`AppLink: "${to}" is not a React route; the router shows its NotFound screen.`);
   }
   return (
-    <a {...rest} href={legacyOrigin() + to} className={className}>
+    <TLink
+      {...rest}
+      to={to}
+      className={className}
+      aria-current={rest["aria-current"] === "page" ? "page" : undefined}
+    >
       {children}
-    </a>
+    </TLink>
   );
 }
 

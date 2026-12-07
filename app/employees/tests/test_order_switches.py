@@ -136,12 +136,3 @@ def test_event_form_hides_the_order_fields_only_when_every_type_it_can_need_is_o
     assert 'name="order-number"' in hr_client.get(url).content.decode()  # employee type changes still need one
     switch_off("order_department", "order_position", "order_type_changed")
     assert 'name="order-number"' not in hr_client.get(url).content.decode()
-
-
-def test_admin_page_offers_the_six_switches() -> None:
-    CompanySettings.get()
-    client = Client()
-    client.force_login(User.objects.create_superuser("switch_admin", password="x-long-pass-123"))  # noqa: S106
-    body = client.get(reverse("admin:employees_companysettings_change", args=[1])).content.decode()
-    for flag in CompanySettings.ORDER_FLAGS.values():
-        assert f'name="{flag}"' in body

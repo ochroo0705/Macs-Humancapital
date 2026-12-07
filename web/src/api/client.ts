@@ -35,6 +35,14 @@ export function redirectToLogin(): void {
 
 const UNSAFE_METHODS = ["POST", "PUT", "PATCH", "DELETE"];
 
+// The logout request answers its own way: the UserMenu leaves for /login in the app whatever the answer (204, 401
+// already signed out, 403 refused). The shared 401 and 403 handlers must not start a full page load first.
+const LOGOUT_PATH = "/api/v1/auth/logout";
+
+function isLogoutRequest(url: string): boolean {
+  return new URL(url, location.origin).pathname === LOGOUT_PATH;
+}
+
 const authMiddleware: Middleware = {
   async onRequest({ request }) {
     const token = getCsrf();
@@ -43,7 +51,8 @@ const authMiddleware: Middleware = {
     }
     return request;
   },
-  async onResponse({ response }) {
+  async onResponse({ request, response }) {
+    if (isLogoutRequest(request.url)) return response;
     if (response.status === 401) {
       redirectToLogin();
     } else if (response.status === 403) {

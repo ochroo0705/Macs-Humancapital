@@ -69,6 +69,7 @@ export function ThemeMenu() {
       placement="corner"
       hover={true}
       panelWidth="w-48"
+      className="max-sm:hidden"
       panelLabel="Өнгө"
       ariaLabel="Өнгө"
       triggerClassName="px-3 text-white/70"

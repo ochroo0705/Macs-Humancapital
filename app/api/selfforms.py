@@ -15,9 +15,9 @@ from datetime import datetime
 from typing import Literal
 
 from accounts.models import User
+from config import paths
 from django import forms
 from django.http import Http404, HttpRequest, HttpResponse
-from django.urls import reverse
 from django.utils import timezone
 from employees import access
 from employees.models import CompanySettings, SelfFormInvitation, SelfFormStatus
@@ -205,7 +205,7 @@ def selfform_create(request: HttpRequest, payload: SelfFormCreateIn) -> dict[str
     return {
         "ok": True,
         "id": invitation.pk,
-        "show_path": reverse("employees:selfform_show", args=[invitation.pk]),
+        "show_path": paths.selfform(invitation.pk),
         "field_errors": {},
         "form_errors": [],
         "notice": {"text": CREATED},
@@ -277,7 +277,7 @@ def _decision_out(data: selfform_page.ShowData) -> dict[str, object] | None:
         return None
     employee_path = None
     if data.state_key == "confirmed" and inv.employee_id is not None:
-        employee_path = reverse("employees:detail", args=[inv.employee_id])
+        employee_path = paths.employee(inv.employee_id)
     return {
         "reviewed_label": _when_label(inv.reviewed_at),
         "reviewed_by": str(inv.reviewed_by) if inv.reviewed_by_id is not None else "",

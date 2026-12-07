@@ -14,7 +14,7 @@ const GROUPS: AdminHomeOut["groups"] = [
   },
   {
     label: "Ажилтны өгөгдөл",
-    tiles: [{ label: "Ажилтнууд", count: null, external: true, url: "/admin/macs/employee/" }],
+    tiles: [{ label: "Ажилтнууд", count: null, external: true, url: "/admin-app/macs/employee/" }],
   },
 ];
 
@@ -65,7 +65,7 @@ describe("AdminSidebar", () => {
     renderAt("/admin-app/");
     const link = screen.getByRole("link", { name: /Ажилтнууд/ });
     expect(link.tagName).toBe("A");
-    expect(link.getAttribute("href")).toBe("/admin/macs/employee/");
+    expect(link.getAttribute("href")).toBe("/admin-app/macs/employee/");
     expect(link.textContent).toContain("Django");
     expect(link.textContent).toContain("Django админ дээр нээгдэнэ");
     expect(link.getAttribute("aria-current")).toBeNull();

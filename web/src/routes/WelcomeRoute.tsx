@@ -5,9 +5,10 @@ import { metaQueryOptions } from "../api/meta";
 
 // The page is a lazy chunk, so GSAP is loaded only when someone opens /welcome.
 const WelcomePage = lazy(() => import("../screens/welcome/WelcomePage"));
-// Experiment: a copy of the page for the continuous-scroll trial, shown at /welcome?flow=1 in development only.
+// Experiment: a copy of the page for the continuous-scroll trial, shown at /welcome?flow=1 (also in production builds).
+// It is its own lazy chunk, so it is downloaded only when someone opens ?flow=1.
 // To drop it: delete screens/welcome-flow and these lines.
-const WelcomeFlowPage = import.meta.env.DEV ? lazy(() => import("../screens/welcome-flow/WelcomePage")) : null;
+const WelcomeFlowPage = lazy(() => import("../screens/welcome-flow/WelcomePage"));
 
 // The /welcome route. It shows the page only while the server's welcome_enabled flag is on. When the flag is off, or the
 // meta request fails, it sends the visitor to / instead of leaving a blank page. While meta loads it renders nothing.
@@ -20,7 +21,7 @@ export function WelcomeRoute() {
   if (!data) return null;
   if (data.welcome_enabled !== true) return <Navigate to="/" replace />;
 
-  const Page = WelcomeFlowPage && params.get("flow") === "1" ? WelcomeFlowPage : WelcomePage;
+  const Page = params.get("flow") === "1" ? WelcomeFlowPage : WelcomePage;
   return (
     <Suspense fallback={null}>
       <Page />

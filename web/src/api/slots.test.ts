@@ -38,7 +38,7 @@ const LIST_PAGE_1: SlotListOut = {
   next_offset: 60,
   totals: TOTALS,
   enforce: false,
-  settings_url: "/admin/employees/companysettings/",
+  settings_url: "/admin-app/company/",
   empty_text: "2026 оны орон тоо бүртгэгдээгүй",
 };
 

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Ажилтны бүртгэл{% endblock %}
+{% block title %}Ажилтны аудит{% endblock %}
 {# List page: full width (UI_RULES §4) #}
 {% block main_width %}max-w-none px-4 sm:px-6{% endblock %}
 {% block content %}
@@ -7,7 +7,7 @@
   {% include "logs/_tabs.html" with current="employee" %}
   {% if excel_base %}<a id="log-excel" href="{{ excel_base }}{% if query %}?{{ query }}{% endif %}" data-base="{{ excel_base }}" class="ml-auto shrink-0 rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm hover:bg-slate-50">Excel</a>{% endif %}
 </div>
-<h1 class="sr-only">Ажилтны бүртгэл</h1>
+<h1 class="sr-only">Ажилтны аудит</h1>
 {# Filters live in the address (UI_RULES §4b, §5): the search boxes update while typing, dropdowns and checkboxes on change. #}
 <form id="log-filters" method="get" action="{% url 'logs:employee' %}" hx-get="{% url 'logs:employee' %}" hx-target="#rows" hx-push-url="true" hx-trigger="input changed delay:300ms from:input[name=q], input changed delay:300ms from:input[name=emp], input changed delay:300ms from:input[name=by], input changed delay:300ms from:input[name=field], change from:select, change from:input[type=date], change from:input[type=checkbox], submit" class="mt-4 mb-4 flex flex-wrap items-center gap-2 text-sm">
   {% if employee %}<span class="inline-flex items-center gap-1 rounded-full border border-violet-200 bg-violet-50 py-1 pl-3 pr-1 text-sm text-violet-800">Ажилтан: {{ employee_name }}<input type="hidden" name="employee" value="{{ employee.pk }}"><a href="{{ chip_remove_url }}" aria-label="Хасах" class="rounded-full px-2 text-violet-700 hover:bg-violet-100">×</a></span>{% endif %}

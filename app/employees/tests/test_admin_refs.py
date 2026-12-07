@@ -17,28 +17,6 @@ def admin_client(client: Client, db: None) -> Client:
 
 
 @pytest.mark.django_db
-def test_admin_creates_department_with_ext(admin_client: Client) -> None:
-    response = admin_client.post("/admin/macs/department/add/", {"name": "Санхүү", "active": "on"})
-    assert response.status_code == 302
-    assert Department.objects.get(name="Санхүү").ext.active
-
-
-@pytest.mark.django_db
-def test_admin_creates_position_with_ext(admin_client: Client) -> None:
-    response = admin_client.post("/admin/macs/position/add/", {"name": "Нягтлан", "active": ""})
-    assert response.status_code == 302
-    assert PositionExt.objects.get(position__name="Нягтлан").active is False
-
-
-@pytest.mark.django_db
-def test_department_in_use_cannot_be_deleted(admin_client: Client, hired: Any) -> None:
-    dep = hired.department
-    response = admin_client.post(f"/admin/macs/department/{dep.pk}/delete/", {"post": "yes"})
-    assert Department.objects.filter(pk=dep.pk).exists()
-    assert response.status_code == 403
-
-
-@pytest.mark.django_db
 def test_unused_department_deleted_with_its_ext() -> None:
     dep = macs_writes.save_department("Туршилт")
     assert DepartmentExt.objects.filter(department=dep).exists()
@@ -112,12 +90,3 @@ def test_usage_counts_position_in_history_only(hired: Any) -> None:
     with pytest.raises(ValueError):
         macs_writes.delete_position(position)
     assert Position.objects.filter(pk=position.pk).exists()
-
-
-@pytest.mark.django_db
-def test_employee_admin_page_hides_old_login_password(admin_client: Client, hired: Any) -> None:
-    Employee.objects.filter(pk=hired.pk).update(loginpass="Qx7-secret")
-    page = admin_client.get(f"/admin/macs/employee/{hired.pk}/change/").content.decode()
-    assert "Qx7-secret" not in page
-    assert "Хуучин программын нэвтрэх нууц үг" not in page
-    assert "Төрсөн он" in page and "Birth year" not in page  # columns carry Mongolian labels

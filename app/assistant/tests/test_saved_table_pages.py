@@ -14,7 +14,7 @@ from django.contrib.auth.models import Permission
 from django.test import Client
 from django.urls import reverse
 
-from assistant import saved_views, sqlanswer
+from assistant import saved_tables, saved_views, sqlanswer
 from assistant.models import SavedTable
 from assistant.tests import test_ws_views_table as table_tests
 from assistant.tests.test_ws_views_table import BASE_SQL, FakeHost
@@ -365,3 +365,12 @@ def test_permission_holder_may_delete_someone_elses_table(
 
     assert response.status_code == 302
     assert not SavedTable.objects.filter(pk=shared.pk).exists()
+
+
+def test_own_tables_only_the_authors_shared_and_private(db: None, role_user: Callable[[str], User]) -> None:
+    ann, ben = role_user("staff"), role_user("staff")
+    ann_shared = _saved(ann, "Аннын хамтын", "shared")
+    ann_private = _saved(ann, "Аннын хувийн", "private")
+    _saved(ben, "Бенийн хамтын", "shared")
+
+    assert set(saved_tables.own_tables(ann)) == {ann_shared, ann_private}

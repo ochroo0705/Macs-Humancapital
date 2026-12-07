@@ -14,7 +14,6 @@ import {
 } from "react-router";
 import { setCsrf } from "../../api/client";
 import type { components } from "../../api/schema";
-import { legacyOrigin } from "../../lib/AppLink";
 import { ReportPage } from "./ReportPage";
 
 // The rules and saved-view pop-ups are stubbed: each stub names the pop-up, the address or target it got, and closes.
@@ -283,7 +282,7 @@ describe("ReportPage", () => {
     expect(pageUrls().length).toBe(1);
   });
 
-  it("other_layout_shows_notice_and_legacy_link", async () => {
+  it("other_layout_shows_notice_and_in_app_link", async () => {
     answer(() =>
       jsonResponse(200, {
         bar: barFixture(),
@@ -296,8 +295,8 @@ describe("ReportPage", () => {
     );
     renderPage("/reports/staff/?layout=cards");
 
-    const link = await screen.findByText("Энэ харагдацыг хуучин хуудсанд нээх");
-    expect(link.closest("a")?.getAttribute("href")).toBe(legacyOrigin() + "/reports/staff/?layout=cards");
+    const link = await screen.findByText("Энэ харагдацыг нээх");
+    expect(link.closest("a")?.getAttribute("href")).toBe("/reports/staff/?layout=cards");
     expect(screen.queryByText("Бат")).toBeNull();
   });
 
@@ -750,7 +749,7 @@ describe("ReportPage row selection", () => {
       }),
     );
     renderPage("/reports/staff/?layout=cards");
-    await screen.findByText("Энэ харагдацыг хуучин хуудсанд нээх");
+    await screen.findByText("Энэ харагдацыг нээх");
     expect(toggle()).toBeNull();
     expect(document.querySelector("input[data-select-row]")).toBeNull();
   });

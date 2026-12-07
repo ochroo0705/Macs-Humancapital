@@ -9,14 +9,13 @@ from accounts.models import User
 from assistant import learning
 from assistant.learning import DUPLICATE
 from assistant.models import HelpExample, HelpQuestion, Outcome
-from django.contrib import admin
-from django.contrib.admin.models import ADDITION, CHANGE, LogEntry
 from django.contrib.auth.models import Permission
 from django.core.exceptions import PermissionDenied
 from django.http import Http404
 
 import adminpanel.help_example as help_example_module
 from adminpanel.help_example import load_help_example, save_help_example
+from adminpanel.models import ADDITION, CHANGE, AdminAction
 
 pytestmark = pytest.mark.django_db
 
@@ -110,7 +109,7 @@ def test_add_sets_created_by(editor: User) -> None:
     row = HelpExample.objects.get(pk=result["id"])
     assert row.created_by == editor
     assert row.question == NEW_QUESTION
-    entry = LogEntry.objects.get(object_id=str(row.pk), content_type__model="helpexample")
+    entry = AdminAction.objects.get(object_id=str(row.pk), content_type__model="helpexample")
     assert entry.action_flag == ADDITION
     assert entry.user_id == editor.pk
 
@@ -148,7 +147,7 @@ def test_view_only_user_cannot_save(viewer: User) -> None:
     row.refresh_from_db()
     assert row.question == NEW_QUESTION
     assert HelpExample.objects.count() == before
-    assert not LogEntry.objects.filter(content_type__model="helpexample").exists()
+    assert not AdminAction.objects.filter(content_type__model="helpexample").exists()
 
 
 def test_view_only_user_loads_read_only_form(viewer: User) -> None:
@@ -174,26 +173,24 @@ def test_change_writes_change_log(editor: User) -> None:
     row.refresh_from_db()
     assert row.question == "шинэчилсэн асуулт"
     assert row.active is False
-    entry = LogEntry.objects.get(object_id=str(row.pk), content_type__model="helpexample")
+    entry = AdminAction.objects.get(object_id=str(row.pk), content_type__model="helpexample")
     assert entry.action_flag == CHANGE
 
 
-def test_readonly_block_matches_django(editor: User) -> None:
+def test_readonly_block_shows_the_asker_entries(editor: User) -> None:
     source = _source(allowed="leave.record,no.such.entry")
     row = HelpExample.objects.create(
         question=NEW_QUESTION, entry="leave.record", kind="example", active=True, source=source
     )
-    django_admin = admin.site._registry[HelpExample]
     out = load_help_example(editor, row.pk)
-    assert out["readonly"]["asker_entries"] == django_admin.asker_entries(row)
     assert out["readonly"]["asker_entries"].startswith("Асуусан хүнд боломжтой байсан: ")
     assert out["readonly"]["source_label"] == f"Асуулт #{source.pk}"
 
 
-def test_readonly_block_without_source_matches_django(editor: User) -> None:
+def test_readonly_block_without_source_shows_a_dash(editor: User) -> None:
     row = HelpExample.objects.create(question=NEW_QUESTION, entry="leave.record", kind="example", active=True)
     out = load_help_example(editor, row.pk)
-    assert out["readonly"]["asker_entries"] == admin.site._registry[HelpExample].asker_entries(row) == "—"
+    assert out["readonly"]["asker_entries"] == "—"
 
 
 def test_no_delete_function_exported() -> None:

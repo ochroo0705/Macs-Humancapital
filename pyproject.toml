@@ -25,7 +25,7 @@ strict = true
 exclude = ["migrations/"]
 
 [[tool.mypy.overrides]]
-module = ["environ.*", "unfold.*", "docxtpl.*"]
+module = ["environ.*", "docxtpl.*"]
 ignore_missing_imports = true
 
 # Vendored django-firebird backend (app/infohr_firebird). Its own code is not ours to type-check.

@@ -8,7 +8,6 @@ import pytest
 from accounts import roles
 from accounts.models import User
 from django.conf import settings
-from django.contrib.admin.models import ADDITION, CHANGE, DELETION, LogEntry
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.contrib.contenttypes.models import ContentType
@@ -21,6 +20,7 @@ from recruitment.models import RecruitmentSettings
 from adminpanel import rights
 from adminpanel import service as service_module
 from adminpanel.fields import _choice_list
+from adminpanel.models import ADDITION, CHANGE, DELETION, AdminAction
 from adminpanel.registry import AdminSpec
 from adminpanel.service import _bound_data, delete_row, load_form, save_form
 
@@ -147,19 +147,19 @@ def test_unknown_pk_404(superuser: User) -> None:
 
 
 def test_save_writes_log_entry(admin_user: User) -> None:
-    before = LogEntry.objects.count()
+    before = AdminAction.objects.count()
     result = save_form(admin_user, "recruitment-settings", None, {"retention_months": "18"})
     assert result["ok"] is True
-    assert LogEntry.objects.count() == before + 1
-    added = LogEntry.objects.order_by("-pk").first()
+    assert AdminAction.objects.count() == before + 1
+    added = AdminAction.objects.order_by("-pk").first()
     assert added is not None
     assert added.action_flag == ADDITION
     assert added.user_id == admin_user.pk
 
     result = save_form(admin_user, "recruitment-settings", 1, {"retention_months": "24"})
     assert result["ok"] is True
-    assert LogEntry.objects.count() == before + 2
-    changed = LogEntry.objects.order_by("-pk").first()
+    assert AdminAction.objects.count() == before + 2
+    changed = AdminAction.objects.order_by("-pk").first()
     assert changed is not None
     assert changed.action_flag == CHANGE
     assert changed.user_id == admin_user.pk
@@ -176,7 +176,7 @@ def test_delete_writes_deletion_log_entry(superuser: User, monkeypatch: pytest.M
     pk = rule.pk
     delete_row(superuser, "annual-leave-rule", pk)
     assert not AnnualLeaveRule.objects.filter(pk=pk).exists()
-    entry = LogEntry.objects.get(content_type=ContentType.objects.get_for_model(AnnualLeaveRule), object_id=str(pk))
+    entry = AdminAction.objects.get(content_type=ContentType.objects.get_for_model(AnnualLeaveRule), object_id=str(pk))
     assert entry.action_flag == DELETION
     assert entry.user_id == superuser.pk
 

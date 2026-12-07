@@ -1,6 +1,7 @@
+import { Component, type ReactNode } from "react";
 import { TLink } from "../lib/viewTransition";
 
-// The error pages (app/templates/404.html and 403.html): a code, a Mongolian heading, one line and a way back to the
+// The error pages (app/templates/404.html, 403.html and 500.html): a code, a Mongolian heading, one line and a way back to the
 // home page. They render inside the shell (AppShell), so there is no assistant button (inventory X-07). They never
 // show the exception text.
 
@@ -28,7 +29,7 @@ export function NotFound() {
   );
 }
 
-// The 403 view. No route renders it yet; the screens that refuse a user can use it.
+// The 403 view, at /forbidden (App.tsx). Screens that refuse a user keep their own refusal text.
 export function Forbidden() {
   return (
     <ErrorView
@@ -37,4 +38,42 @@ export function Forbidden() {
       text="Энэ хуудсыг үзэх эрх танд олгогдоогүй байна. Хэрэв хэрэгтэй бол системийн админд хандана уу."
     />
   );
+}
+
+// The 500 view: shown by AppErrorBoundary when a screen throws while rendering. Text copied from app/templates/500.html.
+export function ServerError() {
+  return (
+    <ErrorView
+      code="500"
+      title="Системд алдаа гарлаа"
+      text="Дахин оролдоно уу. Асуудал үргэлжилбэл системийн админд хандана уу."
+    />
+  );
+}
+
+type BoundaryProps = { resetKey: string; children: ReactNode };
+type BoundaryState = { failed: boolean };
+
+// The root error boundary (App.tsx). A render error shows ServerError instead of a blank page. It clears when the
+// address changes (resetKey), so the link on ServerError goes back to a working page without a full reload.
+export class AppErrorBoundary extends Component<BoundaryProps, BoundaryState> {
+  state: BoundaryState = { failed: false };
+
+  static getDerivedStateFromError(): BoundaryState {
+    return { failed: true };
+  }
+
+  componentDidCatch(error: unknown): void {
+    console.error(error);
+  }
+
+  componentDidUpdate(previous: BoundaryProps): void {
+    if (this.state.failed && previous.resetKey !== this.props.resetKey) {
+      this.setState({ failed: false });
+    }
+  }
+
+  render(): ReactNode {
+    return this.state.failed ? <ServerError /> : this.props.children;
+  }
 }

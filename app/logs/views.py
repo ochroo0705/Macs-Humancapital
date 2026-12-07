@@ -1,4 +1,4 @@
-"""The employee log page («Ажилтны бүртгэл», /logs/).
+"""The employee log page («Ажилтны аудит», /logs/).
 
 Filters live in the address and rows load in batches (UI_RULES §4, §4b, §5).
 """
@@ -161,7 +161,7 @@ def employee_xlsx(request: HttpRequest) -> HttpResponse:
     record_export(
         request,
         "export_log",
-        "Ажилтны бүртгэл",
+        "Ажилтны аудит",
         filters=export.employee_filter_label(f),
         rows=tally.rows,
     )
@@ -180,7 +180,7 @@ def system_xlsx(request: HttpRequest) -> HttpResponse:
     record_export(
         request,
         "export_log",
-        "Системийн бүртгэл",
+        "Системийн аудит",
         filters=export.system_filter_label(f),
         rows=tally.rows,
     )

@@ -1,13 +1,15 @@
 import { useState } from "react";
 import type { EmployeeWorkOut } from "../../api/employee";
-import { AppLink, openLegacyEmployee } from "../../lib/AppLink";
+import { AppLink } from "../../lib/AppLink";
 import { ScrollFloat } from "../../widgets/Scrollbar";
+import { useEmployeePopups } from "./EmployeePopups";
 
 // Port of `leave/_employee_section.html` («Ээлжийн амралт»), the leave block at the end of the Work tab. Classes, Mongolian
 // text, element order and data-old-year / data-old-toggle hooks are copied from the template. The API sends every string,
 // class string and flag: the fold toggle shows only when there are old years to fold (`fold_old`), and its two labels come
 // from Python. React only holds the fold state (folded until the user opens the old years). «Чөлөө бүртгэх» opens the
-// Django page (openLegacyEmployee, ruling D2). The leave settings and the full leave list are Django pages: AppLink sends them to Django.
+// leave add form (LeaveFormModal) for this employee, through the page's pop-ups. The leave settings and the full leave
+// list are React pages (AppLink).
 
 type Work = EmployeeWorkOut;
 type Leave = Work["leave"];
@@ -75,6 +77,7 @@ export function LeaveBlock({ work, pk }: { work: Work; pk: number }) {
   const leave = work.leave;
   // The template's script folds the old years on load (`fold_old`); the toggle opens and closes them.
   const [expanded, setExpanded] = useState(false);
+  const { openLeaveAdd } = useEmployeePopups();
   if (!leave.visible) return null;
   const folded = leave.fold_old && !expanded;
 
@@ -85,7 +88,7 @@ export function LeaveBlock({ work, pk }: { work: Work; pk: number }) {
         {leave.can_record && (
           <button
             type="button"
-            onClick={() => openLegacyEmployee(pk)}
+            onClick={() => openLeaveAdd(pk, leave.can_manage_settings)}
             className="rounded-lg bg-violet-600 px-3 py-1.5 text-sm text-white"
           >
             Чөлөө бүртгэх

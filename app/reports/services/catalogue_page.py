@@ -8,8 +8,8 @@ is left out) live in one place. The card's search text is built here too, as the
 from dataclasses import dataclass
 
 from accounts.models import User
+from config import paths
 from django.contrib.auth.models import AnonymousUser
-from django.urls import reverse
 
 from reports import registry
 from reports.catalogue import CATALOGUE, GROUPS, Entry
@@ -62,4 +62,4 @@ def search_text(entry: Entry) -> str:
 
 def card_path(row: Row) -> str:
     """The address of a card that links to its report, "" for a greyed card."""
-    return reverse("reports:report", args=[row.entry.key]) if row.link else ""
+    return paths.report(row.entry.key) if row.link else ""

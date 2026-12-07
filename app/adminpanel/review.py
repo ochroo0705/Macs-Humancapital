@@ -1,6 +1,7 @@
 """The review lists of the admin panel: the assistant's questions and corrections, the verified-query queue, saved
 tables and the MCP tokens and call log. review_list is the one service; it mirrors adminpanel.service.list_page. Rights
-come from each model's ModelAdmin (adminpanel.rights). Cells are text built from rows already loaded: no query per row.
+come from each model's rule in adminpanel/rules.py
+(through adminpanel.rights). Cells are text built from rows already loaded: no query per row.
 
 A row's `flags` are machine-readable marks the page can style: "name" (a question names an employee), "salary" (the
 answer used salary data), "inactive" (a correction switched off) and "revoked" (a token revoked)."""
@@ -24,7 +25,6 @@ from assistant.review import (
     reject_rows,
     short_text,
 )
-from django.contrib.admin.models import CHANGE, LogEntry
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import models, transaction
@@ -34,7 +34,9 @@ from django.utils.text import capfirst
 from hr_mcp.models import McpToken
 from hr_mcp.tokens import revoke
 
+from adminpanel import audit
 from adminpanel.fields import Kind, _kind_of_model_field
+from adminpanel.models import CHANGE
 from adminpanel.registry import ACTIONS, REVIEW, ReviewSpec
 from adminpanel.rights import NOT_FOUND_MESSAGE, can
 from adminpanel.service import LIST_PAGE_SIZE, _cell_text
@@ -332,7 +334,7 @@ def _flags(spec: ReviewSpec, row: Any, names: set[str]) -> list[str]:
 @dataclass(frozen=True)
 class _Write:
     """One row action that changes rows. `pending` selects the rows it may change, `changed` the rows that look changed
-    once it has run; the difference is what gets a LogEntry. `run` is the request-free core (assistant.review)."""
+    once it has run; the difference is what gets an audit row. `run` is the request-free core (assistant.review)."""
 
     model: type[Model]
     pending: Q
@@ -374,7 +376,7 @@ def run_action(user: User, slug: str, action: str, ids: list[int]) -> ActionResu
 
     Rights: the list must be visible (404 otherwise), the action must be one the list names (404), and the user must
     hold the right the Django action declares (PermissionDenied, nothing written). Each row changed gets one Django
-    admin LogEntry for the acting user. Explicit ids only: none or more than 200 is a ValidationError."""
+    audit row for the acting user. Explicit ids only: none or more than 200 is a ValidationError."""
     spec = _spec_for(user, slug)
     if action not in spec.actions or action == "export":
         raise Http404(NOT_FOUND_MESSAGE)
@@ -383,13 +385,13 @@ def run_action(user: User, slug: str, action: str, ids: list[int]) -> ActionResu
         raise PermissionDenied
     _check_ids(ids)
     write = _WRITES[action]
-    # The row saves and their LogEntry rows commit or roll back together, as Django's change view does.
+    # The row saves and their audit rows commit or roll back together, as Django's change view does.
     with transaction.atomic():
         pending = list(write.model.objects.filter(pk__in=ids).filter(write.pending).values_list("pk", flat=True))
         result = write.run(user, ids)
         if pending:
             for row in write.model.objects.filter(pk__in=pending).filter(write.changed).order_by("pk"):
-                LogEntry.objects.log_actions(user.pk, [row], CHANGE, f"Үйлдэл: {definition.label}", single_object=True)
+                audit.log_action(user, row, CHANGE, f"Үйлдэл: {definition.label}")
     return result
 
 

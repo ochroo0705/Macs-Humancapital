@@ -167,7 +167,7 @@ def test_a_refine_case_can_name_the_group_it_expects() -> None:
 
 
 def test_a_query_naming_a_child_cannot_become_an_approved_example() -> None:
-    from assistant.admin import _names_a_person
+    from assistant.review import names_a_person as _names_a_person
 
     assert _names_a_person("SELECT EMP_ID FROM GOV_CHILDREN WHERE CHILD_NAME = 'Анхбаяр'")
     assert _names_a_person("SELECT EMP_ID FROM GOV_CHILDREN WHERE CHILD_SURNAME LIKE 'Сүр%'")

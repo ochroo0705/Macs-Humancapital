@@ -63,15 +63,33 @@ describe("AppLink", () => {
     });
   });
 
-  it("renders a full-page link into the Django UI for a path that is not ported", () => {
+  it("renders a router link, not a page load into Django, for a path that is not ported", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     render(
       <MemoryRouter>
         <AppLink to="/reports/orders/excel/">Profile</AppLink>
       </MemoryRouter>,
     );
-    expect(screen.getByRole("link", { name: "Profile" }).getAttribute("href")).toBe(
-      "http://dj/reports/orders/excel/",
+    const link = screen.getByRole("link", { name: "Profile" });
+    expect(link.getAttribute("href")).toBe("/reports/orders/excel/");
+    expect(warn).toHaveBeenCalled();
+    fireEvent.click(link);
+    expect(window.location.href).toBe("");
+    warn.mockRestore();
+  });
+
+  it("renders a router link for a React admin screen (/admin-app/), not a page load", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    render(
+      <MemoryRouter>
+        <AppLink to="/admin-app/recruitment-settings/">Хадгалах</AppLink>
+      </MemoryRouter>,
     );
+    expect(screen.getByRole("link", { name: "Хадгалах" }).getAttribute("href")).toBe(
+      "/admin-app/recruitment-settings/",
+    );
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 
   it("renders an in-app link for the add-employee page", () => {

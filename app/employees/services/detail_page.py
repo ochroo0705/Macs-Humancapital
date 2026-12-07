@@ -73,7 +73,7 @@ def _awaiting_rows(employee: Employee, user: User, can_salary: bool) -> list[Any
 
 def _checklist_section(user: User, employee: Employee, today: date) -> dict[str, object]:
     """Context of the employee page's checklist panels (`checklist_visible` False when the user sees none of them)."""
-    from checklists.views import section_context  # local: checklists imports employees
+    from checklists.services.section import section_context  # local: checklists imports employees
 
     return section_context(user, employee, today)
 

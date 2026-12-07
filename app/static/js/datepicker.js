@@ -205,7 +205,7 @@
     input.type = "text";
     input.inputMode = "numeric";
     input.autocomplete = "off";
-    if (!input.placeholder) input.placeholder = month ? "ЖЖЖЖ-СС" : "ЖЖЖЖ-СС-ӨӨ";
+    if (!input.placeholder) input.placeholder = month ? "YYYY-MM" : "YYYY-MM-DD";
     if (!input.title) input.title = month ? "Жил-сар" : "Жил-сар-өдөр";
     input.maxLength = month ? 7 : 10;
     var wrap = el("span", "dp-wrap");

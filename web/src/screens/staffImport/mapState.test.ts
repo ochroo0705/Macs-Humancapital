@@ -15,7 +15,7 @@ function mapWith(columns: StaffImportMapOut["columns"]): StaffImportMapOut {
     choices: { branches: [], countries: [], departments: [], positions: [] },
     columns,
     date_format: "iso",
-    date_formats: [{ value: "iso", label: "ЖЖЖЖ-СС-ӨӨ" }],
+    date_formats: [{ value: "iso", label: "YYYY-MM-DD" }],
     defaults: { start: "", department: "", position: "", branch: "", citizenship: "", work_conditions: "" },
     fields: FIELDS,
     filename: "staff.xlsx",

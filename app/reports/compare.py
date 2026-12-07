@@ -6,7 +6,7 @@ from dataclasses import dataclass, replace
 from datetime import date
 
 from accounts.models import User
-from django.urls import reverse
+from config import paths
 from django.utils import timezone
 from employees import listing
 from macs.models import Employee
@@ -87,7 +87,7 @@ def _position_name(row: listing.Row | None) -> str | None:
 
 
 def _detail_url(r: CompareRow) -> str:
-    return reverse("employees:detail", args=[r.employee.pk])
+    return paths.employee(r.employee.pk)
 
 
 COLUMNS: tuple[Column, ...] = (

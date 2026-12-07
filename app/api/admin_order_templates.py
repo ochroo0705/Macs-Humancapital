@@ -32,14 +32,12 @@ from adminpanel.order_templates import (
     upload_template,
 )
 from django.http import FileResponse, HttpRequest, HttpResponse, JsonResponse
-from employees.order_template_editor_views import (
+from employees.services import order_docs
+from employees.services.order_template_admin import (
     BAD_EMPLOYEE_MESSAGE,
     BAD_LETTERHEAD_MESSAGE,
     BAD_REQUEST_MESSAGE,
     BAD_UPDATED_AT_MESSAGE,
-)
-from employees.services import order_docs
-from employees.services.order_template_admin import (
     MAX_TEMPLATE_BYTES,
     STALE_MESSAGE,
     TemplateRefused,

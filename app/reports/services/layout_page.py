@@ -13,8 +13,8 @@ from urllib.parse import parse_qsl, urlsplit
 
 from accounts.models import User
 from config import batching
+from config.numfmt import one_place
 from django.http import QueryDict
-from django.template.defaultfilters import floatformat
 from django.utils import timezone
 from employees.images import attach_photo_digests
 from employees.templatetags.hr import mnt, thumb
@@ -657,7 +657,7 @@ def _chart_text(value: object, money: bool, percent: bool) -> str:
     """A chart figure as text (chart.html and _figure.html): a percent with one decimal and a «%», money by mnt, any
     other figure as it is; a missing figure is «—»."""
     if percent:
-        return "—" if value is None else f"{floatformat(value, '1u')}%"  # the template's rule: one decimal, half up
+        return "—" if value is None else f"{one_place(value)}%"  # the template's rule: one decimal, half up
     return _figure_text(value, money)
 
 

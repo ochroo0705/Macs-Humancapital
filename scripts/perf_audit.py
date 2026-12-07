@@ -106,7 +106,6 @@ def build_urls(ids: dict[str, int | None]) -> list[str]:
         "/logs/",
         "/logs/system/",
         "/assistant/",
-        "/admin/",
     ]
     e, o = ids["emp"], ids["order"]
     if e:

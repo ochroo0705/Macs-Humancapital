@@ -6,6 +6,7 @@ from datetime import date
 
 import pytest
 from accounts.models import User
+from config import paths
 from django.contrib.auth.models import Permission
 from django.urls import reverse
 from django.utils import timezone
@@ -245,7 +246,7 @@ def test_fallback_rows_follow_rights() -> None:
     rows = fallback(User.objects.get(pk=both.pk))
     assert [r.title for r in rows] == [_plain("Ажилтнууд"), _plain("Ажилтан нэмэх")]
     assert [r.kind for r in rows] == ["page", "action"]
-    assert rows[0].open == open_target(reverse("employees:list"), False)
+    assert rows[0].open == open_target(paths.people_list(), False)  # the people list is the staff-list report
     assert rows[1].open == open_target(reverse("employees:add"), False)
 
     viewer = _user("pr_fb_view")

@@ -21,7 +21,7 @@ from infohr_firebird.tests.test_settings_seam import FIREBIRD_PATH, POSTGRES_URL
 
 APP_DIR = Path(__file__).resolve().parents[2]  # <repo>/app
 WORK_DIR = APP_DIR.parent / "db" / "work"  # scratch copies live here (git-ignored), never in the template's place
-FB_APPS = ("accounts", "lists", "leave", "recruitment", "reports", "employees", "checklists", "assistant")
+FB_APPS = ("accounts", "lists", "leave", "recruitment", "reports", "employees", "checklists", "assistant", "adminpanel")
 FB_MODULES = {app: f"{app}.migrations_fb" for app in FB_APPS}
 
 SETTING_CODE = """
@@ -42,7 +42,7 @@ from django.db import models
 from django.db.migrations.loader import MigrationLoader
 from django.db.migrations.operations import AddField, CreateModel
 
-FB_APPS = ["accounts", "lists", "leave", "recruitment", "reports", "employees", "checklists", "assistant"]
+FB_APPS = ["accounts", "lists", "leave", "recruitment", "reports", "employees", "checklists", "assistant", "adminpanel"]
 loader = MigrationLoader(None, load=False)
 loader.load_disk()
 names = {app: sorted(name for label, name in loader.disk_migrations if label == app) for app in FB_APPS}
@@ -79,7 +79,7 @@ django.setup()
 from django.db.migrations.loader import MigrationLoader
 from django.db.migrations.operations import AddConstraint, AddField, AddIndex, CreateModel
 
-FB_APPS = ["accounts", "lists", "leave", "recruitment", "reports", "employees", "checklists", "assistant"]
+FB_APPS = ["accounts", "lists", "leave", "recruitment", "reports", "employees", "checklists", "assistant", "adminpanel"]
 loader = MigrationLoader(None, load=False)
 loader.load_disk()
 found = {app: [] for app in FB_APPS}
@@ -118,7 +118,7 @@ from django.conf import settings
 from django.db.migrations.loader import MigrationLoader
 loader = MigrationLoader(None, load=False)
 loader.load_disk()
-apps = ["accounts", "lists", "leave", "recruitment", "reports", "employees", "checklists", "assistant"]
+apps = ["accounts", "lists", "leave", "recruitment", "reports", "employees", "checklists", "assistant", "adminpanel"]
 print("RESULT " + json.dumps({
     "setting": getattr(settings, "MIGRATION_MODULES", {}),
     "modules": {app: MigrationLoader.migrations_module(app)[0] for app in apps},
@@ -193,6 +193,8 @@ LATER_MIGRATIONS = {
 
 
 def _expected_names(app: str) -> list[str]:
+    if app == "adminpanel":  # the admin panel audit table and its copy of the admin LogEntry rows
+        return ["0001_initial", "0002_copy_logentry"]
     second = [SECOND_MIGRATIONS[app]] if app in SECOND_MIGRATIONS else []
     seed = [SEED_MIGRATIONS[app]] if app in SEED_MIGRATIONS else []
     change_text = [CHANGE_TEXT_MIGRATIONS[app]] if app in CHANGE_TEXT_MIGRATIONS else []

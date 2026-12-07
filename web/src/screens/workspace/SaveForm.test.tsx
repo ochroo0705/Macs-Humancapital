@@ -3,9 +3,16 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { SaveForm } from "./SaveForm";
+import { isPorted } from "../../lib/ported";
 import { cleared, specOf, type PaneSpec } from "./address";
 
 const h = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
+
+// The real rule, with a spy: a test can make one address count as not a React page.
+vi.mock("../../lib/ported", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../lib/ported")>();
+  return { ...actual, isPorted: vi.fn((path: string) => actual.isPorted(path)) };
+});
 
 vi.mock("../../api/client", () => ({
   api: { GET: (...args: unknown[]) => h.get(...args), POST: (...args: unknown[]) => h.post(...args) },
@@ -142,6 +149,27 @@ describe("SaveForm", () => {
     openForm();
     submit();
     await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/assistant/saved/41/"));
+  });
+
+  it("a saved table's page that is not a React page is logged and the form stays, with no full page load", async () => {
+    h.post.mockResolvedValue(ok({ id: 41, name: "A", visibility: "shared", visibility_label: "Хамтын" }));
+    const assign = vi.fn();
+    const original = window.location;
+    Object.defineProperty(window, "location", { value: { href: "", assign }, writable: true, configurable: true });
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      renderForm("A");
+      openForm();
+      vi.mocked(isPorted).mockReturnValueOnce(false);
+      submit();
+      await waitFor(() => expect(error).toHaveBeenCalledWith(expect.any(String), "/assistant/saved/41/"));
+      expect(screen.getByTestId("where").textContent).not.toBe("/assistant/saved/41/");
+      expect(assign).not.toHaveBeenCalled();
+      expect(window.location.href).toBe("");
+    } finally {
+      error.mockRestore();
+      Object.defineProperty(window, "location", { value: original, writable: true, configurable: true });
+    }
   });
 
   it("shows the refusal's own line, and stays on the workspace", async () => {

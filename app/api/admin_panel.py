@@ -30,7 +30,7 @@ admin_panel_router = Router(tags=["admin-panel"])
 
 class AdminTileOut(Schema):
     label: str
-    count: int | None  # None for a model the admin panel does not cover (it links to Django admin)
+    count: int | None  # None for a model the admin panel does not cover (no count is shown)
     url: str
     external: bool
 

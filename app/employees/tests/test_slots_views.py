@@ -147,7 +147,7 @@ def test_long_list_is_paged(client: Client, hr: User, branch: Branch, monkeypatc
 
 
 def test_screen_shows_the_switch_state_and_links_to_settings(client: Client, hr: User) -> None:
-    link = reverse("admin:employees_companysettings_changelist")
+    link = "/admin-app/company/"
     page = client.get(reverse("employees:slots")).content.decode()
     assert "Орон тоогоор хязгаарлах" in page and "Унтраалттай" in page and link in page
     row = CompanySettings.get()

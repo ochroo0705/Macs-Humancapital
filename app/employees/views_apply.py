@@ -17,10 +17,7 @@ from employees.selfform import throttle
 from employees.selfform.answers import MAX_BODY_BYTES, AnswerErrors
 from employees.selfform.postform import answers_from_post
 from employees.services import apply_page
-from employees.services.apply_page import ApplyPage, SubmitOutcome
-
-UNKNOWN_TOKEN_LIMIT = 20  # lookups of unknown tokens per IP ...
-UNKNOWN_TOKEN_WINDOW = 600  # ... within this many seconds
+from employees.services.apply_page import UNKNOWN_TOKEN_LIMIT, UNKNOWN_TOKEN_WINDOW, ApplyPage, SubmitOutcome
 
 
 def _page(request: HttpRequest, name: str, status: int = 200, **context: Any) -> HttpResponse:

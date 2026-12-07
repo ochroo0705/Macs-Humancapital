@@ -35,6 +35,8 @@ from employees.selfform.service import NoticeChangedError, SelfFormError
 
 FIELDS_TO_CHECK = "Доорх талбаруудыг шалгаад дахин илгээнэ үү."
 MSG_TOO_MANY_FIELDS = "Оруулсан мэдээлэл хэт их байна. Энэ удаа хадгалагдсангүй."
+UNKNOWN_TOKEN_LIMIT = 20  # lookups of unknown tokens per IP ...
+UNKNOWN_TOKEN_WINDOW = 600  # ... within this many seconds
 ROW_PLACEHOLDER = "__i__"  # the index of a row in the <template data-row-template>; the script replaces it
 
 _PREFIX_BY_KEY = {"education": EDU_PREFIX, "family": FAM_PREFIX}

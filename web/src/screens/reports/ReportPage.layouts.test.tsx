@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes, useLocation, useNavigationType, useNavigate, type NavigateFunction } from "react-router";
 import { setCsrf } from "../../api/client";
 import type { components } from "../../api/schema";
-import { legacyOrigin } from "../../lib/AppLink";
 import { ReportPage } from "./ReportPage";
 
 // The ECharts modules are replaced, so no canvas is needed (as ChartLayout.test does).
@@ -494,7 +493,7 @@ describe("ReportPage layouts", () => {
     expect(screen.queryByText("Энэ харагдацыг хуучин хуудсанд нээх")).toBeNull();
   });
 
-  it("unknown kind and a missing payload render the Django link fallback", async () => {
+  it("unknown kind and a missing payload render the in-app link fallback", async () => {
     answer((url) => {
       if (url.pathname !== "/api/v1/reports/staff") return jsonResponse(404, {});
       if (url.searchParams.get("layout") === "heatmap") {
@@ -505,14 +504,14 @@ describe("ReportPage layouts", () => {
     });
 
     renderPage("/reports/staff/?layout=heatmap&q=a");
-    const link = await screen.findByText("Энэ харагдацыг хуучин хуудсанд нээх");
-    expect(link.closest("a")?.getAttribute("href")).toBe(legacyOrigin() + "/reports/staff/?layout=heatmap&q=a");
+    const link = await screen.findByText("Энэ харагдацыг нээх");
+    expect(link.closest("a")?.getAttribute("href")).toBe("/reports/staff/?layout=heatmap&q=a");
 
     // The same fallback for a known kind without its payload.
     cleanup();
     renderPage("/reports/staff/?layout=board&q=a");
-    const again = await screen.findByText("Энэ харагдацыг хуучин хуудсанд нээх");
-    expect(again.closest("a")?.getAttribute("href")).toBe(legacyOrigin() + "/reports/staff/?layout=board&q=a");
+    const again = await screen.findByText("Энэ харагдацыг нээх");
+    expect(again.closest("a")?.getAttribute("href")).toBe("/reports/staff/?layout=board&q=a");
   });
 
   it("rules text and note come from layout_page", async () => {
@@ -538,7 +537,7 @@ describe("ReportPage layouts", () => {
 });
 
 // The same-report links (the address of this report, not the person or entry pages) stay inside the app: none is sent to
-// the legacy origin. The Django fallback is the control: it does go there.
+// the legacy origin. The fallback link for a view the table does not draw is one of them.
 describe("same-report links", () => {
   const legacy = "http://legacy.test";
 
@@ -660,13 +659,14 @@ describe("same-report links", () => {
     }
   });
 
-  it("the Django fallback link does go to the legacy origin (control)", async () => {
+  it("the fallback link goes to the React report page, not the legacy origin", async () => {
     vi.stubEnv("VITE_LEGACY_ORIGIN", legacy);
     try {
       answer(() => jsonResponse(200, layoutAnswer("heatmap", {}, null)));
       renderPage("/reports/staff/?layout=heatmap&q=a");
-      const link = await screen.findByText("Энэ харагдацыг хуучин хуудсанд нээх");
-      expect(link.closest("a")?.getAttribute("href")?.startsWith(legacy + "/")).toBe(true);
+      const link = await screen.findByText("Энэ харагдацыг нээх");
+      expect(link.closest("a")?.getAttribute("href")).toBe("/reports/staff/?layout=heatmap&q=a");
+      expect(link.closest("a")?.hasAttribute("title")).toBe(false);
     } finally {
       vi.unstubAllEnvs();
     }

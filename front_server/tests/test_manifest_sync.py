@@ -13,6 +13,7 @@ MANIFEST = DIST_DIR / "ported.json"
 PORTED_SAMPLES = [
     "/employees/orders/print/",
     "/",
+    "/login",
     "/employees/12/",
     "/me/",
     "/assistant/workspace/3/",

@@ -38,6 +38,7 @@ from api.lists import list_router
 from api.logs import log_router
 from api.me import checklists_router, me_router
 from api.meta import meta_router
+from api.my_saved import my_saved_router
 from api.nav import nav_router
 from api.order_files import order_files_router
 from api.order_register import order_register_router
@@ -120,6 +121,7 @@ api.add_router("/meta", meta_router)
 api.add_router("/nav", nav_router)
 api.add_router("/today", today_router)
 api.add_router("/attention", attention_router)
+api.add_router("/me/saved", my_saved_router)  # before /me: the /me routes must not swallow it
 api.add_router("/me", me_router)
 api.add_router("/checklists", checklists_router)
 api.add_router("/employees", hire_router)  # before employee_router: /employees/new is not a pk

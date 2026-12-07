@@ -54,6 +54,14 @@ def fields_of(form: forms.BaseForm, spec: AdminSpec, readonly: bool) -> list[Fie
     return out
 
 
+def related_text(instance: models.Model, field: models.Field) -> str:
+    """The text of a foreign key: the related row's str(), "" when there is none. Used for list cells and read-only form
+    values, so a foreign key never shows its id. The related row must be selected with the instance (select_related)
+    or it is read with one more query."""
+    related = getattr(instance, field.name)
+    return "" if related is None else str(related)
+
+
 def readonly_fields_of(spec: AdminSpec, instance: models.Model) -> list[FieldMeta]:
     """FieldMeta for a read-only model: every field readonly, kind and label from the model field, value from the
     instance. No ModelForm is built, so non-editable fields (created_at) are allowed."""
@@ -62,6 +70,10 @@ def readonly_fields_of(spec: AdminSpec, instance: models.Model) -> list[FieldMet
         model_field = spec.model._meta.get_field(name)
         kind = _kind_of_model_field(model_field)
         choices = _choice_list(model_field.flatchoices, required=False) if kind == "choice" else []
+        if model_field.many_to_one:
+            value = related_text(instance, model_field)
+        else:
+            value = _value_text(getattr(instance, model_field.attname), kind)
         out.append(
             FieldMeta(
                 name=name,
@@ -70,7 +82,7 @@ def readonly_fields_of(spec: AdminSpec, instance: models.Model) -> list[FieldMet
                 required=False,
                 help=str(model_field.help_text or ""),
                 choices=choices,
-                value=_value_text(getattr(instance, model_field.attname), kind),
+                value=value,
                 readonly=True,
             )
         )

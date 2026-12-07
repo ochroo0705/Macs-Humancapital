@@ -127,6 +127,8 @@ type DropMenuProps = {
   ariaLabel?: string;
   // Classes for the summary button, on top of the shared base. Open-state colours are added here.
   triggerClassName: string;
+  // Classes for the menu's root element (e.g. to hide it on a phone).
+  className?: string;
   trigger: ReactNode;
   children: ReactNode;
 };
@@ -139,6 +141,7 @@ export function DropMenu({
   panelLabel,
   ariaLabel,
   triggerClassName,
+  className,
   trigger,
   children,
 }: DropMenuProps) {
@@ -203,7 +206,7 @@ export function DropMenu({
   return (
     <div
       data-nav-menu
-      className={cn("flex shrink-0 items-stretch", placement === "corner" && "relative")}
+      className={cn("flex shrink-0 items-stretch", placement === "corner" && "relative", className)}
       onMouseEnter={
         hover
           ? () => {
@@ -262,7 +265,7 @@ export function DropMenu({
           onClick={onPanelClick}
           className={cn(
             "nav-panel z-50 mt-1.5 p-1.5 text-slate-700 [animation:pal-in_.12s_ease-out]",
-            placement === "strip" ? "fixed top-14 max-sm:top-[6.25rem]" :"absolute right-2 top-full",
+            placement === "strip" ? "fixed top-14" : "absolute right-2 top-full",
             panelWidth,
           )}
         >

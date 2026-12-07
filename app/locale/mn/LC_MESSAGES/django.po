@@ -286,3 +286,20 @@ msgstr "Удирдлагын хэсэгт нэвтрэх"
 
 msgid "superuser status"
 msgstr "Бүх эрхтэй (супер админ)"
+
+#: Taken from django.contrib.admin's Mongolian catalogue (P4 admin removal): the admin app is gone, but these words
+#: are still shown by the role editor (permission_label) and the login page.
+msgid "Add"
+msgstr "Нэмэх"
+
+msgid "Change"
+msgstr "Өөрчлөх"
+
+msgid "Delete"
+msgstr "Устгах"
+
+msgid "View"
+msgstr "Харах"
+
+msgid "Log in"
+msgstr "Нэвтрэх"

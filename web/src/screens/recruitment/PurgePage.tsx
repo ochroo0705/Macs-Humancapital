@@ -86,9 +86,9 @@ export function PurgePage() {
       <p className="mt-2 text-sm text-slate-600">
         {`Татгалзсан эсвэл өөрөө татгалзсан ажил хүсэгчийг ${data.months} сарын дараа устгана (файл, сэтгэгдэлтэй нь). Автоматаар устгахгүй: энд дарж баталгаажуулна. `}
         {data.is_admin ? (
-          <a href="/admin/recruitment/recruitmentsettings/" className="text-violet-700 hover:underline">
+          <AppLink to="/admin-app/recruitment-settings/" className="text-violet-700 hover:underline">
             Хадгалах хугацаа өөрчлөх
-          </a>
+          </AppLink>
         ) : (
           "Хугацааг админ өөрчилнө."
         )}

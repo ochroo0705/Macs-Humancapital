@@ -11,10 +11,10 @@ from dataclasses import dataclass, replace
 from urllib.parse import urlencode
 
 from accounts.models import User
+from config import paths
 from config.params import date_param, id_param
 from django.core.exceptions import TooManyFieldsSent
 from django.http import QueryDict
-from django.urls import reverse
 from employees.models import CompanySettings
 from reports import registry
 from reports.filters import MAX_AGE, Filters, describe, parse_filters, to_query
@@ -313,7 +313,7 @@ def _base_of(base_query: str) -> dict[str, str]:
 
 
 def _address(query: str) -> str:
-    path = reverse("reports:report", args=[REPORT.key])
+    path = paths.report(REPORT.key)
     return f"{path}?{query}" if query else path
 
 

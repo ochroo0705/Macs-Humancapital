@@ -72,12 +72,13 @@ describe("ReportCell", () => {
     expect(moneyText("")).toBe("—");
   });
 
-  it("cell_href_unported_goes_to_legacy_origin", () => {
+  it("cell_href_unported_stays_in_the_app", () => {
     vi.stubEnv("VITE_LEGACY_ORIGIN", "https://legacy.test");
 
     const unported = renderCell({ text: "Бат", href: "/hire/5/" });
     const link = unported.container.querySelector("a")!;
-    expect(link.getAttribute("href")).toBe("https://legacy.test/hire/5/");
+    // A path React does not serve is a router link (React's own not-found screen), never a page load into Django.
+    expect(link.getAttribute("href")).toBe("/hire/5/");
     expect(link.className).toBe("text-violet-700 hover:underline");
     expect(link.textContent).toBe("Бат");
     unported.unmount();

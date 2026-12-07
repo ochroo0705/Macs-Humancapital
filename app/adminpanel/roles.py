@@ -1,5 +1,6 @@
 """Request-free service for the role editor of the admin panel: role groups and their permissions. Every call takes a
-User and plain values, never an HttpRequest. Rights come from adminpanel.rights (the Group ModelAdmin). Built-in
+User and plain values, never an HttpRequest. Rights come from adminpanel.rights (the Group rule in
+adminpanel/rules.py). Built-in
 roles (accounts.roles.ROLE_LABELS) can be edited for permissions but not renamed or deleted."""
 
 import json
@@ -8,13 +9,14 @@ from typing import TypedDict
 from accounts import roles
 from accounts.admin_rules import card_rank, permission_group, permission_help, permission_label, permission_queryset
 from accounts.models import User
-from django.contrib.admin.models import ADDITION, CHANGE, DELETION, LogEntry
 from django.contrib.auth.models import Group, Permission
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Count, ProtectedError
 from django.http import Http404
 
+from adminpanel import audit
+from adminpanel.models import ADDITION, CHANGE, DELETION
 from adminpanel.rights import ESCALATION_MESSAGE, NOT_FOUND_MESSAGE, Action, can
 from adminpanel.service import SaveResult
 
@@ -186,7 +188,7 @@ def save_role(user: User, pk: int | None, name: str, permission_ids: list[int]) 
     """Save one role. pk None adds a role (needs the add right), a pk edits one (needs the change right). The name is
     trimmed, required, at most 150 characters and unique without case. The permissions are set to exactly the given
     ids, which must all be in permission_queryset(). A refused save answers ok False and writes nothing. A saved
-    change writes one Django admin LogEntry for the saving user."""
+    change writes one audit row (AdminAction) for the saving user."""
     row = None if pk is None else _row_or_404(pk)
     _check(user, "add" if row is None else "change", row)
 
@@ -224,7 +226,7 @@ def save_role(user: User, pk: int | None, name: str, permission_ids: list[int]) 
         # business permissions change. Keeping them is the controller's ruling (progress.md, 2026-12-02).
         hidden_kept = set(group.permissions.values_list("pk", flat=True)) - _visible_ids() if row is not None else set()
         group.permissions.set(hidden_kept | allowed)
-        LogEntry.objects.log_actions(user.pk, [group], flag, message, single_object=True)
+        audit.log_action(user, group, flag, message)
     return SaveResult(ok=True, id=group.pk, form_errors=[], field_errors={})
 
 
@@ -254,7 +256,7 @@ def delete_role(user: User, pk: int) -> None:
         raise PermissionDenied(HAS_USERS_DELETE_MESSAGE)
     try:
         with transaction.atomic():
-            LogEntry.objects.log_actions(user.pk, [row], DELETION, "", single_object=True)
+            audit.log_action(user, row, DELETION, "")
             row.delete()
     except ProtectedError as error:
         # A PROTECT reference (today: a checklist template task's owner). The atomic block rolled the log line back.

@@ -416,7 +416,7 @@ def employee_export(
     record_export(
         request,
         "export_log",
-        "Ажилтны бүртгэл",
+        "Ажилтны аудит",
         filters=export.employee_filter_label(f),
         rows=tally.rows,
     )
@@ -446,7 +446,7 @@ def system_export(
     record_export(
         request,
         "export_log",
-        "Системийн бүртгэл",
+        "Системийн аудит",
         filters=export.system_filter_label(f),
         rows=tally.rows,
     )

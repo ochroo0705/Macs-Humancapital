@@ -90,6 +90,11 @@ from employees.services.page_writes import (  # noqa: F401  (tests and other mod
 )
 
 # views.away_cells stays importable from here: the Today tests call it
+from employees.services.session_flash import (  # noqa: F401  (api modules and tests import these names from here)
+    ONE_TIME_LOGIN_KEY,
+    ORDER_WARNING_KEY,
+    remember_warning,
+)
 from employees.services.today_page import away_cells, today_facts  # noqa: F401
 from employees.validators import normalize_register_no
 
@@ -294,16 +299,7 @@ def _employee_form(request: HttpRequest, employee: Employee, data: Any = None, f
     return page_writes.employee_form(_user(request), employee, data, files)
 
 
-ORDER_WARNING_KEY = "order_warning"  # session: MACS number clash, shown once on the employee page
-
-
-def _remember_warning(request: HttpRequest, order: HrOrder | None) -> None:
-    """Keep the MACS number-clash note for the next employee page (the pop-up closes with a refresh)."""
-    if order is None or not order.number or order.date is None:
-        return
-    text = orders.legacy_clash_warning(order.number, order.date, order.command_id)
-    if text:
-        request.session[ORDER_WARNING_KEY] = text
+_remember_warning = remember_warning  # the old private name, kept for callers and tests
 
 
 def _refresh_context(request: HttpRequest, employee: Employee) -> dict[str, object]:
@@ -453,9 +449,6 @@ def _modal(
 def _require(allowed: bool) -> None:
     if not allowed:
         raise PermissionDenied
-
-
-ONE_TIME_LOGIN_KEY = "one_time_login"  # session key: {employee, username, password} shown once on the detail page
 
 
 @login_required

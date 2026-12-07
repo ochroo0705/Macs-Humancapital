@@ -144,7 +144,7 @@ def test_missing_ported_json_means_nothing_is_ported(dist: Path) -> None:
     with TestClient(create_app(dist, "http://127.0.0.1:1")) as client:
         response = client.get("/employees/orders/print/")
     assert response.status_code == 502
-    assert response.text == "Bad gateway"
+    assert "Системд алдаа гарлаа" in response.text
 
 
 def test_load_patterns_returns_empty_when_manifest_missing(tmp_path: Path) -> None:

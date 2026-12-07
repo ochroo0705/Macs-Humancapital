@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-from employees.admin import CompanySettingsForm
+from employees.company_form import CompanySettingsForm
 from employees.models import CompanySettings
 
 pytestmark = pytest.mark.django_db

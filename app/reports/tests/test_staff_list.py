@@ -55,7 +55,7 @@ def test_staff_list_and_today_agree_on_working_count(
         start=today + timedelta(days=5),
         job=job_values,
         salary=Decimal("1000000"),
-        by=actor,
+        by=actor,
         order_number=next_order_number(),
     )
     dashboard_rows = employee_rows(access.visible_employees(hr_user).filter(ext__isnull=False), today)
@@ -293,7 +293,7 @@ def test_future_as_of_leaves_out_a_job_that_starts_later(
         start=today + timedelta(days=60),
         job=job_values,
         salary=Decimal("1000000"),
-        by=actor,
+        by=actor,
         order_number=next_order_number(),
     )
     assert later.pk not in _listed(hr_user, Filters(as_of=today + timedelta(days=30)))
@@ -379,7 +379,7 @@ def test_salary_range_matches_column(
         start=date(2026, 1, 5),
         job=job_values,
         salary=Decimal("1000000"),
-        by=actor,
+        by=actor,
         order_number=next_order_number(),
     )
     legacy_pay = legacy(actor, job_values)  # no HR salary history: the MACS salary (1,800,000) is shown
@@ -477,7 +477,7 @@ def test_add_param_draws_empty_chip(client: Client, login_hr: User) -> None:
     assert 'name="add" value="nationality"' in page  # the round trip keeps the chip
     printed = re.search(r'href="(/reports/staff-list/print/[^"]*)"', page)
     assert printed is not None and "add=" not in printed.group(1)
-    excel = re.search(r'href="(/reports/staff-list/excel/[^"]*)"', page)
+    excel = re.search(r'href="(/api/v1/reports/staff-list/excel[^"]*)"', page)
     assert excel is not None and "add=" not in excel.group(1)
 
 

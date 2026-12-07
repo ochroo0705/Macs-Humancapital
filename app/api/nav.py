@@ -34,9 +34,17 @@ class NavGroupOut(Schema):
 
 def _match_path(request: HttpRequest, path: str) -> None:
     """Set the request's resolver match from the SPA path, so the existing `active` rules work unchanged.
-    A path that resolves to no page leaves nothing active."""
+    A path that resolves to no page leaves nothing active. The bare path is kept on the request too, for the React
+    pages that have no Django route (such as /me/saved/)."""
     try:
-        request.resolver_match = resolve(urlsplit(path).path)
+        spa_path = urlsplit(path).path
+    except ValueError:  # a malformed URL such as "//[": nothing is active, and no SPA path is trusted
+        request.spa_path = ""  # type: ignore[attr-defined]
+        request.resolver_match = None
+        return
+    request.spa_path = spa_path  # type: ignore[attr-defined]
+    try:
+        request.resolver_match = resolve(spa_path)
     except (Resolver404, ValueError):
         request.resolver_match = None
 

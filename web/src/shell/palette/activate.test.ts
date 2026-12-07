@@ -28,7 +28,6 @@ function makeDeps() {
   const deps: ActivateDeps = {
     closePanel: vi.fn((restoreFocus: boolean) => calls.push(`close(${restoreFocus})`)),
     goPorted: vi.fn((to: string) => calls.push(`goPorted(${to})`)),
-    legacy: vi.fn((path: string) => calls.push(`legacy(${path})`)),
     popups: { open: vi.fn((target: PaletteOpenOut) => calls.push(`popup(${target.popup})`)) },
   };
   return { deps, calls };
@@ -39,14 +38,24 @@ describe("activateRow", () => {
     const { deps, calls } = makeDeps();
     activateRow(rowWith(pageOpen("/employees/today/")), deps);
     expect(calls).toEqual(["close(false)", "goPorted(/employees/today/)"]);
-    expect(deps.legacy).not.toHaveBeenCalled();
   });
 
-  it("a page row that the Django site still serves is a full page load", () => {
+  it("a page row that is not a React page is logged and goes to the home page in-app, never a full page load", () => {
     const { deps, calls } = makeDeps();
-    activateRow(rowWith(pageOpen("/employees/leave/")), deps);
-    expect(calls).toEqual(["close(false)", "legacy(/employees/leave/)"]);
-    expect(deps.goPorted).not.toHaveBeenCalled();
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const assign = vi.fn();
+    const original = window.location;
+    Object.defineProperty(window, "location", { value: { assign, href: "" }, writable: true, configurable: true });
+    try {
+      activateRow(rowWith(pageOpen("/employees/leave/")), deps);
+      expect(calls).toEqual(["close(false)", "goPorted(/)"]);
+      expect(error).toHaveBeenCalledWith(expect.any(String), "/employees/leave/");
+      expect(assign).not.toHaveBeenCalled();
+      expect(window.location.href).toBe("");
+    } finally {
+      Object.defineProperty(window, "location", { value: original, writable: true, configurable: true });
+      error.mockRestore();
+    }
   });
 
   it("a page row with a path that is not a same-site path only closes the panel", () => {
@@ -70,7 +79,6 @@ describe("activateRow", () => {
     expect(calls).toEqual(["close(true)", "popup(order_detail)"]);
     expect(deps.popups.open).toHaveBeenCalledWith(open);
     expect(deps.goPorted).not.toHaveBeenCalled();
-    expect(deps.legacy).not.toHaveBeenCalled();
   });
 
   it("a row with no open target does nothing at all, not even closing the panel", () => {
@@ -78,7 +86,6 @@ describe("activateRow", () => {
     activateRow(rowWith(null), deps);
     expect(calls).toEqual([]);
     expect(deps.closePanel).not.toHaveBeenCalled();
-    expect(deps.legacy).not.toHaveBeenCalled();
     expect(deps.goPorted).not.toHaveBeenCalled();
   });
 

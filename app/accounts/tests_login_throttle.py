@@ -89,15 +89,3 @@ def test_success_resets_the_user_counter(client: Any, user: User) -> None:
         _login(client, user.username, WRONG)
 
     assert _login(client, user.username, PASSWORD).status_code == 302
-
-
-def test_admin_login_is_locked_too(client: Any, user: User) -> None:
-    for _ in range(login_throttle.USER_LIMIT):
-        _login(client, user.username, WRONG)
-
-    response = client.post(
-        reverse("admin:login"), {"username": user.username, "password": PASSWORD}, REMOTE_ADDR="10.0.0.1"
-    )
-
-    assert response.status_code == 200
-    assert "_auth_user_id" not in client.session

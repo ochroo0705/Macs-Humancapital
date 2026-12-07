@@ -1,4 +1,4 @@
-"""Links into the log page: the top-bar «Бүртгэл» link and the drawer's «Бүрэн харах» link on an employee's page."""
+"""Links into the log page: the top-bar «Аудит» link and the drawer's «Бүрэн харах» link on an employee's page."""
 
 import re
 from datetime import date
@@ -20,7 +20,7 @@ PASSWORD = "x-long-pass-123"  # noqa: S105
 EMPLOYEE_LOG = "/logs/"
 SYSTEM_LOG = "/logs/system/"
 # The menu link's markup: the same classes as the other module links, so its text is the anchor.
-MENU_TEXT = ">Бүртгэл</a>"
+MENU_TEXT = ">Аудит</a>"
 DRAWER_TEXT = ">Бүрэн харах</a>"
 
 
@@ -117,7 +117,7 @@ def test_menu_link_goes_to_employee_log_for_hr_and_admin(
     user = request.getfixturevalue(user_fixture)
     body = _client(user).get(reverse("employees:detail", args=[own.pk])).content.decode()
     # HR and Admin also see reports, so the log link sits in the «Тайлан» menu of the top bar
-    assert re.search(rf'<a href="{EMPLOYEE_LOG}"[^>]*>(?:(?!</a>).)*>Бүртгэл<', body, re.S)
+    assert re.search(rf'<a href="{EMPLOYEE_LOG}"[^>]*>(?:(?!</a>).)*>Аудит<', body, re.S)
 
 
 def test_menu_link_absent_for_employee_role(staff: User, own: Employee) -> None:
@@ -168,7 +168,7 @@ def test_auditor_today_page_shows_no_employee_names(auditor: User, own: Employee
 def test_auditor_cannot_open_employee_log(auditor: User) -> None:
     response = _client(auditor).get(EMPLOYEE_LOG)
     assert response.status_code == 403
-    assert "Ажилтны бүртгэл" not in response.content.decode()
+    assert "Ажилтны аудит" not in response.content.decode()
 
 
 def test_auditor_cannot_export_the_system_log(auditor: User) -> None:
@@ -177,9 +177,9 @@ def test_auditor_cannot_export_the_system_log(auditor: User) -> None:
 
 def test_auditor_system_page_has_no_employee_tab(auditor: User) -> None:
     body = _client(auditor).get(SYSTEM_LOG).content.decode()
-    assert "Ажилтны бүртгэл" not in body
+    assert "Ажилтны аудит" not in body
     assert f'href="{EMPLOYEE_LOG}"' not in body
-    assert "Системийн бүртгэл" in body
+    assert "Системийн аудит" in body
 
 
 def test_auditor_employee_list_shows_no_names(auditor: User, own: Employee) -> None:

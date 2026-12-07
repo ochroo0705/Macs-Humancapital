@@ -7,7 +7,7 @@ show. An order with no date cannot sit in a period, so it is left out. Cancelled
 from datetime import date
 
 from accounts.models import User
-from django.urls import reverse
+from config import paths
 from django.utils import timezone
 from employees.models import OrderState
 from employees.services.order_register import RegisterRow, register_rows
@@ -23,7 +23,7 @@ NOTE = (
 
 
 def _detail_url(r: RegisterRow) -> str:
-    return reverse("employees:detail", args=[r.employee_id])
+    return paths.employee(r.employee_id)
 
 
 def _or_none(text: str) -> str | None:

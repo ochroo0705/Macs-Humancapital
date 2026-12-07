@@ -126,7 +126,7 @@ def test_employee_export_logs_one_export_without_typed_text(hr: User, own: Emplo
     assert _export_log_count() == before + 1
     entry = SystemLogEntry.objects.filter(action="export_log").latest("id")
     assert entry.category == Category.EXPORT
-    assert "Ажилтны бүртгэл" in entry.message
+    assert "Ажилтны аудит" in entry.message
     assert "Ажилтан: сонгосон" in entry.message
     assert "Батын" not in entry.message
     assert "Сараа" not in entry.message
@@ -213,7 +213,7 @@ def test_system_export_logs_one_export_without_typed_text(admin: User) -> None: 
     assert _export_log_count() == before + 1
     entry = SystemLogEntry.objects.filter(action="export_log").latest("id")
     assert entry.category == Category.EXPORT
-    assert "Системийн бүртгэл" in entry.message
+    assert "Системийн аудит" in entry.message
     assert "Хэн хийсэн: сонгосон" in entry.message
     assert admin.username not in entry.message
     assert "нэг" not in entry.message

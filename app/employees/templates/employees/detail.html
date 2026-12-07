@@ -24,9 +24,9 @@
 </div>
 </div>
 <div id="activity-backdrop" class="fixed inset-0 top-14 z-30 hidden bg-black/30 lg:hidden" onclick="closeDrawer()"></div>
-<aside id="activity-drawer" class="fixed top-14 bottom-0 right-0 z-30 flex w-full translate-x-full flex-col overflow-y-auto overscroll-contain border-l border-slate-200 bg-surface px-6 pb-6 transition-transform duration-200 lg:w-(--drawer-w)" aria-label="Үйл ажиллагааны бүртгэл" aria-hidden="true" inert>
+<aside id="activity-drawer" class="fixed top-14 bottom-0 right-0 z-30 flex w-full translate-x-full flex-col overflow-y-auto overscroll-contain border-l border-slate-200 bg-surface px-6 pb-6 transition-transform duration-200 lg:w-(--drawer-w)" aria-label="Үйл ажиллагааны аудит" aria-hidden="true" inert>
   <div class="sticky top-0 z-20 -mx-6 flex h-[72px] shrink-0 items-center gap-2 bg-surface px-6{% if not can_manage %} mb-4 border-b border-slate-100{% endif %}">
-    <h2 class="mr-auto font-medium">Үйл ажиллагааны бүртгэл</h2>
+    <h2 class="mr-auto font-medium">Үйл ажиллагааны аудит</h2>
     {% if perms.macs.view_employees %}<a href="{% url 'logs:employee' %}?employee={{ employee.pk }}" class="shrink-0 whitespace-nowrap text-sm text-violet-700 hover:underline">Бүрэн харах</a>{% endif %}
     <button type="button" onclick="closeDrawer()" aria-label="Хаах" data-drawer-close class="flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>

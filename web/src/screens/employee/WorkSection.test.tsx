@@ -63,6 +63,7 @@ const popups = vi.hoisted(() => ({
   openOrderDetail: vi.fn(),
   openOrderCancel: vi.fn(),
   openOrderSign: vi.fn(),
+  openLeaveAdd: vi.fn(),
 }));
 vi.mock("./EmployeePopups", () => ({ useEmployeePopups: () => popups }));
 
@@ -520,11 +521,12 @@ describe("WorkSection", () => {
     expect(screen.getByText(/· Тест/)).toBeTruthy();
   });
 
-  it("gives «Чөлөө бүртгэх» to the Django page only when the user can record leave", () => {
-    useWork(work({ leave: leaveOut({ can_record: true }) }));
+  it("opens the leave add form for this employee from «Чөлөө бүртгэх», only when the user can record leave", () => {
+    useWork(work({ leave: leaveOut({ can_record: true, can_manage_settings: true }) }));
     renderSection(<WorkSection pk={7} setup={null} />);
     fireEvent.click(screen.getByRole("button", { name: "Чөлөө бүртгэх" }));
-    expect(openLegacyEmployee).toHaveBeenCalledWith(7);
+    expect(popups.openLeaveAdd).toHaveBeenCalledWith(7, true);
+    expect(openLegacyEmployee).not.toHaveBeenCalled();
   });
 
   it("links «Бүх чөлөө» to the leave list", () => {

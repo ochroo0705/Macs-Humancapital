@@ -7,7 +7,7 @@ from math import nan
 
 from sqlcore.catalogue import Column, View
 
-from assistant import sqlanswer, ws_text, ws_views
+from assistant import sqlanswer, ws_gate, ws_text, ws_views
 from assistant.ws_sql import Filter
 
 PEOPLE = View(
@@ -107,5 +107,6 @@ def test_ws_views_keeps_the_old_names_as_the_same_objects() -> None:
 
 
 def test_ws_views_names_looks_up_the_seam_at_call_time(monkeypatch) -> None:
+    monkeypatch.setattr(ws_gate, "catalogue_views", lambda user: (PEOPLE,))
     monkeypatch.setattr(ws_views, "_catalogue_views", lambda user: (PEOPLE,))
     assert ws_views._names(object(), "SELECT NAME FROM GOV_EMPLOYEES", ("NAME",)) == {"NAME": "Нэр"}

@@ -14,6 +14,7 @@ from datetime import date
 from typing import Any
 
 from accounts.models import User
+from config import paths
 from django.db.models import Case, CharField, F, Func, IntegerField, Q, QuerySet, Value, When
 from django.db.models.functions import Coalesce, Lower
 from django.urls import reverse
@@ -153,6 +154,35 @@ def _allowed(user: User, need: Need) -> bool:
     return not need or user.has_perm(need)
 
 
+# The address of each fixed screen that has a React twin (config/paths.py); other names go through reverse().
+_PATHS: dict[str, Callable[[], str]] = {
+    "employees:today": paths.employees_today,
+    "employees:list": paths.people_list,
+    "employees:add": paths.employee_new,
+    "employees:orders": paths.orders,
+    "employees:slots": paths.slots,
+    "me": paths.me,
+    "checklists:mine": paths.checklists_mine,
+    "leave:list": paths.leave,
+    "leave:requests": paths.leave_requests,
+    "leave:calendar": paths.leave_calendar,
+    "leave:settings": paths.leave_settings,
+    "recruitment:vacancies": paths.recruitment,
+    "reports:catalogue": paths.reports,
+    "logs:employee": paths.logs_employee,
+    "logs:system": paths.logs_system,
+    "lists:index": paths.lists_index,
+    "lists:meaning": paths.lists_meaning,
+    "admin-app:home": paths.admin_home,
+}
+
+
+def _url(url_name: str) -> str:
+    """The address of a fixed screen by its URL name: the config/paths.py twin when there is one."""
+    builder = _PATHS.get(url_name)
+    return builder() if builder else reverse(url_name)
+
+
 # (title, URL name, who may see it)
 _CATALOGUE: tuple[tuple[str, str, Need], ...] = (
     ("Өнөөдөр", "employees:today", "macs.view_employees"),  # as the top bar; HR's home page, so first for them
@@ -165,8 +195,8 @@ _CATALOGUE: tuple[tuple[str, str, Need], ...] = (
     ("Амралтын үлдэгдэл", "leave:balances", "leave.view_leave"),
     ("Ажилд авах", "recruitment:vacancies", _sees_recruitment),
     ("Тайлан", "reports:catalogue", "reports.view_reports"),
-    ("Ажилтны бүртгэл", "logs:employee", "macs.view_employees"),
-    ("Системийн бүртгэл", "logs:system", "accounts.view_audit"),
+    ("Ажилтны аудит", "logs:employee", "macs.view_employees"),
+    ("Системийн аудит", "logs:system", "accounts.view_audit"),
     ("Жагсаалтууд", "lists:index", "lists.manage_lists"),
     ("Орон тооны төлөвлөгөө", "employees:slots", "employees.manage_position_slots"),
 )
@@ -179,7 +209,7 @@ _DEEP: tuple[tuple[str, str, Need], ...] = (
     ("Баярын өдрүүд", "leave:holidays", "leave.manage_leave_settings"),
     ("Амралтын төрөл, тохиргоо", "leave:settings", "leave.manage_leave_settings"),
     ("Утгын холбоо", "lists:meaning", "lists.manage_lists"),
-    ("Админ хэсэг", "admin:index", _is_staff),
+    ("Админ хэсэг", "admin-app:home", _is_staff),
 )
 
 # Quick actions (create forms, or a page to print or to change the password): their own group in the palette.
@@ -265,7 +295,7 @@ def actions(user: User, q: str) -> list[Action]:
         if not all(_allowed(user, need) for need in perms):
             continue
         if all(w in _fold(title) for w in words):
-            found.append((title, Action(title, reverse(url_name), modal)))
+            found.append((title, Action(title, _url(url_name), modal)))
     return _ranked(words, found)
 
 
@@ -299,7 +329,7 @@ def _month_screens(user: User, q: str) -> list[Screen]:
     """«Багийн хуанли · YYYY-MM» for each month the typed words name, for users who may view leave."""
     if not user.has_perm("leave.view_leave"):
         return []
-    base = reverse("leave:calendar")
+    base = paths.leave_calendar()
     return [Screen(f"Багийн хуанли · {month}", f"{base}?month={month}", "calendar") for month in _typed_months(q)]
 
 
@@ -349,7 +379,7 @@ def _matching(user: User, words: list[str], entries: tuple[tuple[str, str, Need]
     found: list[tuple[str, Screen]] = []
     for title, url_name, need in entries:
         if all(w in _fold(title) for w in words) and _allowed(user, need):
-            found.append((title, Screen(title, reverse(url_name), _SCREEN_KINDS.get(url_name, "page"))))
+            found.append((title, Screen(title, _url(url_name), _SCREEN_KINDS.get(url_name, "page"))))
     return _ranked(words, found)
 
 
@@ -360,7 +390,7 @@ def _list_screens(user: User, words: list[str]) -> list[Screen]:
     from lists.registry import LISTS  # local import: employees must not import lists at module level (import cycle)
 
     found: list[tuple[str, Screen]] = [
-        (spec.label, Screen(f"Жагсаалт · {spec.label}", reverse("lists:list", args=[spec.slug])))
+        (spec.label, Screen(f"Жагсаалт · {spec.label}", paths.list_page(spec.slug)))
         for spec in LISTS.values()
         if all(w in _fold(spec.label) for w in words)
     ]
@@ -375,7 +405,7 @@ def _report_screens(user: User, words: list[str]) -> list[Screen]:
 
     former = {entry.key: " ".join(entry.aliases) for entry in CATALOGUE}  # old names are found too
     found: list[tuple[str, Screen]] = [
-        (report.title, Screen(f"Тайлан · {report.title}", reverse("reports:report", args=[report.key])))
+        (report.title, Screen(f"Тайлан · {report.title}", paths.report(report.key)))
         for report in registry.REPORTS.values()
         if all(w in _fold(f"{report.title} {former.get(report.key, '')}") for w in words)
         and registry.can_open(user, report)
@@ -399,7 +429,7 @@ def _saved_view_screens(user: User, words: list[str]) -> list[Screen]:
         report = reports[view.report]
         if not all(w in _fold(f"{report.title} {view.name}") for w in words):
             continue
-        base = reverse("reports:report", args=[report.key])
+        base = paths.report(report.key)
         url = f"{base}?{view.query}" if view.query else f"{base}?{PLAIN_VIEW}"  # as reports.views._view_url
         found.append((view.name, Screen(f"Тайлан · {report.title} · {view.name}", url)))
     return _ranked(words, found)[:REPORT_LIMIT]
@@ -582,7 +612,7 @@ def recent(user: User, refs: list[str], today: date) -> list[Recent]:
         if ref.startswith("p:"):
             hit = hits.get(int(ref[2:]))
             if hit is not None:
-                url = reverse("employees:detail", args=[hit.employee.pk])
+                url = paths.employee(hit.employee.pk)
                 out.append(Recent(ref, hit.employee.full_name, url, hit))
         elif ref[2:] in pages:
             screen = pages[ref[2:]]

@@ -11,9 +11,8 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
-from accounts import roles
 from accounts.models import User
-from django.contrib.auth.models import Group, Permission
+from django.contrib.auth.models import Permission
 from django.template.loader import render_to_string
 from django.test import Client
 from django.urls import reverse
@@ -29,7 +28,6 @@ pytestmark = pytest.mark.django_db
 
 PASSWORD = "Test-pass-1"  # noqa: S105
 MARK = reverse("assistant:sql_verify")
-CHANGELIST = reverse("admin:assistant_verifiedquery_changelist")
 QUESTION = "Хэдэн хүүхэдтэй вэ"
 GOOD_SQL = "SELECT COUNT(*) FROM GOV_CHILDREN"
 JOIN_SQL = (
@@ -63,16 +61,6 @@ def _reviewer(role_user: Callable[[str], User], kind: str = "hr") -> User:
         )
     )
     return user
-
-
-def _approve(client: Client, reviewer: User, row: VerifiedQuery) -> None:
-    client.force_login(reviewer)
-    client.post(CHANGELIST, {"action": "approve", "_selected_action": [row.pk]})
-
-
-def _reject(client: Client, reviewer: User, row: VerifiedQuery) -> None:
-    client.force_login(reviewer)
-    client.post(CHANGELIST, {"action": "reject", "_selected_action": [row.pk]})
 
 
 def _employee(given: str) -> None:
@@ -196,120 +184,3 @@ def test_unauthenticated_post_is_refused(client: Client, role_user: Callable[[st
     assert response.status_code == 302
     assert "/login/" in response["Location"]
     assert not VerifiedQuery.objects.exists()
-
-
-def test_approve_rechecks_the_sql_against_the_proposers_catalogue(
-    client: Client, role_user: Callable[[str], User]
-) -> None:
-    proposer = role_user("accountant")  # may read the salary views when the answer is proposed
-    client.force_login(proposer)
-    question = _question(proposer, sql=SALARY_SQL)
-    assert _mark(client, question.pk) == {"ok": True}
-    row = VerifiedQuery.objects.get(source=question)
-    proposer.groups.set([Group.objects.get(name=roles.HR)])  # the proposer loses the salary right afterwards
-    _approve(client, _reviewer(role_user), row)
-    row.refresh_from_db()
-    assert row.status == VerifiedStatus.PROPOSED
-
-
-def test_approve_accepts_a_query_that_still_passes(client: Client, role_user: Callable[[str], User]) -> None:
-    proposer = role_user("hr")
-    client.force_login(proposer)
-    question = _question(proposer)
-    assert _mark(client, question.pk) == {"ok": True}
-    row = VerifiedQuery.objects.get(source=question)
-    reviewer = _reviewer(role_user)
-    _approve(client, reviewer, row)
-    row.refresh_from_db()
-    assert row.status == VerifiedStatus.APPROVED
-    assert row.reviewed_by == reviewer
-    assert row.reviewed_at is not None
-
-
-def test_approve_refuses_names_in_the_question(client: Client, role_user: Callable[[str], User]) -> None:
-    _employee("Тэмүүлэн")
-    proposer = role_user("hr")
-    client.force_login(proposer)
-    question = _question(proposer, text="Тэмүүлэн хэдэн хүүхэдтэй вэ")
-    assert _mark(client, question.pk) == {"ok": True}
-    row = VerifiedQuery.objects.get(source=question)
-    _approve(client, _reviewer(role_user), row)
-    row.refresh_from_db()
-    assert row.status == VerifiedStatus.PROPOSED
-
-
-def test_reviewer_cannot_approve_their_own_proposal(client: Client, role_user: Callable[[str], User]) -> None:
-    reviewer = _reviewer(role_user)
-    client.force_login(reviewer)
-    question = _question(reviewer)
-    assert _mark(client, question.pk) == {"ok": True}
-    row = VerifiedQuery.objects.get(source=question)
-    _approve(client, reviewer, row)
-    row.refresh_from_db()
-    assert row.status == VerifiedStatus.PROPOSED
-    _approve(client, _reviewer(role_user), row)  # a second reviewer may
-    row.refresh_from_db()
-    assert row.status == VerifiedStatus.APPROVED
-
-
-def test_approval_needs_the_change_permission(client: Client, role_user: Callable[[str], User]) -> None:
-    proposer = role_user("hr")
-    client.force_login(proposer)
-    question = _question(proposer)
-    assert _mark(client, question.pk) == {"ok": True}
-    row = VerifiedQuery.objects.get(source=question)
-    no_right = role_user("hr")
-    no_right.is_staff = True
-    no_right.save(update_fields=["is_staff"])
-    _approve(client, no_right, row)
-    row.refresh_from_db()
-    assert row.status == VerifiedStatus.PROPOSED
-
-
-def test_reject_marks_the_row_rejected(client: Client, role_user: Callable[[str], User]) -> None:
-    proposer = role_user("hr")
-    client.force_login(proposer)
-    question = _question(proposer)
-    assert _mark(client, question.pk) == {"ok": True}
-    row = VerifiedQuery.objects.get(source=question)
-    reviewer = _reviewer(role_user)
-    _reject(client, reviewer, row)
-    row.refresh_from_db()
-    assert row.status == VerifiedStatus.REJECTED
-    assert row.reviewed_by == reviewer
-
-
-def _propose_and_approve(client: Client, role_user: Callable[[str], User], sql: str, kind: str = "hr") -> VerifiedQuery:
-    """A proposal of `sql` by a `kind` user, then an approval attempt by another reviewer. Returns the row."""
-    proposer = role_user(kind)
-    client.force_login(proposer)
-    question = _question(proposer, sql=sql, text="Нэгэн асуулт")
-    assert _mark(client, question.pk) == {"ok": True}
-    row = VerifiedQuery.objects.get(source=question)
-    _approve(client, _reviewer(role_user), row)
-    row.refresh_from_db()
-    return row
-
-
-def test_approve_refuses_sql_naming_a_person_by_name(client: Client, role_user: Callable[[str], User]) -> None:
-    row = _propose_and_approve(
-        client, role_user, "SELECT COUNT(*) FROM GOV_EMPLOYEES WHERE LAST_NAME = 'Бат'"
-    )
-    assert row.status == VerifiedStatus.PROPOSED
-
-
-def test_approve_refuses_sql_naming_a_person_by_id(client: Client, role_user: Callable[[str], User]) -> None:
-    row = _propose_and_approve(client, role_user, "SELECT COUNT(*) FROM GOV_CHILDREN WHERE EMP_ID = 123")
-    assert row.status == VerifiedStatus.PROPOSED
-
-
-def test_approve_accepts_gender_and_status_literals(client: Client, role_user: Callable[[str], User]) -> None:
-    row = _propose_and_approve(client, role_user, "SELECT COUNT(*) FROM GOV_EMPLOYEES WHERE GENDER = 'F'")
-    assert row.status == VerifiedStatus.APPROVED
-
-
-def test_approve_accepts_numeric_thresholds(client: Client, role_user: Callable[[str], User]) -> None:
-    row = _propose_and_approve(
-        client, role_user, "SELECT COUNT(*) FROM GOV_LOANS WHERE AMOUNT > 1000000", kind="accountant"
-    )
-    assert row.status == VerifiedStatus.APPROVED

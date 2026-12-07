@@ -1,6 +1,6 @@
 """The admin panel's list of models: which models the generic admin shell shows, under which Mongolian labels and in
-which groups, and which fields it lists and edits. Rights are not stored here: adminpanel.rights asks each model's
-ModelAdmin."""
+which groups, and which fields it lists and edits. Rights are not stored here: adminpanel.rights reads each model's
+rule in adminpanel/rules.py."""
 
 from dataclasses import dataclass
 from typing import Literal
@@ -11,9 +11,18 @@ from checklists.models import ChecklistTemplate
 from django.conf import settings
 from django.contrib.auth.models import Group
 from django.db.models import Model
-from employees.models import CompanySettings, Department, OrderTemplate, Position
+from employees.models import (
+    ActivityEntry,
+    CompanySettings,
+    Department,
+    JobRecord,
+    OrderTemplate,
+    Position,
+    SalaryRecord,
+)
 from hr_mcp.models import McpCall, McpToken
 from leave.models import AnnualLeaveRule
+from macs.models import Employee
 from recruitment.models import RecruitmentSettings
 
 
@@ -31,6 +40,13 @@ class AdminSpec:
     search: tuple[str, ...] = ()
     ordering: tuple[str, ...] = ()
     singleton: bool = False
+    # Model fields never read from the database by the list or the form (the Django admin deferred them too). A path
+    # through a foreign key is allowed ("employee__loginpass"): the related row is selected, its field is deferred.
+    defer: tuple[str, ...] = ()
+    # The lookup path from the model to the employee it belongs to ("pk" for the employee itself, "employee" for a
+    # record about one). The list and the form show only the rows whose employee the user may see (employees.access
+    # visible_employees). "" means no person scope.
+    employee_scope: str = ""
 
 
 # The order of the tile groups on the admin home (2026-12-03). Before, the groups were sorted by letter, which put
@@ -80,6 +96,52 @@ SPECS: dict[str, AdminSpec] = {
         ),
         columns=("effective_from", "base_days", "min_continuous_part", "eligibility_months"),
         ordering=("-effective_from",),
+    ),
+    # Read-only: the four models below are written only by services (rules.py gives them no add, change or delete).
+    # The employee's login password (loginpass) is never listed, searched or shown in a form.
+    "employees": AdminSpec(
+        slug="employees",
+        model=Employee,
+        label="Ажилтан (MACS)",
+        group="Ажилтны өгөгдөл",
+        fields=("code", "family_name", "given_name", "register_no", "branch", "department", "position", "status"),
+        columns=("register_no", "family_name", "given_name", "branch", "department"),
+        search=("family_name", "given_name", "register_no"),
+        defer=("loginpass",),
+        employee_scope="pk",
+    ),
+    "job-records": AdminSpec(
+        slug="job-records",
+        model=JobRecord,
+        label="Ажлын түүх",
+        group="Ажилтны өгөгдөл",
+        fields=("employee", "position", "department", "start_date", "end_date", "status", "note"),
+        columns=("employee", "position", "department", "start_date", "end_date"),
+        ordering=("-start_date", "-pk"),
+        defer=("employee__loginpass",),
+        employee_scope="employee",
+    ),
+    "salary-records": AdminSpec(
+        slug="salary-records",
+        model=SalaryRecord,
+        label="Цалингийн түүх",
+        group="Ажилтны өгөгдөл",
+        fields=("employee", "base_salary", "start_date", "end_date", "change_type", "note"),
+        columns=("employee", "base_salary", "start_date", "end_date"),
+        ordering=("-start_date", "-pk"),
+        defer=("employee__loginpass",),
+        employee_scope="employee",
+    ),
+    "activity-log": AdminSpec(
+        slug="activity-log",
+        model=ActivityEntry,
+        label="Үйл ажиллагааны аудит",
+        group="Ажилтны өгөгдөл",
+        fields=("at", "by", "kind", "employee", "message", "order"),
+        columns=("at", "by", "kind", "employee"),
+        ordering=("-at", "-pk"),
+        defer=("employee__loginpass",),
+        employee_scope="employee",
     ),
 }
 
@@ -219,7 +281,8 @@ REVIEW: dict[str, ReviewSpec] = {
 @dataclass(frozen=True)
 class BespokeSpec:
     """A model with its own React screen (not the generic AdminSpec form). The screen lives at /admin-app/<slug>/ and
-    /admin-app/<slug>/<pk>/; its rights still come from the model's ModelAdmin (adminpanel.rights). `singleton` is a
+    /admin-app/<slug>/<pk>/; its rights still come from the model's rule in adminpanel/rules.py
+    (through adminpanel.rights). `singleton` is a
     model with one row: its screen is /admin-app/<slug>/ alone, and its home tile shows no count."""
 
     slug: str

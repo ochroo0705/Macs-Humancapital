@@ -5,8 +5,8 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 from accounts.models import User
+from config import paths
 from django.http import QueryDict
-from django.urls import reverse
 
 from reports import registry, views
 from reports import rules as rules_mod
@@ -67,6 +67,6 @@ def tiles(user: User) -> list[Tile]:
         if is_view and not uses_next_days(parse_filters(QueryDict(query)).rules):
             continue
         table = build_table(report, user, parse_filters(QueryDict(query)))
-        url = views._view_url(reverse("reports:report", args=[report.key]), query)
+        url = views._view_url(paths.report(report.key), query)
         found.append(Tile(name=name, report=report.title, count=table.count, url=url))
     return found

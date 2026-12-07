@@ -1,6 +1,7 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { useLocation } from "react-router";
-import { api, nav } from "../api/client";
+import { useLocation, useNavigate } from "react-router";
+import { api } from "../api/client";
 import { cn } from "../lib/utils";
 import { AppLink } from "../lib/AppLink";
 import { DropMenu } from "./NavMenu";
@@ -16,6 +17,8 @@ const LOGOUT_ERROR = "Сервертэй холбогдож чадсангүй. 
 export function UserMenu() {
   const { data: meta } = useMeta();
   const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [logoutFailed, setLogoutFailed] = useState(false);
   const user = meta?.user;
   if (!user) return null;
@@ -25,29 +28,37 @@ export function UserMenu() {
   const onMe = pathname === "/me/" || pathname === "/me";
   const userId = user.id;
 
-  // Ends the session, then drops this user's assistant thread, then leaves. Two keys are cleared: the current one
-  // ("assistant-thread-v2-<id>", the React thread store) and the old one ("assistant-thread-<id>", thread_store.js), so
-  // an old thread left in the browser does not outlive the session. openapi-fetch does not throw on an HTTP error, so
-  // the answer is checked. When the logout did not happen, both keys are kept and the page stays, with a message.
+  // Ends the session, then drops this user's assistant thread, then leaves for /login inside the app (no page load).
+  // Two keys are cleared: the current one ("assistant-thread-v2-<id>", the React thread store) and the old one
+  // ("assistant-thread-<id>", thread_store.js). openapi-fetch does not throw on an HTTP error, so the answer is checked:
+  // 204 ends the session; 401 means there was no session left, so the page leaves too. 403 means the server refused
+  // the logout, so the page leaves but the thread is kept (the session may still be live). Any other answer, or no
+  // answer, keeps the page with a message.
   async function logout() {
     setLogoutFailed(false);
+    let response: Response;
     try {
-      const { error, response } = await api.POST("/api/v1/auth/logout");
-      if (error || !response.ok) {
-        setLogoutFailed(true);
-        return;
-      }
+      ({ response } = await api.POST("/api/v1/auth/logout"));
     } catch {
       setLogoutFailed(true);
       return;
     }
-    try {
-      sessionStorage.removeItem(`assistant-thread-v2-${userId}`);
-      sessionStorage.removeItem(`assistant-thread-${userId}`);
-    } catch {
-      // Storage blocked: nothing to clear.
+    const refused = response.status === 401 || response.status === 403;
+    if (!response.ok && !refused) {
+      setLogoutFailed(true);
+      return;
     }
-    nav.assign("/login");
+    if (response.status !== 403) {
+      try {
+        sessionStorage.removeItem(`assistant-thread-v2-${userId}`);
+        sessionStorage.removeItem(`assistant-thread-${userId}`);
+      } catch {
+        // Storage blocked: nothing to clear.
+      }
+    }
+    // The signed-in data stays cached otherwise: drop it, as a full page load used to.
+    queryClient.clear();
+    navigate("/login");
   }
 
   return (

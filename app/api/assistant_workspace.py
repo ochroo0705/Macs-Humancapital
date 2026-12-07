@@ -39,7 +39,7 @@ no-store`, and the refusals are built here so that they carry the same header, a
 
 from datetime import datetime
 
-from assistant import ws_actions, ws_outputs, ws_views
+from assistant import ws_actions, ws_gate, ws_outputs
 from assistant.models import SavedTable, WorkspaceTab, WorkspaceVersion
 from assistant.providers import get_provider
 from assistant.ws_chartpane import ChartPage, chart_page_of
@@ -300,7 +300,7 @@ def _refused(status: int, form_errors: list[str], code: str) -> HttpResponse:
 
 def _closed(user: object) -> bool:
     """True when the workspace gate is closed for this viewer. Looked up through the module at call time."""
-    return not ws_views.can_use_workspace(user)  # type: ignore[arg-type]
+    return not ws_gate.can_use_workspace(user)  # type: ignore[arg-type]
 
 
 def _coded(status: int, code: str, detail: str) -> HttpResponse:
@@ -429,11 +429,11 @@ def _address(
 def _export_of(user: object, version: WorkspaceVersion | SavedTable | None, query: TableQuery) -> ws_outputs.Export:
     """The export of a version under the address, up to the views' ceiling (looked up at call time, as the views do)."""
     return ws_outputs.export_of(
-        ws_views._catalogue_views,  # type: ignore[arg-type]
+        ws_gate.catalogue_views,  # type: ignore[arg-type]
         user,  # type: ignore[arg-type]
         version,
         query,
-        max_rows=ws_views.EXPORT_MAX_ROWS,
+        max_rows=ws_gate.EXPORT_MAX_ROWS,
     )
 
 
@@ -454,7 +454,7 @@ def _excel_answer(
     export = _export_of(user, version, query)
     if export.line:
         return _coded(409, "refused", export.line)
-    response = HttpResponse(ws_outputs.excel_of(export, title), content_type=ws_views.XLSX_TYPE)
+    response = HttpResponse(ws_outputs.excel_of(export, title), content_type=ws_gate.XLSX_TYPE)
     response["Content-Disposition"] = ws_outputs.attachment_header(kind, pk, title, "xlsx")
     response["Cache-Control"] = "no-store"
     return response
@@ -539,7 +539,7 @@ def workspace_table(
     if tab is None:
         return _refused(404, [NOT_FOUND_TEXT], "not_found")
     source = PaneSource(kind="ws", pk=tab.pk, title=tab.title, version=tab.current(), persist=True)
-    pane = pane_of(ws_views._catalogue_views, user, source, _address(page, sort, f, cols, group))
+    pane = pane_of(ws_gate.catalogue_views, user, source, _address(page, sort, f, cols, group))
     response["Cache-Control"] = "no-store"
     return _pane_out(pane)
 
@@ -556,7 +556,7 @@ def workspace_chart(request: HttpRequest, response: HttpResponse, pk: int) -> Ht
     if tab is None:
         return _refused(404, [NOT_FOUND_TEXT], "not_found")
     response["Cache-Control"] = "no-store"
-    return _chart_out(chart_page_of(ws_views._catalogue_views, user, tab.current()))
+    return _chart_out(chart_page_of(ws_gate.catalogue_views, user, tab.current()))
 
 
 @saved_router.get("", response={200: SavedTableListOut, 404: None}, auth=django_auth)
@@ -632,7 +632,7 @@ def saved_table_pane(
         return _refused(404, [NOT_FOUND_TEXT], "not_found")
     # persist=False: a saved table's settings are never written back by a read.
     source = PaneSource(kind="saved", pk=table.pk, title=table.name, version=table, persist=False)
-    pane = pane_of(ws_views._catalogue_views, user, source, _address(page, sort, f, cols, group))
+    pane = pane_of(ws_gate.catalogue_views, user, source, _address(page, sort, f, cols, group))
     response["Cache-Control"] = "no-store"
     return _pane_out(pane)
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { TLink } from "../../../lib/viewTransition";
+import { isPorted } from "../../../lib/ported";
+import { TLink, useTransitionNavigate } from "../../../lib/viewTransition";
 import {
   buildOption,
   type ChartData,
@@ -77,6 +78,7 @@ function readTheme(): ChartTheme {
 }
 
 export function ChartLayout({ chart }: ChartLayoutProps) {
+  const go = useTransitionNavigate();
   if (chart.rows.length === 0) {
     return (
       <p className="mt-4 py-6 text-center text-sm text-slate-400">
@@ -86,7 +88,7 @@ export function ChartLayout({ chart }: ChartLayoutProps) {
   }
   return (
     <>
-      <ChartFigure chart={chart} ariaLabel={`${chart.kind_label}: ${chart.value_label}`} />
+      <ChartFigure chart={chart} ariaLabel={`${chart.kind_label}: ${chart.value_label}`} onOpen={go} />
       <ChartTable chart={chart} />
       {chart.masked ? (
         <p className="mt-2 text-sm text-slate-500">{chart.note}</p>
@@ -96,12 +98,26 @@ export function ChartLayout({ chart }: ChartLayoutProps) {
 }
 
 // The drawing of a chart (ECharts, SVG). `ariaLabel` is the figure's accessible name; the numbers are not drawn here.
-export function ChartFigure({ chart, ariaLabel }: { chart: ChartData; ariaLabel: string }) {
+// `onOpen` opens a clicked bar's link in-app (the report page passes the router); it is not needed without links.
+export function ChartFigure({
+  chart,
+  ariaLabel,
+  onOpen,
+}: {
+  chart: ChartData;
+  ariaLabel: string;
+  onOpen?: (to: string) => void;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const [theme, setTheme] = useState<ChartTheme>(readTheme);
   const [failed, setFailed] = useState(false);
   const linked = chart.hrefs.some((href) => href !== "");
   const horizontal = isHorizontal(chart);
+  // The click handler is set once per drawing: it reads the latest opener through a ref.
+  const openRef = useRef(onOpen);
+  useEffect(() => {
+    openRef.current = onOpen;
+  });
 
   // A theme change (data-theme on <html>) gives a new theme, and the effect below redraws with its colours.
   useEffect(() => {
@@ -134,7 +150,9 @@ export function ChartFigure({ chart, ariaLabel }: { chart: ChartData; ariaLabel:
               typeof params.dataIndex === "number"
                 ? chart.hrefs[params.dataIndex]
                 : undefined;
-            if (href) window.location.href = href;
+            if (!href) return;
+            if (isPorted(href) && openRef.current) openRef.current(href);
+            else console.error("The chart link is not a React page, the page stays:", href);
           });
         }
         if (typeof ResizeObserver !== "undefined") {

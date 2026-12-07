@@ -104,7 +104,7 @@ test("hire register check: React shows the existing employee's line and link", a
 
 // Write flow (React only). Creates one employee with a clearly fake name and a unique register number. Nothing is deleted.
 // Gated: set PARITY_WRITES=1 after the user has said yes to writing to the shared demo database.
-const DATE_PLACEHOLDER = "ЖЖЖЖ-СС-ӨӨ"; // the DatePicker's text box placeholder (screens/hire uses widgets/DatePicker)
+const DATE_PLACEHOLDER = "YYYY-MM-DD"; // the DatePicker's text box placeholder (screens/hire uses widgets/DatePicker)
 const STAMP = String(Date.now());
 const FAMILY = "Тест";
 const GIVEN = `Parity${STAMP.slice(-6)}`;

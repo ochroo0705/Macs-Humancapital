@@ -5,8 +5,7 @@ from typing import Any
 
 import pytest
 from accounts.models import User
-from django.contrib.admin.sites import site
-from django.test import Client, RequestFactory
+from django.test import Client
 
 from employees.tests.helpers import next_order_number
 from employees.forms import OrderFieldsForm
@@ -60,25 +59,6 @@ def test_print_shows_company_name(client: Client) -> None:
     response = client.get("/employees/orders/print/")
     assert response.status_code == 200
     assert "Жишээ-1 ХХК" in response.content.decode()
-
-
-def test_admin_singleton_no_second_row_no_delete() -> None:
-    admin = site._registry[CompanySettings]
-    request = RequestFactory().get("/")
-    request.user = User.objects.create_superuser("company_admin", password="x-long-pass-123")  # noqa: S106
-    assert admin.has_add_permission(request) is True
-    CompanySettings.get()
-    assert admin.has_add_permission(request) is False
-    assert admin.has_delete_permission(request, CompanySettings.get()) is False
-
-
-@pytest.mark.parametrize("has_row", [False, True])
-def test_admin_list_skips_to_the_one_row(client: Client, has_row: bool) -> None:
-    row = CompanySettings.get() if has_row else None
-    client.force_login(User.objects.create_superuser("company_admin2", password="x-long-pass-123"))  # noqa: S106
-    response = client.get("/admin/employees/companysettings/")
-    assert response.status_code == 302
-    assert response["Location"].endswith(f"/{row.pk}/change/" if row else "/add/")
 
 
 def test_str_names_the_company_when_set() -> None:

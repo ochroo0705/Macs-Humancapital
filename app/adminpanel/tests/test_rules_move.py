@@ -1,21 +1,11 @@
-"""accounts.admin_rules: the user and role rules moved out of accounts.admin unchanged. The Django admin
-module must hand out the very same objects (identity, not copies), and log_reset writes its activity
-entry only for a user who has an employee record."""
+"""accounts.admin_rules: log_reset writes its activity entry only for a user who has an employee record."""
 
 import pytest
-from accounts import admin, admin_rules
+from accounts import admin_rules
 from accounts.models import User
 from employees.models import ActivityEntry, ActivityKind, Employee, ensure_ext
 
 pytestmark = pytest.mark.django_db
-
-
-def test_admin_module_reexports_the_moved_rules() -> None:
-    assert admin.is_last_admin is admin_rules.is_last_admin
-    assert admin.permission_queryset is admin_rules.permission_queryset
-    assert admin.permission_group is admin_rules.permission_group
-    assert admin.permission_label is admin_rules.permission_label
-    assert admin.LAST_ADMIN_MESSAGE is admin_rules.LAST_ADMIN_MESSAGE
 
 
 def test_log_reset_writes_activity_entry() -> None:

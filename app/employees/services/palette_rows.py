@@ -12,7 +12,8 @@ from typing import Literal
 from urllib.parse import parse_qs, urlsplit
 
 from accounts.models import User
-from django.urls import Resolver404, resolve, reverse
+from config import paths
+from django.urls import Resolver404, resolve
 from django.utils import timezone
 
 from employees import palette
@@ -161,7 +162,7 @@ def _person_row(key: str, hit: palette.PersonHit, words: list[str]) -> PaletteRo
         key=key,
         kind="person",
         ref=f"p:{employee.pk}",
-        open=open_target(reverse("employees:detail", args=[employee.pk]), False),
+        open=open_target(paths.employee(employee.pk), False),
         title=_pieces(employee.full_name, words),
         code=_pieces(employee.code or "", words),
         lines=lines,
@@ -261,7 +262,7 @@ def fallback(user: User) -> list[PaletteRow]:
     EMPTY_TEXT."""
     rows: list[PaletteRow] = []
     if user.has_perm("reports.view_reports") and user.has_perm("macs.view_employees"):
-        rows.append(_page_row("fallback:list", "page", reverse("employees:list"), "Ажилтнууд", []))
+        rows.append(_page_row("fallback:list", "page", paths.people_list(), "Ажилтнууд", []))
     if user.has_perm("macs.manage_employees"):
-        rows.append(_page_row("fallback:add", "action", reverse("employees:add"), "Ажилтан нэмэх", []))
+        rows.append(_page_row("fallback:add", "action", paths.employee_new(), "Ажилтан нэмэх", []))
     return rows
