@@ -19,3 +19,10 @@ def _throttle_in_memory(settings: SettingsWrapper) -> None:
         "throttle": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache", "LOCATION": "autoservice-tests"},
     }
     caches["throttle"].clear()  # locmem storage is per process and name: start each test empty (never the file cache)
+
+
+@pytest.fixture(autouse=True)
+def _rights_not_enforced(settings: SettingsWrapper) -> None:
+    """Route tests issue tokens without the desktop rights and have no database to read them from, so the rights are
+    not enforced unless a test turns them on (settings.AUTOSERVICE_ENFORCE_RIGHTS = True, as tests/test_guard.py)."""
+    settings.AUTOSERVICE_ENFORCE_RIGHTS = False

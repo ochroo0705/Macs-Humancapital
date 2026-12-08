@@ -16,7 +16,7 @@ from django.views.decorators.http import require_http_methods
 
 from autoservice import dir_edit
 from autoservice.registry import DIRECTORIES
-from autoservice.views import error, ok, token_required
+from autoservice.views import allowed, error, forbidden, ok, token_required
 
 NOT_FOUND = "Бичлэг олдсонгүй."
 READ_ONLY = "Энэ лавлахыг засах боломжгүй."
@@ -35,9 +35,17 @@ def _row(slug: str, pk: int, status: int = 200) -> JsonResponse:
     return error(404, NOT_FOUND) if row is None else ok(row, status)
 
 
+def _may_write(request: HttpRequest, slug: str) -> bool:
+    """Customers: NEWCUST.pas's codes; the car and work directories: car_ref.pas's (rights.permissions)."""
+    key = "customers_write" if slug == "customers" else "dirs_write"
+    return allowed(request, lambda p: p[key])
+
+
 def _save(request: HttpRequest, slug: str, pk: int | None) -> HttpResponse:
     if dir_edit.editable(slug) is None:
         return error(405, READ_ONLY)
+    if not _may_write(request, slug):
+        return forbidden()
     body = _json(request)
     if body is None:
         return error(400, "JSON биш хүсэлт байна.")
@@ -72,6 +80,8 @@ def directory_item(request: HttpRequest, slug: str, pk: int) -> HttpResponse:
     if request.method == "DELETE":
         if dir_edit.editable(slug) is None:
             return error(405, READ_ONLY)
+        if not _may_write(request, slug):
+            return forbidden()
         try:
             with transaction.atomic():
                 deleted = dir_edit.delete(slug, pk)

@@ -17,7 +17,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 
 from autoservice import hur, tokens, vehicles
 from autoservice.registry import DEFAULT_LIMIT, MAX_LIMIT
-from autoservice.views import _int, error, ok, token_required
+from autoservice.views import _int, error, ok, token_required, writes_need
 
 NOT_FOUND = "Машин олдсонгүй."
 HUR_PER_MINUTE = 20  # per user, like carcare.mn: the registry is a paid, shared service
@@ -63,6 +63,7 @@ def _save(request: HttpRequest, pk: int | None) -> HttpResponse:
 @csrf_exempt
 @require_http_methods(["GET", "POST"])
 @token_required
+@writes_need(lambda p, m: p["vehicles"]["add"])
 def vehicle_list(request: HttpRequest) -> HttpResponse:
     if request.method == "POST":
         return _save(request, None)
@@ -75,6 +76,7 @@ def vehicle_list(request: HttpRequest) -> HttpResponse:
 @csrf_exempt
 @require_http_methods(["GET", "PUT", "DELETE"])
 @token_required
+@writes_need(lambda p, m: p["vehicles"]["edit"])
 def vehicle_detail(request: HttpRequest, pk: int) -> HttpResponse:
     if request.method == "GET":
         return _full(pk)

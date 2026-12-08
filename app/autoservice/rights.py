@@ -9,8 +9,10 @@ the file and line it copies.
   repair engineer / accountant, ki / n2 body repair engineer / accountant, tt / tm teller / teller manager.
 - SYSDBA is given g + n1 + n2 + tm + all whatever its row says (car_main.pas:1303).
 
-Step 2 of the alignment plan only *reports* these rights (login, /me) so the web can hide what a user may not do;
-the API does not refuse anything on them yet.
+Login and /me report them so the web can hide what a user may not do, and the API refuses (403) what they do not
+allow (guard.py; settings.AUTOSERVICE_ENFORCE_RIGHTS, default True, turns that off).
+
+The desktop's second layer, the per-window SECURITY_DETAIL rows (used when SECURITY.USE_DETAIL = 'y'), is not read.
 """
 
 from typing import Any
@@ -24,9 +26,16 @@ KUZOV = "ki"
 KUZOV_ACNT = "n2"
 TELLER = "tt"
 TELLER_MGR = "tm"
+# MACS's own codes that some windows also accept (AccInit.pas:479-487); tested as substrings like the rest.
+CASH, CASH_KEEPER, RECPAY, ITEM, ITEM_KEEPER, ASSET = "c", "kn", "rp", "i", "bn", "a"
 
 # Any one of these lets a user into the program at all (car_main.pas:1315-1328).
 APP_CODES = (GENERAL, AGGREG, AGGREG_ACNT, KUZOV, KUZOV_ACNT, TELLER, TELLER_MGR, BOSS, ALL)
+
+# j is the boss: "дарга буюу зөвхөн SELECT эрхтэй хэрэглэгч" (AccInit.pas:488). A window opened with j shows its data
+# but writes nothing (the desktop leaves that to SECURITY_DETAIL); the web reads a window's open codes without j as
+# the right to write there.
+WRITE_CODES = tuple(c for c in APP_CODES if c != BOSS)  # the web's own screens: bookings, diagnosis
 
 SYSDBA_RIGHTS = GENERAL + AGGREG_ACNT + KUZOV_ACNT + TELLER_MGR + ALL  # car_main.pas:1304
 
@@ -93,6 +102,32 @@ def permissions(rights: str) -> dict[str, Any]:
         "teller": can(ALL, BOSS, TELLER_MGR, TELLER),
         # User rights, password and configuration buttons (car_main.pas:1639-1641).
         "admin": can(ALL),
+        # Price quotes (EditPriceVote.pas): opened with 525-531, lines changed with 1256-1408.
+        "quotes": {
+            "view": can(GENERAL, AGGREG, AGGREG_ACNT, KUZOV, KUZOV_ACNT, BOSS, ALL),
+            "edit_any": can(AGGREG_ACNT),
+            "edit_own": can(AGGREG),
+        },
+        # Car types, makes, manufacturers, work types and works (car_ref.pas:100-107), without j.
+        "dirs_write": can(GENERAL, AGGREG, AGGREG_ACNT, KUZOV, KUZOV_ACNT, TELLER_MGR, ALL),
+        # Customers (NEWCUST.pas:168-178).
+        "customers_write": can(
+            ALL, GENERAL, AGGREG_ACNT, KUZOV_ACNT, CASH, CASH_KEEPER, RECPAY, ITEM, ITEM_KEEPER, ASSET
+        ),
+        "vehicles": {
+            # A new vehicle owner (NewCarOwner.pas:141-147, without j) ...
+            "add": can(GENERAL, AGGREG, AGGREG_ACNT, KUZOV, KUZOV_ACNT, ALL),
+            # ... changing or deleting one (NewCarOwner.pas:172, CarOwners.pas:187, 201).
+            "edit": can(ALL, AGGREG_ACNT, KUZOV_ACNT),
+        },
+        # Promotions, DISCOUNTWORK_HEADER (DiscountWorkEdit.pas:102-108), without j.
+        "promotions_write": can(GENERAL, AGGREG, AGGREG_ACNT, KUZOV, KUZOV_ACNT, ALL),
+        # Discount settings, DISCOUNT_HEADER (Discounts.pas:164).
+        "discounts_write": can(ITEM, ALL),
+        # The configuration window (car_cfg.pas:272).
+        "settings_advanced": can(GENERAL, BOSS, ALL),
+        # The web's own screens (online bookings, diagnosis): anyone in the program but a read-only boss.
+        "write": can(*WRITE_CODES),
     }
 
 
@@ -110,6 +145,13 @@ def can_pay(rights: str, kind: int, reg_user: str | None, username: str) -> bool
     """May this user take a payment on the card: the card's edit right (order_aggreg.pas:1624) and the payment
     window's (FinTrns_Srv.pas:174)."""
     return can_edit_card(rights, kind, reg_user, username) and permissions(rights)["pay"]
+
+
+def can_edit_quote(rights: str, reg_user: str | None, username: str) -> bool:
+    """May this user change (or delete) a price quote registered by `reg_user` (EditPriceVote.pas:1256 and on:
+    n1, or ai on one's own quote). A new quote is the user's own."""
+    p = permissions(rights)["quotes"]
+    return p["edit_any"] or (p["edit_own"] and (reg_user is None or same_user(reg_user, username)))
 
 
 def can_change_payment(rights: str, payment_user: str | None, username: str) -> bool:

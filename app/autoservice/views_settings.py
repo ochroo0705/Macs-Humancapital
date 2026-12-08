@@ -13,7 +13,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
 from autoservice import passwords, program_settings, throttle, tokens
-from autoservice.views import _body, _find_login, error, ok, token_required
+from autoservice.views import _body, _find_login, allowed, error, forbidden, ok, token_required
 
 ADVANCED_HEADER = "X-Advanced-Token"
 LOCKED = "Advanced тохиргоог нээхийн тулд нууц үгээ оруулна уу."
@@ -34,6 +34,8 @@ def settings_main(request: HttpRequest) -> JsonResponse:
 @require_POST
 @token_required
 def advanced_unlock(request: HttpRequest) -> JsonResponse:
+    if not allowed(request, lambda p: p["settings_advanced"]):  # the configuration window (car_cfg.pas:272)
+        return forbidden()
     username = _username(request)
     password = str(_body(request).get("password") or "")
     if not password:
@@ -55,6 +57,8 @@ def advanced_unlock(request: HttpRequest) -> JsonResponse:
 @require_GET
 @token_required
 def settings_advanced(request: HttpRequest) -> HttpResponse:
+    if not allowed(request, lambda p: p["settings_advanced"]):
+        return forbidden()
     if not tokens.read_advanced(request.headers.get(ADVANCED_HEADER, ""), _username(request)):
         return error(403, LOCKED)
     return ok(program_settings.advanced())

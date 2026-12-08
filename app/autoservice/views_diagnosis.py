@@ -17,7 +17,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods, require_POST
 
 from autoservice import diagnosis
-from autoservice.views import _body, error, ok, token_required
+from autoservice.views import _body, error, ok, token_required, writes_need
 
 NOT_FOUND = "Бичлэг олдсонгүй."
 
@@ -43,6 +43,7 @@ def _found(data: Any) -> HttpResponse:
 @csrf_exempt
 @require_http_methods(["GET", "POST"])
 @token_required
+@writes_need(lambda p, m: p["write"])
 def template_list(request: HttpRequest) -> HttpResponse:
     if request.method == "POST":
         pk, err = _run(diagnosis.create_template, _user(request), _body(request))
@@ -53,6 +54,7 @@ def template_list(request: HttpRequest) -> HttpResponse:
 @csrf_exempt
 @require_http_methods(["GET", "PUT", "DELETE"])
 @token_required
+@writes_need(lambda p, m: p["write"])
 def template_item(request: HttpRequest, pk: int) -> HttpResponse:
     if request.method == "DELETE":
         result, err = _run(diagnosis.delete_template, pk)
@@ -71,6 +73,7 @@ def template_item(request: HttpRequest, pk: int) -> HttpResponse:
 @csrf_exempt
 @require_POST
 @token_required
+@writes_need(lambda p, m: p["write"])
 def template_duplicate(request: HttpRequest, pk: int) -> HttpResponse:
     new, err = _run(diagnosis.duplicate_template, pk, _user(request))
     if err:
@@ -81,6 +84,7 @@ def template_duplicate(request: HttpRequest, pk: int) -> HttpResponse:
 @csrf_exempt
 @require_http_methods(["GET", "POST"])
 @token_required
+@writes_need(lambda p, m: p["write"])
 def report_list(request: HttpRequest) -> HttpResponse:
     if request.method == "POST":
         pk, err = _run(diagnosis.create_report, _user(request), _body(request))
@@ -103,6 +107,7 @@ def report_list(request: HttpRequest) -> HttpResponse:
 @csrf_exempt
 @require_http_methods(["GET", "PUT", "DELETE"])
 @token_required
+@writes_need(lambda p, m: p["write"])
 def report_item(request: HttpRequest, pk: int) -> HttpResponse:
     if request.method == "DELETE":
         found, err = _run(diagnosis.delete_report, pk)
@@ -121,6 +126,7 @@ def report_item(request: HttpRequest, pk: int) -> HttpResponse:
 @csrf_exempt
 @require_POST
 @token_required
+@writes_need(lambda p, m: p["write"])
 def report_finish(request: HttpRequest, pk: int) -> HttpResponse:
     found, err = _run(diagnosis.finish_report, pk, _user(request), _body(request))
     if err:

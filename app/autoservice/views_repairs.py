@@ -19,10 +19,10 @@ from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from autoservice import acts, pay_accounts, repairs, tokens
+from autoservice import acts, pay_accounts, repairs, rights, tokens
 from autoservice.quotes import QuoteError
 from autoservice.registry import DEFAULT_LIMIT, MAX_LIMIT
-from autoservice.views import _int, error, ok, token_required
+from autoservice.views import _int, allowed, enforced, error, forbidden, ok, rights_of, token_required
 
 FILTERS = ("status", "mode", "plate", "org", "q", "from", "to", "date_field")
 NOT_FOUND = "Засварын карт олдсонгүй."
@@ -56,6 +56,29 @@ def _run(action: Any) -> HttpResponse:
         return _refused(repairs.db_error(e))
 
 
+def _shop(kind: int) -> str:
+    return "body" if kind == repairs.BODY else "aggregate"
+
+
+def _may_view(request: HttpRequest, kind: int) -> bool:
+    """The shop's cards are shown to this user (rights.permissions: mnAggregCards / mnKuzovCards)."""
+    return allowed(request, lambda p: p[_shop(kind)]["view"])
+
+
+def _may_edit(request: HttpRequest, pk: int | None, kind: int, pay: bool = False) -> bool:
+    """May this user change the card (or a new one), or with `pay` take a payment on it? A card that does not exist
+    passes: the route answers 404 itself."""
+    if not enforced():
+        return True
+    reg_user = None
+    if pk is not None:
+        found, reg_user = repairs.registered_by(pk, kind)
+        if not found:
+            return True
+    check = rights.can_pay if pay else rights.can_edit_card
+    return check(rights_of(request), kind, reg_user, _user(request))
+
+
 def _full(pk: int, status: int = 200, kind: int = repairs.AGGREGATE) -> HttpResponse:
     card = repairs.load(pk, kind)
     if card is None:
@@ -79,6 +102,8 @@ def _list(request: HttpRequest, kind: int) -> HttpResponse:
 
 
 def _save(request: HttpRequest, pk: int | None, kind: int) -> HttpResponse:
+    if not _may_edit(request, pk, kind):
+        return forbidden()
     body = _body(request)
     if body is None:
         return error(400, "JSON биш хүсэлт байна.")
@@ -97,6 +122,8 @@ def _save(request: HttpRequest, pk: int | None, kind: int) -> HttpResponse:
 @require_http_methods(["GET", "POST"])
 @token_required
 def repair_list(request: HttpRequest, kind: int = repairs.AGGREGATE) -> HttpResponse:
+    if not _may_view(request, kind):
+        return forbidden()
     return _list(request, kind) if request.method == "GET" else _save(request, None, kind)
 
 
@@ -104,10 +131,14 @@ def repair_list(request: HttpRequest, kind: int = repairs.AGGREGATE) -> HttpResp
 @require_http_methods(["GET", "PUT", "DELETE"])
 @token_required
 def repair_detail(request: HttpRequest, pk: int, kind: int = repairs.AGGREGATE) -> HttpResponse:
+    if not _may_view(request, kind):
+        return forbidden()
     if request.method == "GET":
         return _full(pk, 200, kind)
     if request.method == "PUT":
         return _save(request, pk, kind)
+    if not _may_edit(request, pk, kind):
+        return forbidden()
     return _run(lambda: HttpResponse(status=204) if repairs.delete(pk, kind) else error(404, NOT_FOUND))
 
 
@@ -115,6 +146,8 @@ def repair_detail(request: HttpRequest, pk: int, kind: int = repairs.AGGREGATE) 
 @require_POST
 @token_required
 def repair_start(request: HttpRequest, pk: int, kind: int = repairs.AGGREGATE) -> HttpResponse:
+    if not (_may_view(request, kind) and _may_edit(request, pk, kind)):
+        return forbidden()
     return _run(lambda: _full(pk, 200, kind) if repairs.start(pk, kind) else error(404, NOT_FOUND))
 
 
@@ -122,6 +155,8 @@ def repair_start(request: HttpRequest, pk: int, kind: int = repairs.AGGREGATE) -
 @require_POST
 @token_required
 def repair_finish(request: HttpRequest, pk: int, kind: int = repairs.AGGREGATE) -> HttpResponse:
+    if not (_may_view(request, kind) and _may_edit(request, pk, kind)):
+        return forbidden()
     body = _body(request) or {}
 
     def action() -> HttpResponse:
@@ -135,6 +170,8 @@ def repair_finish(request: HttpRequest, pk: int, kind: int = repairs.AGGREGATE) 
 @require_POST
 @token_required
 def repair_pay(request: HttpRequest, pk: int, kind: int = repairs.AGGREGATE) -> HttpResponse:
+    if not (_may_view(request, kind) and _may_edit(request, pk, kind, pay=True)):
+        return forbidden()
     body = _body(request)
     if body is None:
         return error(400, "JSON биш хүсэлт байна.")
@@ -152,6 +189,12 @@ def repair_pay(request: HttpRequest, pk: int, kind: int = repairs.AGGREGATE) -> 
 @require_http_methods(["DELETE"])
 @token_required
 def repair_payment(request: HttpRequest, pk: int, journal_id: int, kind: int = repairs.AGGREGATE) -> HttpResponse:
+    if not (_may_view(request, kind) and _may_edit(request, pk, kind)):
+        return forbidden()
+    if enforced():
+        found, writer = repairs.payment_user(pk, journal_id)
+        if found and not rights.can_change_payment(rights_of(request), writer, _user(request)):
+            return forbidden()
     return _run(
         lambda: HttpResponse(status=204)
         if repairs.remove_payment(pk, journal_id, kind)
@@ -162,6 +205,8 @@ def repair_payment(request: HttpRequest, pk: int, journal_id: int, kind: int = r
 @require_GET
 @token_required
 def repair_journal(request: HttpRequest, kind: int = repairs.AGGREGATE) -> HttpResponse:
+    if not _may_view(request, kind):
+        return forbidden()
     filters = {k: request.GET.get(k, "").strip() for k in ("from", "to") if request.GET.get(k, "").strip()}
     limit = _int(request.GET.get("limit"), 5000, 1, 20000)
     return _run(lambda: ok({"results": repairs.journal(filters, limit, kind)}))
@@ -198,8 +243,12 @@ def repair_act(request: HttpRequest, pk: int, kind: int = repairs.AGGREGATE) -> 
     """GET: the act; PUT {"items": [{name, qty, note, note2, checked}], "other": {date, note, front, side}}:
     rewrite its items and the "Бусад мэдээлэл" fields sent (each part only when present; pictures as data: URLs,
     null removes one)."""
+    if not _may_view(request, kind):
+        return forbidden()
     if request.method == "GET":
         return _act(pk, kind)
+    if not _may_edit(request, pk, kind):
+        return forbidden()
     body = _body(request)
     if body is None:
         return error(400, "JSON биш хүсэлт байна.")
@@ -215,6 +264,8 @@ def repair_act(request: HttpRequest, pk: int, kind: int = repairs.AGGREGATE) -> 
 @token_required
 def repair_act_template(request: HttpRequest, pk: int, kind: int = repairs.AGGREGATE) -> HttpResponse:
     """The usual items of the card's car type (CAR_TEMPLATE), for "Загвар татах"."""
+    if not _may_view(request, kind):
+        return forbidden()
     names = acts.template(pk, kind)
     return error(404, ACT_NOT_FOUND) if names is None else ok({"items": names})
 
@@ -224,4 +275,6 @@ def repair_act_template(request: HttpRequest, pk: int, kind: int = repairs.AGGRE
 @token_required
 def repair_act_accept(request: HttpRequest, pk: int, kind: int = repairs.AGGREGATE) -> HttpResponse:
     """Approve the act (Батлах): after this it is not changed any more."""
+    if not (_may_view(request, kind) and _may_edit(request, pk, kind)):
+        return forbidden()
     return _run(lambda: _act(pk, kind) if acts.accept(pk, kind) else error(404, ACT_NOT_FOUND))

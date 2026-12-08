@@ -12,9 +12,9 @@ from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 
-from autoservice import quotes, tokens
+from autoservice import quotes, rights, tokens
 from autoservice.registry import DEFAULT_LIMIT, MAX_LIMIT
-from autoservice.views import _int, error, ok, token_required
+from autoservice.views import _int, allowed, enforced, error, forbidden, ok, rights_of, token_required
 
 FILTERS = ("branch_id", "plate", "org", "from", "to", "q")
 
@@ -50,7 +50,21 @@ def _list(request: HttpRequest) -> JsonResponse:
     return ok({"count": total, "limit": limit, "offset": offset, "results": rows})
 
 
+def _may_edit(request: HttpRequest, pk: int | None) -> bool:
+    """n1, or ai on one's own quote (EditPriceVote.pas:1256 and on); a missing quote passes (the route answers 404)."""
+    if not enforced():
+        return True
+    reg_user = None
+    if pk is not None:
+        found, reg_user = quotes.registered_by(pk)
+        if not found:
+            return True
+    return rights.can_edit_quote(rights_of(request), reg_user, _user(request))
+
+
 def _save(request: HttpRequest, pk: int | None) -> HttpResponse:
+    if not _may_edit(request, pk):
+        return forbidden()
     body = _json_body(request)
     if body is None:
         return error(400, "JSON биш хүсэлт байна.")
@@ -76,6 +90,8 @@ def _save(request: HttpRequest, pk: int | None) -> HttpResponse:
 @require_http_methods(["GET", "POST"])
 @token_required
 def quote_list(request: HttpRequest) -> HttpResponse:
+    if not allowed(request, lambda p: p["quotes"]["view"]):
+        return forbidden()
     return _list(request) if request.method == "GET" else _save(request, None)
 
 
@@ -83,10 +99,14 @@ def quote_list(request: HttpRequest) -> HttpResponse:
 @require_http_methods(["GET", "PUT", "DELETE"])
 @token_required
 def quote_detail(request: HttpRequest, pk: int) -> HttpResponse:
+    if not allowed(request, lambda p: p["quotes"]["view"]):
+        return forbidden()
     if request.method == "GET":
         return _full(pk)
     if request.method == "PUT":
         return _save(request, pk)
+    if not _may_edit(request, pk):
+        return forbidden()
     try:
         with transaction.atomic():
             deleted = quotes.delete(pk)

@@ -395,6 +395,14 @@ class QuoteInUse(QuoteError):
     """A service card was made from this quote."""
 
 
+def registered_by(pk: int) -> tuple[bool, str | None]:
+    """(the quote exists, its REG_USER), for the edit rights (rights.can_edit_quote)."""
+    with connection.cursor() as c:
+        c.execute("SELECT REG_USER FROM PRICE_VOTE WHERE PRICEVOTE_ID = %s", [pk])
+        row = c.fetchone()
+    return (False, None) if row is None else (True, _text(row[0]))
+
+
 def delete(pk: int) -> bool:
     """Delete a quote (the database removes its lines). Refused while a service card points to it: the
     SERVCARDS foreign key is ON DELETE SET NULL, so the database itself would silently cut that link."""

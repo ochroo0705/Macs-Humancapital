@@ -740,6 +740,25 @@ def _write_lines(c: Any, pk: int, data: dict[str, Any]) -> None:
         )
 
 
+def registered_by(pk: int, kind: int = AGGREGATE) -> tuple[bool, str | None]:
+    """(the card exists, its REG_USER): whose card it is, for the edit rights (rights.can_edit_card)."""
+    with connection.cursor() as c:
+        c.execute("SELECT REG_USER FROM SERVCARDS WHERE SERVCARD_ID = %s AND SERVCARD_TYPE = %s", [pk, kind])
+        row = c.fetchone()
+    return (False, None) if row is None else (True, _text(row[0]))
+
+
+def payment_user(pk: int, journal_id: int) -> tuple[bool, str | None]:
+    """(the card's payment exists, the USER_NAME that wrote it), for rights.can_change_payment."""
+    with connection.cursor() as c:
+        c.execute(
+            "SELECT USER_NAME FROM JOURNAL WHERE JOURNAL_ID = %s AND SERVCARD_IDENT = %s AND JOURNALCODE = 'GEN'",
+            [journal_id, pk],
+        )
+        row = c.fetchone()
+    return (False, None) if row is None else (True, _text(row[0]))
+
+
 def _status(c: Any, pk: int, kind: int = AGGREGATE) -> int | None:
     c.execute(
         "SELECT COALESCE(SERV_STATUS, 0) FROM SERVCARDS WHERE SERVCARD_ID = %s AND SERVCARD_TYPE = %s", [pk, kind]

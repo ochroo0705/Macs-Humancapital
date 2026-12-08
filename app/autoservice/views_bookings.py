@@ -19,7 +19,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_http_methods
 
 from autoservice import bookings
-from autoservice.views import _body, error, ok, token_required
+from autoservice.views import _body, error, ok, token_required, writes_need
 
 NOT_FOUND = "Бичлэг олдсонгүй."
 NO_BRANCH = "Ийм салбар олдсонгүй."
@@ -60,6 +60,7 @@ def employee_list(request: HttpRequest) -> HttpResponse:
 @csrf_exempt
 @require_http_methods(["GET", "PUT"])
 @token_required
+@writes_need(lambda p, m: p["write"])
 def branch_settings(request: HttpRequest, branch: int) -> HttpResponse:
     if request.method == "PUT":
         saved, err = _run(bookings.save_settings, branch, _user(request), _body(request))
@@ -74,6 +75,7 @@ def branch_settings(request: HttpRequest, branch: int) -> HttpResponse:
 @csrf_exempt
 @require_http_methods(["GET", "POST"])
 @token_required
+@writes_need(lambda p, m: p["write"])
 def service_list(request: HttpRequest) -> HttpResponse:
     branch = _q_int(request, "branch")
     if branch is None:
@@ -87,6 +89,7 @@ def service_list(request: HttpRequest) -> HttpResponse:
 @csrf_exempt
 @require_http_methods(["PUT", "DELETE"])
 @token_required
+@writes_need(lambda p, m: p["write"])
 def service_item(request: HttpRequest, pk: int) -> HttpResponse:
     if request.method == "DELETE":
         with transaction.atomic():
@@ -118,6 +121,7 @@ def slot_list(request: HttpRequest) -> HttpResponse:
 @csrf_exempt
 @require_http_methods(["GET", "POST"])
 @token_required
+@writes_need(lambda p, m: p["write"])
 def booking_list(request: HttpRequest) -> HttpResponse:
     if request.method == "POST":
         pk, err = _run(bookings.create_booking, _user(request), _body(request), True)
@@ -138,6 +142,7 @@ def booking_list(request: HttpRequest) -> HttpResponse:
 @csrf_exempt
 @require_http_methods(["GET", "PUT"])
 @token_required
+@writes_need(lambda p, m: p["write"])
 def booking_item(request: HttpRequest, pk: int) -> HttpResponse:
     if request.method == "PUT":
         found, err = _run(bookings.change_booking, pk, _user(request), _body(request))
