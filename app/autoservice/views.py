@@ -11,12 +11,12 @@ from decimal import Decimal
 from functools import wraps
 from typing import Any
 
-from django.db import connection
+from django.db import DatabaseError, connection
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from autoservice import passwords, rights, throttle, tokens
+from autoservice import line_checks, passwords, rights, throttle, tokens
 from autoservice.registry import DEFAULT_LIMIT, DIRECTORIES, MAX_LIMIT, Directory
 
 View = Callable[..., HttpResponse]
@@ -150,7 +150,22 @@ def me(request: HttpRequest) -> JsonResponse:
         found = _find_login(u.username)
         serv = found[5] if found else ""
     service = _service_rights(u.username, serv)
-    return ok({"username": u.username, "rights": u.rights, "expiresAt": u.expires_at, **service})
+    lines = _line_rights(u.username)
+    return ok({"username": u.username, "rights": u.rights, "expiresAt": u.expires_at, **service, "lines": lines})
+
+
+def _line_rights(username: str) -> dict[str, bool] | None:
+    """May this user enter parts on a card, change a line's price, change one line's discount (line_checks.py).
+    None when the options cannot be read: /me must keep answering, the web app checks the session with it."""
+    try:
+        opts = line_checks.load_options()
+    except DatabaseError:
+        return None
+    return {
+        "parts": opts.register_sales,
+        "price": line_checks.may_edit_price(opts, username),
+        "discount": line_checks.may_edit_discount(opts, username),
+    }
 
 
 @require_GET

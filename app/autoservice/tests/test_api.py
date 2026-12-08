@@ -5,10 +5,11 @@ import time
 from typing import Any
 
 import pytest
+from django.db import DatabaseError
 from django.test import Client
 from pytest import MonkeyPatch
 
-from autoservice import passwords, rights, throttle, tokens, views
+from autoservice import line_checks, passwords, rights, throttle, tokens, views
 from autoservice.registry import DIRECTORIES
 
 LOGIN = "/api/autoservice/login"
@@ -42,6 +43,8 @@ def test_token_expires(monkeypatch: MonkeyPatch) -> None:
 def fake_login(monkeypatch: MonkeyPatch) -> None:
     rows = {"DASHNYAM": ("dashnyam", "123", "gicrpasall", 7, "", "ain1")}
     monkeypatch.setattr(views, "_find_login", lambda name: rows.get(name.upper()))
+    opts = line_checks.Options(register_sales=True, edit_price=True, price_users=("DashNyam",))
+    monkeypatch.setattr(line_checks, "load_options", lambda: opts)
 
 
 def _post(c: Client, body: dict[str, Any]) -> Any:
@@ -70,6 +73,17 @@ def test_me_reports_the_service_rights_of_the_token(fake_login: None) -> None:
     assert data["rights_serv"] == "ain1"
     assert data["permissions"]["aggregate"] == {"view": True, "edit_any": True, "edit_own": True}
     assert data["permissions"]["undo"] is False
+    assert data["lines"] == {"parts": True, "price": True, "discount": False}
+
+
+def test_me_still_answers_when_the_options_cannot_be_read(fake_login: None, monkeypatch: MonkeyPatch) -> None:
+    def broken() -> line_checks.Options:
+        raise DatabaseError("unavailable")
+
+    monkeypatch.setattr(line_checks, "load_options", broken)
+    token = tokens.issue("dashnyam", "", "ain1")[0]
+    r = Client().get("/api/autoservice/me", HTTP_AUTHORIZATION=f"Bearer {token}")
+    assert r.status_code == 200 and r.json()["lines"] is None
 
 
 def test_me_reads_the_row_for_a_token_without_service_rights(fake_login: None) -> None:
