@@ -1,16 +1,5 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { isDisabled, monthGrid, MONTHS_MN, normalise, normaliseMonth, WEEKDAYS_MN } from "./dateLogic";
-
-// npm test runs from web/, so process.cwd() is the web/ folder. The labels are read from the source, as the tokens test does.
-const source = readFileSync(resolve(process.cwd(), "../app/static/js/datepicker.js"), "utf8");
-
-function literalArray(name: string): string[] {
-  const m = new RegExp(String.raw`var ${name} = \[([\s\S]*?)\];`).exec(source);
-  if (!m) throw new Error(`no ${name} in datepicker.js`);
-  return [...m[1].matchAll(/"([^"]*)"/g)].map((x) => x[1]);
-}
 
 describe("normalise", () => {
   it("turns the three typed forms into YYYY-MM-DD", () => {
@@ -73,13 +62,11 @@ describe("monthGrid", () => {
 });
 
 describe("labels", () => {
-  it("MONTHS_MN matches datepicker.js exactly", () => {
-    expect(MONTHS_MN).toEqual(literalArray("MONTHS"));
+  it("MONTHS_MN has twelve month names", () => {
     expect(MONTHS_MN).toHaveLength(12);
   });
 
-  it("WEEKDAYS_MN matches datepicker.js exactly", () => {
-    expect(WEEKDAYS_MN).toEqual(literalArray("DAYS"));
+  it("WEEKDAYS_MN has seven day names", () => {
     expect(WEEKDAYS_MN).toHaveLength(7);
   });
 });

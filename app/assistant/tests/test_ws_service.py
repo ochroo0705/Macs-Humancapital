@@ -1,8 +1,9 @@
 import pytest
+from sqlcore.catalogue import Catalogue, Column, View
+
 from assistant import ws_service
 from assistant.models import HelpQuestion, Outcome, WorkspaceMessage, WorkspaceTab, WorkspaceVersion
 from assistant.ws_limits import MAX_TABS, MAX_VERSIONS
-from sqlcore.catalogue import Catalogue, Column, View
 
 EMPLOYEES = View(
     name="GOV_EMPLOYEES",

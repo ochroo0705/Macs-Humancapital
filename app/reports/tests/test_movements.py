@@ -1,10 +1,8 @@
-from collections.abc import Callable
 from dataclasses import replace
 from datetime import date, timedelta
 
 import pytest
 from accounts.models import User
-from django.test import Client
 from django.utils import timezone
 from employees.models import Employee
 from macs.models import Department
@@ -56,18 +54,6 @@ def test_leavers_reason_and_years(hr_user: User, hired: Employee, left_employee:
     assert by_key["reason"].value == "Өөрийн хүсэлтээр" and by_key["years"].value == 0
 
 
-def test_employee_role_cannot_open(client: Client, login_as: Callable[..., User]) -> None:
-    login_as(client, "Employee", "own")
-    assert client.get("/reports/movements/").status_code == 403
-
-
-def test_pages_print_and_excel_open(client: Client, login_hr: User, hired: Employee) -> None:
-    for key in ("movements", "history", "leavers"):
-        assert client.get(f"/reports/{key}/").status_code == 200
-        assert client.get(f"/reports/{key}/print/").status_code == 200
-        assert client.get(f"/reports/{key}/excel/").status_code == 200
-
-
 def test_built_reports_are_registered() -> None:
     # the registry adds saved views to each report, and the view switcher to the ones without layouts of their own
     # (registry._with_tools); the movements report keeps its own layouts
@@ -91,5 +77,3 @@ def test_grey_note_says_how_old_program_hires_show() -> None:
     assert HISTORY.note is not None and HISTORY.note(Filters()) == NOTE
 
 
-def test_note_is_on_the_page(client: Client, login_hr: User) -> None:
-    assert NOTE in client.get("/reports/movements/").content.decode()

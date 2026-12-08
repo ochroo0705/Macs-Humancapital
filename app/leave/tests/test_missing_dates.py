@@ -6,10 +6,9 @@ import pytest
 from accounts.models import User
 from django.contrib.auth.models import Group
 from django.test import Client
-from django.urls import reverse
 from employees.models import Employee, ensure_ext
 from employees.services import macs_writes
-from macs.models import LeaveAssign, LeaveTypeRow
+from macs.models import LeaveTypeRow
 
 from leave.services import entitlement, ledger
 
@@ -17,12 +16,6 @@ pytestmark = pytest.mark.django_db
 
 TODAY = date(2026, 10, 16)
 MISSING = "Ажилд орсон огноо бүртгэлгүй тул ээлжийн амралтыг тооцох боломжгүй."
-
-
-@pytest.fixture(autouse=True)
-def fixed_today(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("leave.views.today", lambda: TODAY)
-    monkeypatch.setattr("django.utils.timezone.localdate", lambda: TODAY)
 
 
 def _legacy(actor: User, **columns: object) -> Employee:
@@ -43,35 +36,9 @@ def _hr() -> Client:
     return c
 
 
-def test_detail_page_loads_without_birthday(actor: User) -> None:
-    emp = _legacy(actor, birth_date=None)
-    r = _hr().get(reverse("employees:detail", args=[emp.pk]))
-    assert r.status_code == 200
-    assert "Ээлжийн амралт" in r.content.decode()
-    assert MISSING not in r.content.decode()
-
-
-def test_detail_page_without_hire_date_shows_notice(actor: User) -> None:
-    emp = _legacy(actor, first_hire_date=None, contract_start=None)
-    r = _hr().get(reverse("employees:detail", args=[emp.pk]))
-    assert r.status_code == 200
-    assert MISSING in r.content.decode()
-
-
 def test_contract_start_is_not_used_when_first_hire_date_is_empty(actor: User) -> None:
     emp = _legacy(actor, first_hire_date=None, contract_start=date(2020, 2, 1))
     assert entitlement.employment_start(emp) is None
-
-
-def test_leave_record_is_refused_without_start(actor: User, annual: LeaveTypeRow) -> None:
-    emp = _legacy(actor, first_hire_date=None, contract_start=None)
-    r = _hr().post(
-        reverse("leave:add"),
-        {"employee": emp.pk, "leave_type": annual.pk, "start_date": "2026-10-20", "end_date": "2026-10-21"},
-    )
-    assert r.status_code == 200
-    assert MISSING in r.content.decode()
-    assert not LeaveAssign.objects.filter(employee=emp).exists()
 
 
 def test_entitlement_helpers_return_empty_without_start(actor: User, annual: LeaveTypeRow) -> None:

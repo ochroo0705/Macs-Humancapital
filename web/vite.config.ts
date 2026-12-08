@@ -90,14 +90,7 @@ export default defineConfig(({ command, mode }) => ({
         test: {
           name: "app",
           environment: "jsdom",
-          exclude: ["legacy-specs/**", "node_modules/**", "dist/**", "e2e/**"],
-        },
-      },
-      {
-        test: {
-          name: "legacy",
-          environment: "node",
-          include: ["legacy-specs/**/*.test.ts"],
+          exclude: ["node_modules/**", "dist/**", "e2e/**"],
         },
       },
     ],

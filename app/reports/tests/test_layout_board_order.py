@@ -2,14 +2,12 @@
 lane last in both, a listed name with no rows, count winning over a declared order, the real leave-requests and orders
 boards, and the «Эрэмбэ» select of the layout bar."""
 
-from collections.abc import Callable
 from datetime import date
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from accounts.models import User
-from django.test import Client
 from employees.models import HrOrder
 from employees.services import history
 from employees.tests.conftest import hire_values
@@ -178,28 +176,3 @@ def order_report(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setitem(REPORTS, PAGE_KEY, report)
 
 
-@pytest.mark.django_db
-def test_layout_bar_shows_the_order_select_for_the_board_only(
-    client: Client, login_as: Callable[..., User], order_report: None
-) -> None:
-    login_as(client, "HR")
-    plain = client.get(PAGE, {"layout": "board", "lby": "dept"})
-    assert plain.context["spec"].layout == "board"
-    content = plain.content.decode()
-    assert '<select name="lorder"' in content
-    assert "Эрэмбэ" in content
-    assert '<option value="" selected>Анхны дараалал</option>' in content
-    assert '<option value="count">Тоогоор</option>' in content
-
-    counted = client.get(PAGE, {"layout": "board", "lby": "dept", "lorder": "count"})
-    content = counted.content.decode()
-    assert '<option value="count" selected>Тоогоор</option>' in content
-    assert '<option value="">Анхны дараалал</option>' in content
-
-    calendar = client.get(PAGE, {"layout": "calendar"})
-    assert calendar.context["spec"].layout == "calendar"
-    assert '<select name="lorder"' not in calendar.content.decode()
-
-    table = client.get(PAGE, {})
-    assert table.context["spec"].layout == "table"
-    assert '<select name="lorder"' not in table.content.decode()

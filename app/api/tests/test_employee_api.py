@@ -14,8 +14,8 @@ from django.utils import timezone
 from employees.listing import row_for
 from employees.models import Employee
 from employees.services import history, macs_writes
+from employees.services.session_flash import ONE_TIME_LOGIN_KEY
 from employees.tests.conftest import hire_values, link_login
-from employees.views import ONE_TIME_LOGIN_KEY
 
 pytestmark = pytest.mark.django_db
 

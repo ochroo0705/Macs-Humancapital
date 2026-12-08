@@ -13,10 +13,10 @@ from urllib.parse import parse_qsl
 from accounts.models import User
 from checklists.models import ChecklistTemplate
 from django.utils import timezone
-from employees.tests.helpers import next_order_number
 from employees.models import Employee, EventType
 from employees.services import events, history, macs_writes
 from employees.tests.conftest import hire_values
+from employees.tests.helpers import next_order_number
 from macs.models import FiredReason
 from recruitment.models import Candidate, Vacancy
 from recruitment.services import pipeline

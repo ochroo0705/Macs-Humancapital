@@ -220,6 +220,40 @@ def test_submission_query_returns_review_and_duplicate(hr_user: User, hired: Emp
     assert body["duplicate"] == {"visible": True, "employee_pk": hired.pk, "employee_name": "Батын Сараа"}
 
 
+@pytest.mark.parametrize("raw", ["abc", "0", "-3", "1.5", "99999999"])
+def test_garbled_submission_id_is_ignored_silently(hr_user: User, raw: str) -> None:
+    """A submission id that is not a real submission answers 200 with no review (replaces the Django page test)."""
+    body = _body(hr_user, f"?submission={raw}")
+
+    assert body.get("submission") in (None, "")
+    assert not body.get("review")
+
+
+def test_submission_prefills_person_fields(hr_user: User) -> None:
+    invitation = create_invitation(label="Сараа", branch=None, hours=None, by=hr_user)
+    answers = {
+        "person": {
+            "family_name": "Батын",
+            "given_name": "Сараа",
+            "register_no": "уб 99112233",
+            "birth_date": "1999-11-22",
+            "gender": "F",
+            "work_phone": "99112233",
+        },
+        "education": [],
+        "family": [],
+        "contact": {},
+    }
+    submit(invitation, answers, photo_b64="", agreed_correct=True, consent=True)
+
+    body = _body(hr_user, f"?submission={invitation.pk}")
+
+    by_name = {field["name"]: field for field in body["fields"]}
+    assert by_name["family_name"]["value"] == "Батын"
+    assert by_name["given_name"]["value"] == "Сараа"
+    assert by_name["register_no"]["value"] == "УБ99112233"  # normalized, as stored
+
+
 def test_no_manage_right_is_403(db: None) -> None:
     accountant = _hr("hire_form_accountant", group=roles.ACCOUNTANT)
 

@@ -1,9 +1,7 @@
-from collections.abc import Callable
 from typing import Any
 
 import pytest
 from accounts.models import User
-from django.test import Client
 from employees.models import Employee
 from employees.tests.conftest import named
 from macs.models import ContactRow, ContactType
@@ -47,14 +45,3 @@ def test_left_person_hidden_by_default(hr_user: User, left_employee: Employee) -
     assert len(REPORT.rows(hr_user, Filters(state="left"))) == 1
 
 
-def test_accountant_refused(client: Client, login_as: Callable[..., User]) -> None:
-    login_as(client, "Accountant", "acc")
-    assert client.get("/reports/contacts/").status_code == 403
-
-
-def test_page_shows_title_and_contact_type_select(client: Client, login_hr: User, hired: Employee) -> None:
-    response = client.get("/reports/contacts/")
-    assert response.status_code == 200
-    page = response.content.decode()
-    assert "Ажилчидтай холбоо барих" in page
-    assert 'name="contact_type"' in page

@@ -1,15 +1,12 @@
 """Board lane sums: the «Утга» value adds each lane's figure over every row of the lane; the cap limits cards only."""
 
 import re
-from collections.abc import Callable
 from datetime import date
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from accounts.models import User
 from django.http import QueryDict
-from django.test import Client
 
 from reports import layouts as layouts_mod
 from reports.filters import Filters, parse_filters
@@ -163,31 +160,6 @@ def _headings(page: str) -> list[str]:
     """The text of each lane heading, with its tags and the page's spacing removed."""
     found = re.findall(r'<h2 class="mb-2 px-1 text-sm font-semibold text-slate-900">(.*?)</h2>', page, flags=re.S)
     return [" ".join(re.sub(r"<[^>]+>", "", h).split()) for h in found]
-
-
-@pytest.mark.django_db
-def test_page_shows_money_sum_and_masked_dash_in_lane_heading(
-    client: Client, login_as: Callable[..., User], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    _page_report(monkeypatch)
-    login_as(client, "HR")
-    page = client.get(
-        PAGE, {"layout": "board", "lby": "dept", "lval": "pay:sum", "cols": ["name", "dept", "pay"]}
-    ).content.decode()
-    assert _headings(page) == ["Ачаа · 3 · 1,500₮", "Санхүү · 2 · —"]
-    assert "Утга: Цалин (Нийлбэр)" in page
-    assert 'name="lval"' in page  # the «Утга» select is in the layout bar for the board
-
-
-@pytest.mark.django_db
-def test_page_count_heading_is_label_and_count_only(
-    client: Client, login_as: Callable[..., User], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    _page_report(monkeypatch)
-    login_as(client, "HR")
-    page = client.get(PAGE, {"layout": "board", "lby": "dept", "cols": ["name", "dept", "pay"]}).content.decode()
-    assert _headings(page) == ["Ачаа · 3", "Санхүү · 2"]
-    assert "Утга:" not in page
 
 
 def test_board_count_of_a_column_writes_no_lval() -> None:

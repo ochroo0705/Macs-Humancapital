@@ -6,9 +6,8 @@ from typing import Any
 
 import pytest
 from accounts.models import AccessScope, User
+from config import paths
 from django.contrib.auth.models import Group, Permission
-from django.test import Client
-from django.urls import reverse
 from django.utils import timezone
 from leave.models import GrantKind, LeaveRequest, LeaveSettings, LeaveTypeExt
 from leave.services import entitlement as leave_entitlement
@@ -24,7 +23,6 @@ from employees.services import events, history
 
 from .conftest import hire_values, link_login, named, set_account, set_ext
 from .helpers import next_order_number, record_signed
-from .test_views import login_as
 
 pytestmark = pytest.mark.django_db
 TODAY = date(2026, 10, 14)
@@ -144,13 +142,6 @@ def test_left_excluded_and_sorted(emp: Employee, actor: User, job_values: dict[s
     assert {a.employee.pk for a in attention.items(admin, rows, TODAY) if a.employee} == {emp.pk}
 
 
-def test_box_on_today_page(client: Client, emp: Employee) -> None:
-    set_account(emp, "")
-    login_as(client, "Accountant")
-    url = reverse("employees:today")
-    assert "Банкны мэдээлэл дутуу · 1" in client.get(url).content.decode()
-
-
 def _fully_ticked_without_bank(emp: Employee) -> None:
     set_ext(emp, setup_required=True)
     link_login(emp, User.objects.create_user("linked", password="x-long-pass-123"))  # noqa: S106
@@ -257,44 +248,6 @@ def test_expected_return_from_leave(emp: Employee, delta: int, text: str | None)
     assert shown == ([text.format(d=_fmt(back))] if text else [])
 
 
-def test_most_urgent_first_and_rest_folded(
-    client: Client, emp: Employee, actor: User, job_values: dict[str, Any]
-) -> None:
-    today = timezone.localdate()
-    emp.job_records.update(contract_end=today - timedelta(days=10))
-    for i in range(12):  # new hires without an emergency contact: one "missing" item each at least
-        history.hire(
-            hire_values(f"УБ991122{i:02d}"),
-            {},
-            start=date(2026, 1, 5),
-            job=job_values,
-            salary=None,
-            order_number=next_order_number(),
-            by=actor,
-        )
-    hr = user_in("HR", "hr1")
-    found = attention.items(hr, employee_rows(Employee.objects.all(), today), today)
-    assert found[0].employee == emp and "дууссан" in found[0].text
-    assert [a.urgency for a in found] == sorted(a.urgency for a in found)
-    login_as(client, "HR")
-    html = client.get(reverse("employees:today")).content.decode()
-    groups = attention.group(found)
-    assert groups[0].label == "Гэрээ дууссан" and groups[0].dated
-    assert [g.urgency for g in groups] == sorted(g.urgency for g in groups)
-    assert sum(len(g.items) for g in groups) == len(found)
-    emergency = next(g for g in groups if g.kind == "emergency")
-    assert not emergency.dated and len(emergency.items) >= 12
-    assert "Гэрээ дууссан" in html and f"Яаралтай үед холбогдох хүн дутуу · {len(emergency.items)}" in html
-    # A missing-data group loads its people on demand, a page at a time (gap markup, not the «Бүгдийг харах» button).
-    assert f'?kind=emergency&urgency={emergency.urgency}&all=1"' in html
-    # Chips are for the overdue and due-soon groups; missing-data groups are one-line rows in the closed gap section.
-    queued = [g for g in groups if not g.dated and g.urgency != attention.MISSING]
-    assert html.count("data-chip") == attention.GROUP_LIMIT * sum(
-        1 for g in queued if len(g.items) >= attention.GROUP_LIMIT
-    ) + sum(len(g.items) for g in queued if len(g.items) < attention.GROUP_LIMIT)
-    assert 'data-attention-gap data-kind="emergency"' in html
-
-
 def _many_without_contact(actor: User, job_values: dict[str, Any], count: int) -> None:
     for i in range(count):
         history.hire(
@@ -306,61 +259,6 @@ def _many_without_contact(actor: User, job_values: dict[str, Any], count: int) -
             order_number=next_order_number(),
             by=actor,
         )
-
-
-def test_a_gap_group_loads_its_people_a_page_at_a_time_on_request(
-    client: Client, emp: Employee, actor: User, job_values: dict[str, Any]
-) -> None:
-    _many_without_contact(actor, job_values, 14)
-    login_as(client, "HR")
-    today = timezone.localdate()
-    hr = User.objects.get(username="viewer")
-    groups = attention.group(attention.items(hr, employee_rows(Employee.objects.all(), today), today))
-    emergency = next(g for g in groups if g.kind == "emergency")
-    total = len(emergency.items)
-    assert total > attention.GAP_PAGE
-    page = client.get(reverse("employees:today")).content.decode()
-    assert 'data-attention-gap data-kind="emergency"' in page
-    assert f'?kind=emergency&urgency={emergency.urgency}&all=1"' in page
-    params = {"kind": "emergency", "urgency": str(emergency.urgency), "all": "1"}
-    first = client.get(reverse("employees:attention_more"), params)
-    assert first.status_code == 200 and first["Cache-Control"] == "no-store"
-    body = first.content.decode()
-    assert body.count("group/chip") == attention.GAP_PAGE
-    assert f"+ {total - attention.GAP_PAGE} бусад →" in body  # the rest wait behind this button
-    assert all(
-        f'href="/employees/{a.employee.pk}/' in body for a in emergency.items[: attention.GAP_PAGE] if a.employee
-    )
-    rest = client.get(reverse("employees:attention_more"), params | {"offset": str(attention.GAP_PAGE)})
-    tail = rest.content.decode()
-    assert tail.count("group/chip") == total - attention.GAP_PAGE
-    assert "бусад →" not in tail  # the last page: nothing left behind it
-
-
-def test_a_dated_group_loads_the_rest_as_lines(
-    client: Client, emp: Employee, actor: User, job_values: dict[str, Any]
-) -> None:
-    today = timezone.localdate()
-    for i in range(12):
-        person = history.hire(
-            hire_values(f"УБ661122{i:02d}"),
-            {},
-            start=date(2026, 1, 5),
-            job=job_values,
-            salary=None,
-            order_number=next_order_number(),
-            by=actor,
-        )
-        person.job_records.update(contract_end=today + timedelta(days=5 + i))
-    login_as(client, "HR")
-    hr = User.objects.get(username="viewer")
-    groups = attention.group(attention.items(hr, employee_rows(Employee.objects.all(), today), today))
-    ending = next(g for g in groups if g.kind == "contract" and g.dated)
-    assert len(ending.items) > attention.GROUP_LIMIT
-    body = client.get(
-        reverse("employees:attention_more"), {"kind": "contract", "urgency": str(ending.urgency)}
-    ).content.decode()
-    assert body.count("<li") == len(ending.items) - attention.GROUP_LIMIT
 
 
 def _attention_group_tags(html: str) -> list[str]:
@@ -381,90 +279,6 @@ def _contract_people(actor: User, job_values: dict[str, Any], ends: list[date]) 
         person.job_records.update(contract_end=end)
 
 
-def test_groups_are_closed_except_overdue(
-    client: Client, emp: Employee, actor: User, job_values: dict[str, Any]
-) -> None:
-    today = timezone.localdate()
-    emp.job_records.update(contract_end=today - timedelta(days=10))  # overdue
-    _contract_people(actor, job_values, [today + timedelta(days=5)])  # due soon
-    login_as(client, "HR")
-    tags = _attention_group_tags(client.get(reverse("employees:today")).content.decode())
-    assert len(tags) >= 2
-    overdue = [t for t in tags if " open" in t]
-    assert len(overdue) == 1 and 'data-urgency="0"' in overdue[0]
-    assert all('data-urgency="0"' not in t for t in tags if t not in overdue)
-
-
-def test_summary_shows_nearest_date_for_dated_groups_only(
-    client: Client, emp: Employee, actor: User, job_values: dict[str, Any]
-) -> None:
-    today = timezone.localdate()
-    _contract_people(actor, job_values, [today + timedelta(days=9), today + timedelta(days=4)])
-    login_as(client, "HR")
-    html = client.get(reverse("employees:today")).content.decode()
-    pattern = r'<details data-attention-group data-kind="(\w+)"[^>]*>\s*<summary[^>]*>(.*?)</summary>'
-    by_kind = {m.group(1): m.group(2) for m in re.finditer(pattern, html, re.S)}
-    nearest = _fmt(today + timedelta(days=4))
-    assert nearest in by_kind["contract"] and _fmt(today + timedelta(days=9)) not in by_kind["contract"]
-    assert "text-slate-500" in by_kind["contract"]
-    gap_row = re.search(r'<li data-attention-gap data-kind="emergency"[^>]*>(.*?)</li>', html, re.S)
-    assert gap_row is not None and not re.search(r"\d{4}-\d{2}-\d{2}", gap_row.group(1))
-
-
-def test_count_in_the_summary_ignores_items_hidden_with_Мэдлээ(  # noqa: N802
-    client: Client, emp: Employee, actor: User, job_values: dict[str, Any]
-) -> None:
-    _many_without_contact(actor, job_values, 3)
-    hr = login_as(client, "HR")
-    today = timezone.localdate()
-    found = attention.items(hr, employee_rows(Employee.objects.all(), today), today)
-    keys = [a.key for a in found if a.kind == "emergency"]
-    assert len(keys) == 3
-    client.post(reverse("employees:attention"), {"key": keys[0], "action": "dismiss"})
-    html = client.get(reverse("employees:today")).content.decode()
-    assert "Яаралтай үед холбогдох хүн дутуу · 2" in html
-
-
-def test_scheduled_changes_still_show_on_the_page(client: Client, emp: Employee, actor: User) -> None:
-    real_today = timezone.localdate()
-    record_signed(
-        emp, type="termination", effective=real_today + timedelta(days=6), changes={}, salary=None,
-        reason="", fired_reason=named(FiredReason, "Өөрийн хүсэлтээр"), note="", order_number=next_order_number(),
-        by=actor,
-    )  # fmt: skip
-    login_as(client, "HR")
-    html = client.get(reverse("employees:today")).content.decode()
-    assert "Ажлаас гарах · 1" in html and "data-attention-group" in html
-
-
-def test_attention_more_needs_login_and_a_real_group(client: Client, emp: Employee) -> None:
-    assert client.get(reverse("employees:attention_more"), {"kind": "emergency", "urgency": "2"}).status_code == 302
-    login_as(client, "HR")
-    assert client.get(reverse("employees:attention_more"), {"kind": "nope", "urgency": "9"}).status_code == 404
-    assert client.post(reverse("employees:attention_more")).status_code == 405
-
-
-def test_dismiss_all_in_group(client: Client, emp: Employee, actor: User, job_values: dict[str, Any]) -> None:
-    today = timezone.localdate()
-    for i in range(2):
-        history.hire(
-            hire_values(f"УБ881122{i:02d}"),
-            {},
-            start=date(2026, 1, 5),
-            job=job_values,
-            salary=None,
-            order_number=next_order_number(),
-            by=actor,
-        )
-    hr = login_as(client, "HR")
-    found = attention.items(hr, employee_rows(Employee.objects.all(), today), today)
-    keys = [a.key for a in found if a.kind == "emergency"]
-    assert len(keys) >= 2
-    client.post(reverse("employees:attention"), {"key": keys, "action": "dismiss_all"})
-    shown, hidden = attention.split(hr, attention.items(hr, employee_rows(Employee.objects.all(), today), today))
-    assert {a.key for a in hidden} == set(keys) and not any(a.kind == "emergency" for a in shown)
-
-
 def _scheduled_leave(emp: Employee, actor: User, start: date) -> None:
     events.record(
         emp,
@@ -479,40 +293,12 @@ def _scheduled_leave(emp: Employee, actor: User, start: date) -> None:
     )
 
 
-def test_dismiss_hides_for_that_user_only_and_can_be_restored(
-    client: Client, emp: Employee, actor: User, annual_type: LeaveTypeRow
-) -> None:  # annual_type: the "no leave type chosen" notice would otherwise stay in the list
-    today = timezone.localdate()
-    _scheduled_leave(emp, actor, today + timedelta(days=3))
-    hr = login_as(client, "HR")
-    item = next(
-        a for a in attention.items(hr, employee_rows(Employee.objects.all(), today), today) if a.kind == "scheduled"
-    )
-    html = client.post(reverse("employees:attention"), {"key": item.key, "action": "dismiss"}).content.decode()
-    assert "Нуусан (1)" in html and "Шинэ зүйл алга." in html
-    shown, hidden = attention.split(hr, attention.items(hr, employee_rows(Employee.objects.all(), today), today))
-    assert hidden == [item] and item not in shown
-    other = user_in("HR", "hr2")
-    shown2, hidden2 = attention.split(
-        other, attention.items(other, employee_rows(Employee.objects.all(), today), today)
-    )
-    assert item in shown2 and not hidden2
-    client.post(reverse("employees:attention"), {"key": item.key, "action": "restore"})
-    assert attention.split(hr, [item]) == ([item], [])
-
-
 def test_changed_item_shows_again(emp: Employee, actor: User) -> None:
     hr = user_in("HR", "hr1")
     a = attention.Attention(emp, "Чөлөөнөөс буцах: 2026-10-20", "leave", attention.DUE, date(2026, 10, 20))
     attention.dismiss(hr, a)
     b = attention.Attention(emp, "Чөлөөнөөс буцах огноо өнгөрсөн: 2026-10-20", "leave", attention.OVERDUE, a.due)
     assert attention.split(hr, [a, b]) == ([b], [a])
-
-
-def test_cannot_dismiss_unknown_key(client: Client, emp: Employee) -> None:
-    login_as(client, "HR")
-    response = client.post(reverse("employees:attention"), {"key": "leave:999:x", "action": "dismiss"})
-    assert response.status_code == 404
 
 
 @pytest.fixture
@@ -593,7 +379,7 @@ def test_attention_not_configured_notice(emp: Employee, annual_type: LeaveTypeRo
     admin_items = attention.items(user_in("Admin", "admin_nc"), employee_rows(Employee.objects.all(), TODAY), TODAY)
     matches = [a for a in admin_items if a.text == notice]
     assert len(matches) == 1
-    assert matches[0].url == reverse("leave:settings")
+    assert matches[0].url == paths.leave_settings()
     assert notice not in texts(user_in("Accountant", "acc_nc"))
     assert notice not in texts(user_in("HR"))
 
@@ -784,18 +570,6 @@ def test_dated_events_applied_waiting_cancelled_and_salary(emp: Employee, actor:
     assert pks(True, start=today + timedelta(days=30), waiting=True) == {waiting.pk}  # waiting ignores start
 
 
-def test_missing_data_rows_sit_in_the_closed_gap_section(emp: Employee, client: Client) -> None:
-    """Missing data is one closed «Өгөгдөл дутуу» section with a count row per problem (no person links on the page)."""
-    set_account(emp, "")
-    set_contact(emp, present=False)
-    emp.save()
-    login_as(client, "Admin")
-    html = client.get(reverse("employees:today")).content.decode()
-    section = html[html.index("data-attention-gaps") :]
-    assert " open" not in section.split(">", 1)[0]
-    assert "Банкны мэдээлэл дутуу · 1" in section and "Яаралтай үед холбогдох хүн дутуу · 1" in section
-
-
 def _approval_on_with_waiting_request(
     emp: Employee, boss_user: User, actor: User, leave_type: LeaveTypeRow, job: dict[str, Any]
 ) -> None:
@@ -832,7 +606,7 @@ def test_approver_sees_waiting_requests_item(
     boss_user = User.objects.create_user("boss_login", password="x-long-pass-123")  # noqa: S106
     _approval_on_with_waiting_request(emp, boss_user, actor, annual_type, job_values)
     matches = [a for a in attention.items(boss_user, [], TODAY) if a.kind == "leave_requests"]
-    assert [(a.text, a.url) for a in matches] == [("1 чөлөөний хүсэлт таныг хүлээж байна", reverse("leave:requests"))]
+    assert [(a.text, a.url) for a in matches] == [("1 чөлөөний хүсэлт таныг хүлээж байна", paths.leave_requests())]
 
 
 def test_non_approver_has_no_requests_item(
@@ -880,24 +654,6 @@ def test_group_url_unknown_is_empty() -> None:
     assert g.url == ""
 
 
-def test_pending_order_gives_no_open_all_link_on_today(client: Client, emp: Employee) -> None:
-    from employees.models import OrderState
-
-    emp.hr_orders.update(state=OrderState.PENDING)  # an old-data row waiting for its number
-    login_as(client, "HR")
-    html = client.get(reverse("employees:today")).content.decode()
-    assert "?state=pending" not in html
-    assert "дугаар оруулаагүй" not in html
-
-
-def test_group_without_url_renders_no_open_all_link(client: Client, emp: Employee) -> None:
-    set_account(emp, "")
-    login_as(client, "Accountant")
-    html = client.get(reverse("employees:today")).content.decode()
-    assert "Банкны мэдээлэл дутуу" in html  # the bank group is on the page
-    assert "Бүгдийг нээх →" not in html
-
-
 def _bank_gap_people(actor: User, job_values: dict[str, Any], count: int) -> list[Employee]:
     """New hires have no bank account: each one is a «Банкны мэдээлэл дутуу» item (distinct short names)."""
     return [
@@ -914,38 +670,6 @@ def _bank_gap_people(actor: User, job_values: dict[str, Any], count: int) -> lis
     ]
 
 
-def _gap_url(offset: int | None = None) -> str:
-    url = f"{reverse('employees:attention_more')}?kind=bank&urgency={attention.MISSING}&all=1"
-    return url if offset is None else f"{url}&offset={offset}"
-
-
-def test_gap_page_is_capped(client: Client, actor: User, job_values: dict[str, Any]) -> None:
-    _bank_gap_people(actor, job_values, 20)
-    login_as(client, "Accountant")
-    body = client.get(_gap_url()).content.decode()
-    assert body.count("data-chip") == attention.GAP_PAGE
-    assert body.count("data-gap-more") == 1 and "+ 12 бусад →" in body
-
-
-def test_gap_page_offset_continues(client: Client, actor: User, job_values: dict[str, Any]) -> None:
-    _bank_gap_people(actor, job_values, 20)
-    login_as(client, "Accountant")
-    second = client.get(_gap_url(8)).content.decode()
-    assert second.count("data-chip") == 8 and "+ 4 бусад →" in second
-    last = client.get(_gap_url(16)).content.decode()
-    assert last.count("data-chip") == 4 and "data-gap-more" not in last
-    past = client.get(_gap_url(99))
-    assert past.status_code == 200 and past.content.strip() == b""
-
-
-def test_gap_bad_offset_is_zero(client: Client, actor: User, job_values: dict[str, Any]) -> None:
-    _bank_gap_people(actor, job_values, 20)
-    login_as(client, "Accountant")
-    first = client.get(_gap_url(0)).content
-    assert client.get(_gap_url("abc")).content == first  # type: ignore[arg-type]
-    assert client.get(_gap_url(-5)).content == first
-
-
 def test_label_clashes_marks_same_short_names() -> None:
     a = Employee(pk=1, family_name="Батын", given_name="Азжаргал")
     b = Employee(pk=2, family_name="Бямбын", given_name="Азжаргал")  # also «Б. Азжаргал»
@@ -955,64 +679,8 @@ def test_label_clashes_marks_same_short_names() -> None:
     assert attention.label_clashes(items + [attention.Attention(None, "system", "lists_death")]) == {1, 2}
 
 
-def test_clashing_chips_show_code(client: Client, actor: User, job_values: dict[str, Any]) -> None:
-    people = _bank_gap_people(actor, job_values, 3)
-    for employee, family, code in zip(
-        people, ("Батын", "Бямбын", "Гантулга"), ("UB001", "UB002", "UB003"), strict=True
-    ):
-        Employee.objects.filter(pk=employee.pk).update(family_name=family, given_name="Азжаргал", code=code)
-    login_as(client, "Accountant")
-    body = client.get(_gap_url()).content.decode()
-    assert "Б. Азжаргал · UB001" in body and "Б. Азжаргал · UB002" in body
-    assert "UB003" not in body  # its short name is unique in the group: no code
-
-
 def _page_pks(body: str) -> list[int]:
     return [int(pk) for pk in re.findall(r'href="/employees/(\d+)/#salary"', body)]
-
-
-def test_gap_pages_are_disjoint_and_cover_the_group(client: Client, actor: User, job_values: dict[str, Any]) -> None:
-    people = _bank_gap_people(actor, job_values, 20)
-    login_as(client, "Accountant")
-    pages = [_page_pks(client.get(_gap_url(offset)).content.decode()) for offset in (0, 8, 16)]
-    shown = [pk for page in pages for pk in page]
-    assert len(shown) == len(set(shown)) == 20  # no person twice across the pages
-    assert set(shown) == {person.pk for person in people}
-
-
-def test_gap_all_is_ignored_for_a_dated_group(client: Client, actor: User, job_values: dict[str, Any]) -> None:
-    today = timezone.localdate()
-    _contract_people(actor, job_values, [today + timedelta(days=d) for d in range(3, 8)])  # 5 due contracts
-    login_as(client, "HR")
-    url = f"{reverse('employees:attention_more')}?kind=contract&urgency={attention.DUE}&all=1"
-    body = client.get(url).content.decode()
-    assert body.count("group/item") == 5 - attention.GROUP_LIMIT  # the normal rest past three, not all five
-    assert "data-gap-more" not in body
-
-
-def test_gap_all_shows_only_the_scope_users_people(client: Client, actor: User, job_values: dict[str, Any]) -> None:
-    north, south = Branch.objects.create(name="Хойд"), Branch.objects.create(name="Өмнөд")
-    inside, other = _bank_gap_people(actor, job_values, 2)
-    Employee.objects.filter(pk=inside.pk).update(branch_id=north.pk)
-    Employee.objects.filter(pk=other.pk).update(branch_id=south.pk)
-    accountant = login_as(client, "Accountant")
-    AccessScope.objects.update_or_create(user=accountant, defaults={"limited": True, "branch_ids": [north.pk]})
-    body = client.get(_gap_url()).content.decode()
-    assert f"/employees/{inside.pk}/" in body
-    assert f"/employees/{other.pk}/" not in body
-
-
-def test_dismiss_refreshes_the_tile_out_of_band(client: Client, emp: Employee, actor: User) -> None:
-    emp.job_records.update(contract_end=timezone.localdate() - timedelta(days=10))  # one overdue item
-    hr = login_as(client, "HR")
-    today = timezone.localdate()
-    urgent = next(
-        a for a in attention.items(hr, employee_rows(Employee.objects.all(), today), today)
-        if a.urgency == attention.OVERDUE
-    )  # fmt: skip
-    body = client.post(reverse("employees:attention"), {"key": urgent.key, "action": "dismiss"}).content.decode()
-    assert 'id="attention-tile"' in body and 'hx-swap-oob="true"' in body
-    assert re.search(r'data-tile="attention">0<', body)
 
 
 # --- open profile-change requests (own-info-edit): HR sees each pending one as an attention item ---

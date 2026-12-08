@@ -2,7 +2,7 @@
 
 Access is one gate, `can_use_workspace`: the role permission «Туслах ашиглах», the governed SQL switch on, the governed
 database ready, and a non-empty catalogue for the viewer. This module is plain code with no view, so the API and the
-MCP code can ask the gate without importing a Django view module (assistant.ws_views re-exports these names).
+MCP code can ask the gate without importing a Django view module.
 """
 
 from __future__ import annotations

@@ -11,9 +11,9 @@ from typing import Any
 import pytest
 from accounts import roles
 from accounts.models import AccessScope, User
+from config import paths
 from django.contrib.auth.models import Group
 from django.test import Client
-from django.urls import reverse
 from django.utils import timezone
 from employees.models import SelfFormInvitation, SelfFormStatus
 from employees.selfform import service
@@ -97,7 +97,7 @@ def test_list_rows_state_badge_and_paths(hr: User, branch: Branch) -> None:
     open_row = rows[open_inv.pk]
     assert open_row["state"] == "Нээлттэй"
     assert open_row["branch"] == "Төв салбар"
-    assert open_row["show_path"] == reverse("employees:selfform_show", args=[open_inv.pk])
+    assert open_row["show_path"] == paths.selfform(open_inv.pk)
     assert open_row["hire_path"] == ""
     assert open_row["when_kind"] == "expires"
     assert open_row["when_label"] == timezone.localtime(open_inv.expires_at).strftime("%Y-%m-%d %H:%M")
@@ -108,7 +108,7 @@ def test_list_rows_state_badge_and_paths(hr: User, branch: Branch) -> None:
 
     submitted_row = rows[submitted.pk]
     assert submitted_row["state"] == "Хянах хүлээж байна"
-    assert submitted_row["hire_path"] == f"{reverse('employees:add')}?submission={submitted.pk}"
+    assert submitted_row["hire_path"] == f"{paths.employee_new()}?submission={submitted.pk}"
     assert submitted_row["when_kind"] == "sent"
     assert submitted_row["when_label"] == timezone.localtime(submitted_at).strftime("%Y-%m-%d %H:%M")
 
@@ -168,7 +168,7 @@ def test_create_returns_show_path_and_notice(hr: User, branch: Branch) -> None:
     invitation = SelfFormInvitation.objects.get(pk=body["id"])
     assert invitation.label == "Сараа Сараа"
     assert invitation.branch_id == branch.pk
-    assert body["show_path"] == reverse("employees:selfform_show", args=[invitation.pk])
+    assert body["show_path"] == paths.selfform(invitation.pk)
 
 
 def test_create_blank_label_reports_field_error(hr: User) -> None:

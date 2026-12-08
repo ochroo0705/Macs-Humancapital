@@ -18,6 +18,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from config.spa_match import match_spa_path
 from django.http import Http404, HttpRequest, HttpResponse
 
 CACHE_SECONDS = 30
@@ -154,10 +155,10 @@ class ModuleGateMiddleware:
     def process_view(
         self, request: HttpRequest, view_func: Callable[..., HttpResponse], args: tuple, kwargs: dict
     ) -> None:
-        match = request.resolver_match
+        match = match_spa_path(request.path)  # the React path table, not Django's resolver (config/spa_match.py)
         if match is None:
             return None
-        module = module_of_view(match.view_name, match.namespace)
+        module = module_of_view(f"{match.app}:{match.name}", match.app)
         if module is not None and not enabled(module.key):
             raise Http404("module off")
         return None

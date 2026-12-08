@@ -6,11 +6,10 @@ import pytest
 from accounts.models import User
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
-from employees.tests.helpers import next_order_number
 from employees.models import Employee, JobRecord
 from employees.services import history
 from employees.tests.conftest import hire_values, named
-from employees.tests.helpers import record_signed
+from employees.tests.helpers import next_order_number, record_signed
 from macs.models import FiredReason
 
 from reports.filters import Filters

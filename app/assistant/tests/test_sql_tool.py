@@ -8,7 +8,6 @@ from typing import Any
 
 import pytest
 from accounts.models import User
-from django.template.loader import render_to_string
 
 from assistant import services, sqlanswer
 from assistant.entries import HelpEntry
@@ -244,25 +243,3 @@ def test_rate_limit_still_applies_to_sql_questions(
     assert provider.calls == ASK_PER_HOUR  # nor the provider
 
 
-@pytest.mark.django_db
-def test_sql_answer_card_renders_a_plain_line(
-    role_user: Callable[[str], User], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    user = role_user("hr")
-    monkeypatch.setattr(services, "_sql_answer", lambda asker, text, day, provider: _ok(rows=5))
-    result = answer(user, QUESTION, DAY, SqlPlanProvider(_plan()))
-    html = render_to_string("assistant/_answer.html", {"result": result})
-    assert "data-palette-answer" in html
-    assert "5" in html
-    assert GOOD_SQL in html  # Task 13: the checked SQL sits in the collapsed «SQL харах» fold
-
-
-@pytest.mark.django_db
-def test_refused_sql_card_renders_the_none_line(
-    role_user: Callable[[str], User], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    user = role_user("hr")
-    monkeypatch.setattr(services, "_sql_answer", lambda asker, text, day, provider: _refused("no"))
-    result = answer(user, QUESTION, DAY, SqlPlanProvider(_plan()))
-    html = render_to_string("assistant/_answer.html", {"result": result})
-    assert "Энэ асуултад өгөгдлөөс найдвартай хариулж чадсангүй" in html  # Task 13: the refused line

@@ -41,7 +41,6 @@ INSTALLED_APPS = [
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
-    "django.contrib.messages",
     "config.apps.HRStaticFilesConfig",  # = django.contrib.staticfiles, see config/apps.py
     "django.contrib.postgres",
     "accounts",
@@ -72,7 +71,6 @@ MIDDLEWARE = [
     "employees.daily_sync.DailySyncMiddleware",
     "accounts.middleware.ForcePasswordChangeMiddleware",
     "accounts.modules.ModuleGateMiddleware",
-    "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
@@ -81,13 +79,13 @@ ROOT_URLCONF = "config.urls"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [BASE_DIR / "templates"],
+        # Kept only for the form widgets and the few partial templates still in the apps (no project-level
+        # templates/ folder since P5: the pages are React, errors are JSON in config/errors.py).
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
-                "django.contrib.messages.context_processors.messages",
             ],
         },
     },
@@ -238,11 +236,10 @@ ORDER_PDF_FONT_SETS = [
 ]
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-LOGIN_URL = "login"
-# "/" is what the name "home" resolves to, so Django's own login view lands on the same page.
+# Django has no login page any more (React serves /login at the front server). These are paths, not URL names.
+LOGIN_URL = paths.login()
 LOGIN_REDIRECT_URL = paths.home()
-LOGOUT_REDIRECT_URL = "login"  # left as a URL name: paths.login() is "/login" and Django's page is "/login/"
-STATICFILES_DIRS = [BASE_DIR / "static"]
+LOGOUT_REDIRECT_URL = paths.login()
 # Changed static files get a new URL (hash after collectstatic, ?v=mtime otherwise): config/storage.py
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},

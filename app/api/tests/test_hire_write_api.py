@@ -19,9 +19,9 @@ from employees.services import history, macs_writes
 from employees.services.hire_page import CANDIDATE_GONE, SUBMISSION_GONE, SUBMISSION_NOT_SENT
 from employees.services.orders import OrderError
 from employees.services.page_writes import DB_REFUSED
+from employees.services.session_flash import ONE_TIME_LOGIN_KEY
 from employees.tests.conftest import named
 from employees.tests.helpers import next_order_number
-from employees.views import ONE_TIME_LOGIN_KEY
 from macs.models import Branch, Country, EmployeePhoto, NazgRow
 from PIL import Image
 from recruitment.models import Stage

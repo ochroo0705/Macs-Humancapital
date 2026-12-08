@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from accounts.models import User
+from config import paths
 from django.db.models import F, QuerySet
 from leave import access as leave_access
 from leave.services import ledger as leave_ledger
@@ -75,7 +76,7 @@ def _checklist_section(user: User, employee: Employee, today: date) -> dict[str,
     """Context of the employee page's checklist panels (`checklist_visible` False when the user sees none of them)."""
     from checklists.services.section import section_context  # local: checklists imports employees
 
-    return section_context(user, employee, today)
+    return {**section_context(user, employee, today), "checklists_api": paths.checklists_api()}
 
 
 def _can_open_staff_list(user: User) -> bool:
@@ -101,6 +102,9 @@ def _leave_section(user: User, employee: Employee, today: date) -> dict[str, obj
         ),
         "can_record_leave": leave_access.can_record(user),
         "can_manage_leave_settings": leave_access.can_manage_settings(user),
+        "leave_add_url": paths.popup("leave_add", employee=str(employee.pk)),  # the React add pop-up for this person
+        "leave_settings_url": paths.leave_settings(),
+        "leave_list_url": paths.with_query(paths.leave(), {"employee": str(employee.pk), "status": "all"}),
     }
 
 

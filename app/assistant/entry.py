@@ -10,10 +10,8 @@ from datetime import date
 
 from accounts.models import User
 from config import paths
-from django.urls import reverse
 
-# The URL names the catalogue uses that have a config/paths.py twin, each mapped to its builder. A name not listed here
-# (the admin pages, the leave pages the React side does not serve yet, password change) still goes through reverse().
+# The URL names the catalogue uses, each mapped to its config/paths.py builder (a pop-up is a paths.popup address).
 URL_BUILDERS: dict[str, Callable[..., str]] = {
     "employees:detail": paths.employee,
     "employees:today": paths.employees_today,
@@ -35,6 +33,13 @@ URL_BUILDERS: dict[str, Callable[..., str]] = {
     "lists:meaning": paths.lists_meaning,
     "checklists:mine": paths.checklists_mine,
     "me": paths.me,
+    "leave:add": lambda: paths.popup("leave_add"),
+    "leave:request_new": lambda: paths.popup("leave_request"),
+    "leave:balances": paths.leave_balances,
+    "leave:holidays": paths.leave_holidays,
+    "recruitment:vacancy_add": lambda: paths.popup("vacancy_add"),
+    "employees:import": paths.staff_import,
+    "password_change": paths.password_change,
 }
 
 
@@ -43,7 +48,7 @@ class HelpEntry:
     key: str
     title: str
     steps: tuple[str, ...]
-    url_name: str  # a URL name for URL_BUILDERS or reverse(); "" when `path` holds the address
+    url_name: str  # a key of URL_BUILDERS; "" when `path` holds the address
     modal: bool
     need: Callable[[User, date], bool]
     labels: tuple[str, ...]  # every «…» label quoted in steps/note; the screens must show them
@@ -51,7 +56,7 @@ class HelpEntry:
     examples: tuple[str, ...] = ()
     note: str = ""
     learned: tuple[str, ...] = ()  # learned questions for this entry, filled per request; shipped entries keep it empty
-    url_args: tuple[str, ...] = ()  # fixed reverse() args, e.g. ("staff-list",) for reports:report
+    url_args: tuple[str, ...] = ()  # fixed builder args, e.g. ("staff-list",) for reports:report
     # None = not person-bound; "" = the employee page; otherwise the #tab of the employee page. Tab ids in
     # app/employees/templates/employees/detail.html: "work" (the default tab, no hash needed for ""),
     # "salary" (tab-salary, shown with can_view_salary), "personal" (tab-personal, shown with can_view_personal).
@@ -64,8 +69,7 @@ class HelpEntry:
         if self.path:
             url = self.path
         else:
-            builder = URL_BUILDERS.get(self.url_name)
-            url = builder(*self.url_args) if builder else reverse(self.url_name, args=self.url_args)
+            url = URL_BUILDERS[self.url_name](*self.url_args)
         return f"{url}?{self.url_query}" if self.url_query else url
 
     def person_url(self, pk: int) -> str:

@@ -20,10 +20,10 @@ from django.test import Client
 from django.utils import timezone
 from employees.models import Employee, HrOrder, OrderAttachment, OrderSigning, OrderState
 from employees.services import events, history, macs_writes, order_docs, order_popups, order_signing, orders
+from employees.services.session_flash import ORDER_WARNING_KEY
 from employees.tests.conftest import hire_values
 from employees.tests.helpers import next_order_number, record_signed
 from employees.tests.test_order_docs import _need_pdf_font
-from employees.views import ORDER_WARNING_KEY
 from macs.models import Command
 from PIL import Image
 
@@ -1013,3 +1013,39 @@ def test_delete_foreign_or_missing_attachment_is_404(hired: Employee, other: Emp
     assert foreign_response.status_code == 404
     assert missing_response.status_code == 404
     assert _hire_order(other).attachments.filter(pk=foreign.pk).exists()
+
+
+def test_detail_state_chip_signed_order_is_the_seal(hired: Employee, hr_user: User) -> None:
+    """Order state chip (UI_RULES §8a): a signed order carries the red seal."""
+    signed = _promotion(hired, hr_user, _future(), "17")
+
+    body = _client(hr_user).get(_detail_url(hired, signed)).json()
+
+    assert body["state_chip"] == {"label": "Гарын үсэгтэй", "tone": "seal"}
+
+
+def test_detail_state_chip_other_states_stay_quiet(hired: Employee, hr_user: User) -> None:
+    position = macs_writes.save_position("Ахлах нягтлан")
+    events.record(
+        hired,
+        type="promotion",
+        effective=_future(),
+        changes={"position": position},
+        salary=None,
+        reason="",
+        note="",
+        by=hr_user,
+        order_number="42",
+    )
+    order = HrOrder.objects.get(employee=hired, event__isnull=False)
+    client = _client(hr_user)
+
+    registered = client.get(_detail_url(hired, order)).json()["state_chip"]
+    assert registered["label"] == order.get_state_display()
+    assert registered["tone"] == "rounded-full bg-sky-100 px-2 py-0.5 text-xs text-sky-900"
+
+    HrOrder.objects.filter(pk=order.pk).update(state=OrderState.CANCELLED)
+    cancelled = client.get(_detail_url(hired, order)).json()["state_chip"]
+    assert cancelled["label"] == OrderState.CANCELLED.label
+    assert cancelled["tone"] == "rounded-full bg-slate-200 px-2 py-0.5 text-xs text-slate-700"
+    assert "seal" not in cancelled["tone"]

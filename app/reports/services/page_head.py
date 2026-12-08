@@ -15,7 +15,6 @@ from checklists import access as checklist_access
 from config import paths
 from django.db.models import Q, QuerySet
 from django.http import QueryDict
-from django.urls import reverse
 from employees import access
 
 from reports import marks as marks_mod
@@ -240,7 +239,7 @@ def _selection_urls(user: User, report: Report) -> dict[str, str]:
     Excel and CSV need the export permission, the checklist needs the right to start one."""
 
     def url(name: str, allowed: bool) -> str:
-        return reverse(f"reports:sel_{name}", args=[report.key]) if allowed else ""
+        return paths.report_selection_api(report.key, name) if allowed else ""
 
     can_export = user.has_perm(EXPORT_PERM)
     return {

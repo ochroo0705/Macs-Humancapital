@@ -2,8 +2,6 @@
 reports.services.catalogue_page; these tests pin the API's shape, its rights (401 without a login, 403 without
 reports.view_reports) and that each card's search text is the text the Django catalogue template puts in data-search."""
 
-import html
-import re
 from typing import Any
 
 import pytest
@@ -65,17 +63,6 @@ def test_catalogue_api_card_shape(monkeypatch: pytest.MonkeyPatch) -> None:
     assert cards["performance"]["path"] == "/reports/performance/"
     assert cards["not-built-yet"]["link"] is False
     assert cards["not-built-yet"]["path"] == ""
-
-
-def test_catalogue_api_card_shape_matches_template_search_text() -> None:
-    # The template writes data-search from title, old form, description and each alias (space-joined); the API's
-    # search must be the same text card for card, in the same order.
-    client = _client("HR")
-    page = client.get("/reports/").content.decode()
-    template_search = [html.unescape(text) for text in re.findall(r'data-search="([^"]*)"', page)]
-    api_search = [card["search"] for card in _cards(_get(client))]
-    assert api_search == template_search
-    assert len(api_search) > 0
 
 
 def test_catalogue_api_omits_group_with_no_visible_row(monkeypatch: pytest.MonkeyPatch) -> None:

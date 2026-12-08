@@ -4,14 +4,12 @@ from datetime import date
 
 import pytest
 from accounts.models import User
-from django.test import Client
-from django.urls import reverse
 from employees.models import CompanySettings, EmployeeExt
 
 from assistant.entries import ENTRIES, ENTRY_BY_KEY, allowed_entries
 from assistant.entry import HelpEntry
 from assistant.evalset import ROLE_ENTRIES
-from assistant.tests.helpers import new_candidate, on_screen, open_vacancy
+from assistant.tests.helpers import open_vacancy
 
 pytestmark = pytest.mark.django_db
 
@@ -148,26 +146,15 @@ def test_every_quoted_label_is_listed() -> None:
 
 
 def test_hiring_manager_gets_lookup_recruit_entries_only(role_user: Callable[[str], User]) -> None:
-    """A staff login named as a vacancy's hiring manager (no recruitment right) gets the look-up entries, their labels
-    are on the screens it may open, and none of the managing entries."""
+    """A staff login named as a vacancy's hiring manager (no recruitment right) gets the look-up entries and none of
+    the managing entries. Their labels are on the React Recruitment pages, which Django no longer renders."""
     actor = role_user("hr")
     user = role_user("staff")
     own = EmployeeExt.objects.get(user=user).employee
-    vacancy = open_vacancy(actor, manager=own)
-    candidate = new_candidate(actor, vacancy)
+    open_vacancy(actor, manager=own)
     recruit_keys = [k for k in keys(allowed_entries(user, TODAY)) if k.startswith("recruit.")]
     assert recruit_keys == ["recruit.vacancies", "recruit.vacancy", "recruit.candidate", "recruit.comment"]
     assert not set(MANAGING_RECRUIT_KEYS) & set(recruit_keys)
-    client = Client()
-    client.force_login(user)
-    bodies = [
-        client.get(reverse("recruitment:vacancies")).content.decode(),
-        client.get(reverse("recruitment:vacancy_detail", args=[vacancy.pk])).content.decode(),
-        client.get(reverse("recruitment:candidate_detail", args=[candidate.pk])).content.decode(),
-    ]
-    for key in recruit_keys:
-        missing = [x for x in ENTRY_BY_KEY[key].labels if not any(on_screen(x, b) for b in bodies)]
-        assert not missing, f"{key} as a hiring manager: not on screen: {missing}"
 
 
 def test_order_cancel_hidden_when_hire_order_off(role_user: Callable[[str], User]) -> None:

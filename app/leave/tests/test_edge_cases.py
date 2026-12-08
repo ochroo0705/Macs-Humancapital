@@ -3,8 +3,6 @@ from typing import Any
 
 import pytest
 from accounts.models import User
-from django.test import Client
-from django.urls import reverse
 from employees.models import Employee
 from macs.models import LeaveTypeRow
 
@@ -12,15 +10,9 @@ from leave.models import AnnualLeaveRule, GrantKind
 from leave.services import calendar, entitlement, ledger, records, rows
 from leave.services.records import Draft
 from leave.tests.conftest import make_employee
-from leave.tests.test_views import _in_group, _post
 
 pytestmark = pytest.mark.django_db
 TODAY = date(2026, 10, 14)
-
-
-@pytest.fixture(autouse=True)
-def _fixed_today(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("django.utils.timezone.localdate", lambda: TODAY)
 
 
 def d(e: Employee, t: LeaveTypeRow, s: date, end: date, **kw: Any) -> Draft:
@@ -110,43 +102,6 @@ def test_eligibility_warning_uses_rule_months(actor: User, annual: LeaveTypeRow)
 
 
 # 6. leave_check uses the employee of the leave being edited
-def test_check_uses_employee_of_edited_leave(
-    actor: User, annual: LeaveTypeRow, grants_on: None, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    owner = make_employee(actor, hired=date(2024, 3, 1))
-    other = make_employee(actor, hired=date(2024, 3, 1), register_no="УБ77112233")
-    leave = records.record(d(owner, annual, date(2026, 11, 2), date(2026, 11, 3)), actor, TODAY)
-    seen: list[int] = []
-    real = records.check
-
-    def spy(draft: Draft, today: date) -> records.Check:
-        seen.append(draft.employee.pk)
-        return real(draft, today)
-
-    monkeypatch.setattr("leave.services.records.check", spy)
-    monkeypatch.setattr("leave.views.today", lambda: TODAY)
-    c = Client()
-    c.force_login(_in_group("HR"))
-    c.post(reverse("leave:check"), _post(other, annual, leave_id=str(leave.pk)))
-    assert seen == [owner.pk]
-
-
-def test_check_ignores_unknown_leave_id(actor: User, annual: LeaveTypeRow, monkeypatch: pytest.MonkeyPatch) -> None:
-    posted = make_employee(actor, hired=date(2024, 3, 1), register_no="УБ77112244")
-    seen: list[int] = []
-    real = records.check
-
-    def spy(draft: Draft, today: date) -> records.Check:
-        seen.append(draft.employee.pk)
-        return real(draft, today)
-
-    monkeypatch.setattr("leave.services.records.check", spy)
-    monkeypatch.setattr("leave.views.today", lambda: TODAY)
-    c = Client()
-    c.force_login(_in_group("HR"))
-    resp = c.post(reverse("leave:check"), _post(posted, annual, leave_id="999999"))
-    assert resp.status_code == 200
-    assert seen == [posted.pk]
 
 
 # 7. length cap runs before the working-day count

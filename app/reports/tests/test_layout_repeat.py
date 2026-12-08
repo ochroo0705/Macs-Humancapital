@@ -10,7 +10,6 @@ from typing import Any
 import pytest
 from accounts.models import User
 from django.http import QueryDict
-from django.test import Client
 
 from reports.filters import Filters, parse_filters
 from reports.layouts import Calendar, Day, LayoutSpec, build_calendar, clean_params, layout_choices, resolve
@@ -146,27 +145,3 @@ def test_birthdays_hidden_without_personal_permission(accountant_user: User) -> 
     assert clean_params(STAFF_LIST, accountant_user, _parse("layout=calendar&lby=birth_date"))["lby"] == ""
 
 
-def test_staff_list_calendar_page_shows_the_birthday_with_its_years(client: Client, login_hr: User, hired: Any) -> None:
-    query = {"layout": "calendar", "lby": "birth_date", "lmonth": "2026-11"}
-    body = client.get("/reports/staff-list/", query).content.decode()
-    assert " · 27 жил" in body  # hired fixture: born 1999-11-22
-
-
-def test_rep_select_renders_for_the_calendar_with_the_request_value(client: Client, login_hr: User) -> None:
-    body = client.get("/reports/staff-list/", {"layout": "calendar", "lrep": "0"}).content.decode()
-    assert 'name="lrep"' in body
-    assert 'value="0" selected>Үгүй' in body
-    assert 'value="" selected>Автомат' not in body
-
-
-def test_rep_select_is_not_on_the_board(client: Client, login_hr: User) -> None:
-    body = client.get("/reports/staff-list/", {"layout": "board"}).content.decode()
-    assert 'name="lrep"' not in body
-
-
-def test_birthdays_not_on_the_page_without_personal_permission(client: Client, login_as: Any, hired: Any) -> None:
-    login_as(client, "Accountant")
-    url = "/reports/staff-list/"
-    body = client.get(url, {"layout": "calendar", "lby": "birth_date", "lmonth": "2026-11"}).content.decode()
-    assert " · 27 жил" not in body
-    assert 'value="birth_date"' not in body

@@ -10,7 +10,6 @@ from typing import Any
 import pytest
 from accounts.models import User
 from django.http import QueryDict
-from django.test import Client
 from django.utils import timezone
 
 from reports.filters import Filters, parse_filters
@@ -127,48 +126,3 @@ def test_year_filter_accepts_all_and_rejects_garbage() -> None:
 # ---- the page ----
 
 
-def test_page_without_lyear_shows_this_year_and_the_all_link(
-    client: Client, login_as: Callable[..., User], use_rows: Callable[[list[Any]], None]
-) -> None:
-    year = timezone.localdate().year
-    use_rows([_row("Ажилтан 01", date(2020, 1, 10), date(2020, 4, 20))])
-    login_as(client, "HR")
-    page = client.get(PAGE, {"layout": "timeline", "lby": "start", "lby2": "end"}).content.decode()
-    assert f'<span class="px-2 font-semibold text-slate-700">{year}</span>' in page
-    assert 'aria-label="Өмнөх жил"' in page
-    all_href = _anchor_href(page, "Бүгд")
-    assert "lyear=all" in all_href
-    assert f"lyear={year}" not in all_href
-    assert 'title="Нэг жилээр харах"' not in page  # «Он» only without a window
-
-
-def test_all_then_enter_link_opens_this_year(
-    client: Client, login_as: Callable[..., User], use_rows: Callable[[list[Any]], None]
-) -> None:
-    year = timezone.localdate().year
-    use_rows([_row("Ажилтан 01", date(2020, 1, 10), date(2020, 4, 20))])
-    login_as(client, "HR")
-    page = client.get(PAGE, {"layout": "timeline", "lby": "start", "lby2": "end", "lyear": "all"}).content.decode()
-    assert 'aria-label="Өмнөх жил"' not in page  # no window: no arrows
-    enter_href = _anchor_href(page, "Он")
-    assert f"lyear={year}" in enter_href
-    assert "lyear=all" not in enter_href
-    assert 'title="Нэг жилээр харах"' in page
-
-
-def test_layout_bar_keeps_lyear_all_in_its_hidden_inputs(
-    client: Client, login_as: Callable[..., User], use_rows: Callable[[list[Any]], None]
-) -> None:
-    use_rows([_row("Ажилтан 01", date(2020, 1, 10), date(2020, 4, 20))])
-    login_as(client, "HR")
-    page = client.get(PAGE, {"layout": "timeline", "lby": "start", "lby2": "end", "lyear": "all"}).content.decode()
-    assert '<input type="hidden" name="lyear" value="all">' in page  # the bar's form carries it (two forms render it)
-
-
-def test_layout_bar_keeps_an_explicit_year_in_its_hidden_inputs(
-    client: Client, login_as: Callable[..., User], use_rows: Callable[[list[Any]], None]
-) -> None:
-    use_rows([_row("Ажилтан 01", date(2020, 1, 10), date(2020, 4, 20))])
-    login_as(client, "HR")
-    page = client.get(PAGE, {"layout": "timeline", "lby": "start", "lby2": "end", "lyear": "2020"}).content.decode()
-    assert '<input type="hidden" name="lyear" value="2020">' in page

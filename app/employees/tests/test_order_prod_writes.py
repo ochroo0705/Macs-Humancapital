@@ -5,9 +5,9 @@ import pytest
 from accounts.models import User
 from macs.models import Branch, Command, EmployeeHistory
 
-from employees.tests.helpers import next_order_number
 from employees.models import Employee, Event, HrOrder, OrderState, OrderType, Position
 from employees.services import events, macs_writes
+from employees.tests.helpers import next_order_number
 from employees.tests.test_events import rec
 
 HIRE_DAY = date(2026, 1, 5)
@@ -142,7 +142,14 @@ def test_change_registered_at_record_moves_pointer(hired: Employee, actor: User,
     macs_writes.write_order(hire)
     # A promotion needs an order (D-083), so it is registered at once and written to production: it is the latest order.
     ev = events.record(
-        hired, type="promotion", effective=D1, changes={"position": lead}, salary=None, reason="", note="", by=actor,
+        hired,
+        type="promotion",
+        effective=D1,
+        changes={"position": lead},
+        salary=None,
+        reason="",
+        note="",
+        by=actor,
         order_number=next_order_number(),
     )
     change = HrOrder.objects.get(event=ev)

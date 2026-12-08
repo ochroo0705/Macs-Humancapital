@@ -1,3 +1,4 @@
+import json
 from datetime import date, timedelta
 from typing import Any
 
@@ -25,18 +26,23 @@ def _login(client: Client, role: str, name: str) -> User:
 
 
 def _url(employee: Employee) -> str:
-    return f"/employees/{employee.pk}/event/termination/"
+    """The termination pop-up's save route (api/events.py): the gate runs inside event_page.submit."""
+    return f"/api/v1/employees/{employee.pk}/events/termination"
 
 
-def _data(fired_reason: FiredReason, **extra: Any) -> dict[str, Any]:
+def _data(fired_reason: FiredReason, **extra: Any) -> dict[str, str]:
     day = timezone.localdate() + timedelta(days=30)
     return {
         "effective": day.isoformat(),
-        "fired_reason": fired_reason.pk,
+        "fired_reason": str(fired_reason.pk),
         "note": "",
         "order-number": next_order_number(),  # D-083: a termination needs its order number
         **extra,
     }
+
+
+def _post(client: Client, employee: Employee, values: dict[str, str]) -> Any:
+    return client.post(_url(employee), data=json.dumps({"values": values}), content_type="application/json")
 
 
 def _record(employee: Employee, actor: User, fired_reason: FiredReason, **kw: Any) -> Event:
@@ -58,7 +64,8 @@ def _record(employee: Employee, actor: User, fired_reason: FiredReason, **kw: An
 def test_no_template_records_as_before(client: Client, hired: Employee, fired_reason: FiredReason) -> None:
     ChecklistTemplate.objects.update(active=False)
     _login(client, "HR", "hr1")
-    assert client.post(_url(hired), _data(fired_reason)).status_code == 204
+    response = _post(client, hired, _data(fired_reason))
+    assert response.status_code == 200 and response.json()["ok"] is True
     assert Event.objects.filter(type="termination").count() == 1
     assert not Checklist.objects.exists()
 
@@ -67,9 +74,10 @@ def test_refused_attempt_starts_checklist_and_lists_open_tasks(
     client: Client, hired: Employee, fired_reason: FiredReason
 ) -> None:
     _login(client, "HR", "hr1")
-    response = client.post(_url(hired), _data(fired_reason))
+    response = _post(client, hired, _data(fired_reason))
     assert response.status_code == 200
-    body = response.content.decode()
+    assert response.json()["ok"] is False
+    body = json.dumps(response.json(), ensure_ascii=False)  # the messages travel in form_errors
     assert "Ажлаа хүлээлгэн өгөх — Шууд удирдлага" in body
     assert "Нэвтрэх эрх хаах — Admin" in body
     assert "Ажлаас гарах ярилцлага" not in body  # optional task is not listed
@@ -112,9 +120,10 @@ def test_override_needs_right_and_reason_and_is_logged(
     client: Client, hired: Employee, fired_reason: FiredReason
 ) -> None:
     admin = _login(client, "Admin", "adm1")
-    assert client.post(_url(hired), _data(fired_reason, offboarding_override="")).status_code == 200
+    assert _post(client, hired, _data(fired_reason, offboarding_override="")).json()["ok"] is False
     assert not Event.objects.filter(type="termination").exists()
-    assert client.post(_url(hired), _data(fired_reason, offboarding_override="Яаралтай")).status_code == 204
+    response = _post(client, hired, _data(fired_reason, offboarding_override="Яаралтай"))
+    assert response.status_code == 200 and response.json()["ok"] is True
     assert Event.objects.filter(type="termination").count() == 1
     assert ActivityEntry.objects.filter(employee=hired, by=admin, message__contains="Яаралтай").exists()
     checklist = Checklist.objects.get(employee=hired)
@@ -132,11 +141,22 @@ def test_override_without_right_is_refused(hired: Employee, actor: User, fired_r
     assert not Event.objects.filter(type="termination").exists()
 
 
+def _form_state(client: Client, employee: Employee) -> str:
+    """The event form's state (api/events.py `/form`): its boxes, by HTML name."""
+    response = client.post(
+        f"/api/v1/employees/{employee.pk}/events/termination/form",
+        data=json.dumps({"values": {}, "prev_effective": ""}),
+        content_type="application/json",
+    )
+    assert response.status_code == 200, response.content
+    return response.content.decode()
+
+
 def test_override_field_hidden_without_right(client: Client, hired: Employee) -> None:
     _login(client, "HR", "hr1")
-    assert "offboarding_override" not in client.get(_url(hired)).content.decode()
+    assert "offboarding_override" not in _form_state(client, hired)
     _login(client, "Admin", "adm1")
-    assert "offboarding_override" in client.get(_url(hired)).content.decode()
+    assert "offboarding_override" in _form_state(client, hired)
 
 
 def test_override_keeps_tasks_in_owner_list_then_last_tick_completes(
@@ -145,7 +165,7 @@ def test_override_keeps_tasks_in_owner_list_then_last_tick_completes(
     from checklists.services import owners
 
     admin = _login(client, "Admin", "adm1")
-    assert client.post(_url(hired), _data(fired_reason, offboarding_override="Яаралтай")).status_code == 204
+    assert _post(client, hired, _data(fired_reason, offboarding_override="Яаралтай")).json()["ok"] is True
     assert owners.my_tasks(admin, timezone.localdate())  # admin fallback tasks are still waiting
     checklist = Checklist.objects.get(employee=hired)
     for task in lifecycle.open_required(checklist):
@@ -193,6 +213,7 @@ def test_orphan_task_blocked_message_names_admin(hired: Employee, actor: User, f
 
 def test_invalid_form_does_not_start_checklist(client: Client, hired: Employee, fired_reason: FiredReason) -> None:
     _login(client, "HR", "hr1")
-    response = client.post(_url(hired), {"effective": "", "fired_reason": fired_reason.pk, "note": ""})
+    response = _post(client, hired, {"effective": "", "fired_reason": str(fired_reason.pk), "note": ""})
     assert response.status_code == 200
+    assert response.json()["ok"] is False
     assert not Checklist.objects.exists()

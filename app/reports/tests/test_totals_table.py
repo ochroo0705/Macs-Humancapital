@@ -1,19 +1,14 @@
 """Footer totals on the table: the aggregates run over every filtered row, and show on the screen, print and Excel."""
 
-import io
 import re
-from collections.abc import Callable
 from decimal import Decimal
 from types import SimpleNamespace
 from typing import Any
 from urllib.parse import urlencode
 
-import openpyxl
 import pytest
 from accounts.models import User
 from django.http import QueryDict
-from django.test import Client
-from django.urls import reverse
 
 from reports.filters import Filters, parse_filters
 from reports.registry import REPORTS
@@ -140,54 +135,6 @@ def test_salary_total_shows_for_a_user_with_the_permission(totals_report: Report
 # ---- the page, print and Excel ----
 
 
-def test_screen_has_a_tfoot_with_the_formatted_total(
-    client: Client, login_as: Callable[..., User], totals_report: Report
-) -> None:
-    login_as(client, "Accountant")
-    page = client.get(PAGE, {"cols": ["name", "pay"], "totals": "pay:sum"}).content.decode()
-    footer = FOOTER.search(page)
-    assert footer is not None
-    assert f"{sum(n * 1000 for n in range(1, ROWS + 1)):,}₮" in footer.group(0)
-    assert "font-semibold" in footer.group(0)
-
-
-def test_screen_footer_covers_rows_on_the_first_batch_page(
-    client: Client, login_as: Callable[..., User], totals_report: Report
-) -> None:
-    login_as(client, "Accountant")
-    page = client.get(PAGE, {"cols": ["name", "score"], "totals": "score:sum"}).content.decode()
-    footer = FOOTER.search(page)
-    assert footer is not None
-    assert str(sum(range(1, ROWS + 1))) in footer.group(0)  # 2850, though only 60 rows are on the page
-    assert "Ажилтан 61" not in page
-
-
-def test_print_has_a_tfoot_with_the_total(client: Client, login_as: Callable[..., User], totals_report: Report) -> None:
-    login_as(client, "Accountant")
-    url = reverse("reports:print", args=[KEY])
-    page = client.get(url, {"cols": ["name", "score"], "totals": "score:sum"}).content.decode()
-    footer = FOOTER.search(page)
-    assert footer is not None
-    assert str(sum(range(1, ROWS + 1))) in footer.group(0)
-
-
-def test_excel_footer_is_numeric_bold_and_above_the_count(
-    client: Client, login_as: Callable[..., User], totals_report: Report
-) -> None:
-    login_as(client, "Accountant")
-    url = reverse("reports:excel", args=[KEY])
-    response = client.get(url, {"rules": SCORE_RULE, "cols": ["name", "score"], "totals": "score:sum"})
-    sheet = openpyxl.load_workbook(io.BytesIO(response.content)).active
-    assert sheet is not None
-    footer_row = 4 + 25 + 1  # headers on row 4, 25 data rows, then the footer
-    assert sheet.cell(row=footer_row, column=1).value == "Дүн"
-    total = sheet.cell(row=footer_row, column=2)
-    assert total.value == sum(range(51, 76))
-    assert isinstance(total.value, int)
-    assert total.font.bold
-    assert sheet.cell(row=footer_row + 1, column=1).value == "Нийт: 25"
-
-
 # ---- fix round 1: groups, batches, empty tables, duplicates, huge averages ----
 
 
@@ -198,55 +145,6 @@ def test_grouped_table_has_one_footer_after_all_groups(totals_report: Report, ac
     assert len(table.groups) == 25  # one group per filtered person
     assert table.footer is not None
     assert _values(table) == ["Дүн", sum(range(51, 76))]  # a single footer list, not one per group
-
-
-def test_excel_grouped_footer_sits_after_the_group_rows_and_above_the_count(
-    client: Client, login_as: Callable[..., User], totals_report: Report
-) -> None:
-    login_as(client, "Accountant")
-    url = reverse("reports:excel", args=[KEY])
-    response = client.get(url, {"rules": SCORE_RULE, "cols": ["name", "score"], "totals": "score:sum", "group": "name"})
-    sheet = openpyxl.load_workbook(io.BytesIO(response.content)).active
-    assert sheet is not None
-    assert str(sheet.cell(row=5, column=1).value).endswith(" · 1")  # first group heading after the headers
-    last_data_row = 5 + 25 * 2 - 1  # 25 groups, each a heading row and a data row
-    assert sheet.cell(row=last_data_row, column=1).value == "Ажилтан 75"
-    footer_row = last_data_row + 1
-    assert sheet.cell(row=footer_row, column=1).value == "Дүн"
-    assert sheet.cell(row=footer_row, column=2).value == sum(range(51, 76))
-    assert sheet.cell(row=footer_row + 1, column=1).value == "Нийт: 25"
-
-
-def test_batch_fragment_has_no_footer(client: Client, login_as: Callable[..., User], totals_report: Report) -> None:
-    login_as(client, "Accountant")
-    params: dict[str, Any] = {"cols": ["name", "score"], "totals": "score:sum", "offset": 60}
-    fragment = client.get(PAGE, params, headers={"HX-Request": "true"}).content.decode()
-    assert "Ажилтан 61" in fragment  # rows only: the second batch
-    assert "<tfoot>" not in fragment
-
-
-def test_empty_table_has_no_footer(
-    totals_report: Report, accountant_user: User, client: Client, login_as: Callable[..., User]
-) -> None:
-    empty = build_table(
-        totals_report,
-        accountant_user,
-        _filters(
-            rules='{"op":"and","items":[{"c":"score","o":"gt","v":"1000"}]}', cols="name,score", totals="score:sum"
-        ),
-    )
-    assert empty.count == 0
-    assert empty.footer is None
-    login_as(client, "Accountant")
-    page = client.get(
-        PAGE,
-        {
-            "cols": ["name", "score"],
-            "totals": "score:sum",
-            "rules": '{"op":"and","items":[{"c":"score","o":"gt","v":"1000"}]}',
-        },
-    ).content.decode()
-    assert "<tfoot>" not in page
 
 
 def test_duplicate_column_in_totals_keeps_the_first_aggregate(totals_report: Report, accountant_user: User) -> None:

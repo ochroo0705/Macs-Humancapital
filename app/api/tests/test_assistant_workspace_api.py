@@ -14,7 +14,7 @@ from urllib.parse import unquote
 
 import pytest
 from accounts.models import User
-from assistant import sqlanswer, ws_actions, ws_gate, ws_run, ws_service, ws_text, ws_views
+from assistant import sqlanswer, ws_actions, ws_gate, ws_run, ws_service, ws_text
 from assistant.models import HelpQuestion, Outcome, SavedTable, WorkspaceMessage, WorkspaceTab, WorkspaceVersion
 from assistant.ws_actions import EMPTY_TITLE_TEXT
 from assistant.ws_chart import CHART_MAX_ROWS, KINDS, ChartSpec, chart_spec_to_json
@@ -1159,7 +1159,7 @@ def test_tab_excel_returns_a_workbook_with_header_and_rows(
     response = client.get(_outs("ws", tab.pk)["excel"])
 
     assert response.status_code == 200
-    assert response["Content-Type"] == ws_views.XLSX_TYPE
+    assert response["Content-Type"] == ws_gate.XLSX_TYPE
     assert _no_store(response)
     rows = [list(row) for row in load_workbook(io.BytesIO(response.content)).active.iter_rows(values_only=True)]
     assert rows[0] == EXPORT_HEADERS

@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from accounts.models import User
-from django.urls import Resolver404, resolve
+from config.spa_match import match_spa_path
 
 from employees import palette
 from employees.palette import Action, OrderHit, PersonHit, Recent, Screen
@@ -34,14 +34,11 @@ class PaletteAnswer:
 
 def page_pk(from_path: str) -> int | None:
     """The pk of the employee record the palette was opened on, from the page path the browser sends. Only the
-    employee detail page counts (matched by the resolver, not by the text); anything else is None."""
+    employee detail page counts (matched by the React path table, config/spa_match.py); anything else is None."""
     if not from_path or len(from_path) > palette.FROM_LIMIT:
         return None
-    try:
-        match = resolve(from_path)
-    except Resolver404:
-        return None
-    if match.app_name != "employees" or match.url_name != "detail":
+    match = match_spa_path(from_path)
+    if match is None or match.app != "employees" or match.name != "detail":
         return None
     pk = match.kwargs.get("pk")
     return pk if isinstance(pk, int) else None

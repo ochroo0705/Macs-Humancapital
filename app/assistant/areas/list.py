@@ -1,8 +1,8 @@
 """Help entries for the Lists screen «Жагсаалтууд» (inventory rows 61-63 of docs/assistant-coverage-inventory.md).
 
-Every list page and «Утгын холбоо» need lists.manage_lists (`lists.views`, the same check as the top bar's «Тохиргоо»
-group). The names of the lists are `lists.registry.LISTS`; they are the words of the entry that adds, edits and
-deletes an entry.
+Every list page and «Утгын холбоо» need lists.manage_lists (the React Lists pages, the same check as the top bar's
+«Тохиргоо» group). The names of the lists are `lists.registry.LISTS`; they are the words of the entry that adds,
+edits and deletes an entry.
 """
 
 from datetime import date

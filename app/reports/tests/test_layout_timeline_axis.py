@@ -1,14 +1,11 @@
 """The timeline axis: month, quarter and year ticks by the axis length, and the today line."""
 
 from collections.abc import Callable
-from datetime import date, timedelta
+from datetime import date
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from accounts.models import User
-from django.test import Client
-from django.utils import timezone
 
 from reports import layouts as layouts_mod
 from reports.filters import Filters
@@ -130,33 +127,3 @@ def use_rows(monkeypatch: pytest.MonkeyPatch) -> Callable[[list[Any]], None]:
     return _use
 
 
-@pytest.mark.django_db
-def test_page_draws_the_today_line_once_per_bar_and_once_in_the_tick_row(
-    client: Client, login_as: Callable[..., User], use_rows: Callable[[list[Any]], None]
-) -> None:
-    today = timezone.localdate()
-    rows = [
-        _row(f"Ажилтан {n:02d}", start=today - timedelta(days=10 + n), end=today + timedelta(days=10 + n))
-        for n in range(3)
-    ]  # three bars, all on an axis that holds today
-    use_rows(rows)
-    login_as(client, "HR")
-    # lyear=all: the rows are around today and may cross a year end, which the default window would clip
-    page = client.get(PAGE, {"layout": "timeline", "lby": "start", "lby2": "end", "lyear": "all"}).content.decode()
-    assert page.count("data-bar") == 3
-    assert page.count("data-today") == 4  # one per bar, one in the tick row
-
-
-@pytest.mark.django_db
-def test_page_shows_the_tick_labels_and_no_today_line_when_today_is_off_the_axis(
-    client: Client, login_as: Callable[..., User], use_rows: Callable[[list[Any]], None]
-) -> None:
-    use_rows([_row("Ажилтан 01", start=date(2020, 1, 10), end=date(2020, 4, 20))])
-    login_as(client, "HR")
-    # lyear=all: the old 5-year axis from the first start (the default is this year's window, see
-    # test_layout_timeline_default_year.py)
-    page = client.get(PAGE, {"layout": "timeline", "lby": "start", "lby2": "end", "lyear": "all"}).content.decode()
-    assert "2020-02" in page
-    assert "2020-03" in page
-    assert "2020-04" in page
-    assert "data-today" not in page

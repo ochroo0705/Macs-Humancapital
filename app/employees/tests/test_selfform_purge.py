@@ -6,12 +6,9 @@ from datetime import date, datetime, timedelta
 from typing import Any
 
 import pytest
-import segno
 from accounts.models import SystemLogEntry, User
-from django.contrib.auth.models import Group
 from django.forms.models import model_to_dict
 from django.test import Client
-from django.urls import reverse
 from django.utils import timezone
 
 from employees import daily_sync
@@ -180,21 +177,6 @@ def test_purged_row_is_not_fillable(actor: User) -> None:
     assert purge_old(_today()) == 1
     inv.refresh_from_db()
     assert not is_fillable(inv)
-
-
-def test_extend_button_is_absent_on_show_page_of_purged_row(client: Client, actor: User) -> None:
-    hr = User.objects.create_user("hr_purged_show", password=PASSWORD)  # noqa: S106
-    hr.groups.add(Group.objects.get(name="HR"))
-    client.force_login(hr)
-    inv = _invitation(actor, status=SelfFormStatus.OPEN, expires_at=_ago(31))
-    assert purge_old(_today()) == 1
-
-    response = client.get(reverse("employees:selfform_show", args=[inv.pk]))
-
-    content = response.content.decode()
-    assert response.status_code == 200
-    assert "Хариулт устгагдсан" in content
-    assert reverse("employees:selfform_extend", args=[inv.pk]) not in content
 
 
 def test_abandoned_draft_cleared_after_expiry_plus_retention(actor: User) -> None:
@@ -370,19 +352,3 @@ def test_admin_help_says_placeholder_when_notice_is_blank() -> None:
     assert "баталгаажуул" in form.fields["selfform_notice"].help_text.lower()
 
 
-def test_link_page_survives_qr_data_overflow(client: Client, monkeypatch: pytest.MonkeyPatch, actor: User) -> None:
-    hr = User.objects.create_user("hr_overflow", password=PASSWORD)  # noqa: S106
-    hr.groups.add(Group.objects.get(name="HR"))
-    client.force_login(hr)
-    inv = _invitation(actor, status=SelfFormStatus.OPEN, expires_at=_ahead(2))
-
-    def too_long(url: str) -> str:
-        raise segno.DataOverflowError("too long for a QR code")
-
-    monkeypatch.setattr(service, "qr_svg", too_long)
-
-    response = client.get(reverse("employees:selfform_show", args=[inv.pk]))
-
-    assert response.status_code == 200
-    assert response.context["qr"] is None
-    assert f"/apply/{inv.token}/" in response.content.decode()

@@ -56,7 +56,7 @@ def test_qualification_type_in_use_cannot_be_removed(admin_client: Client, hired
         employee=hired, qualification_type=qtype, org_name="Их сургууль", start_year=2010, end_year=2014
     )
     assert usage_count(m.QualificationType, qtype.pk) == 1
-    admin_client.post(f"/lists/qualification_type/{qtype.pk}/delete/")
+    admin_client.post(f"/api/v1/lists/qualification_type/{qtype.pk}/delete")
     assert m.QualificationType.objects.filter(pk=qtype.pk).exists()
 
 

@@ -10,10 +10,7 @@ from typing import Any
 import pytest
 from django.contrib.auth.models import Group, Permission
 from django.test import Client, RequestFactory
-from django.urls import reverse
 from employees.daily_sync import run_daily_sync
-from employees.models import HrOrder, StaffImportDraft
-from employees.services import orders
 from employees.staff_import.run import run_import
 from employees.tests.conftest import actor, hired, job_values  # noqa: F401 (fixtures)
 from employees.tests.test_staff_import_run import make_draft, person
@@ -53,7 +50,7 @@ def _remove_export_switch() -> None:
 def test_report_excel_is_logged_with_title_and_row_count(client: Client, hired: Any) -> None:
     user = _login(client, "HR", "hr_export")
 
-    assert client.get("/reports/staff-list/excel/?cols=code").status_code == 200
+    assert client.get("/api/v1/reports/staff-list/excel?cols=code").status_code == 200
 
     [row] = _rows("export_report")
     assert row.category == "export" and row.actor == user
@@ -64,7 +61,7 @@ def test_refused_excel_download_is_not_logged(client: Client, hired: Any) -> Non
     _remove_export_switch()
     _login(client, "HR", "hr_no_export")
 
-    assert client.get("/reports/staff-list/excel/").status_code == 403
+    assert client.get("/api/v1/reports/staff-list/excel").status_code == 403
 
     assert _rows("export_report") == []
 
@@ -72,42 +69,11 @@ def test_refused_excel_download_is_not_logged(client: Client, hired: Any) -> Non
 def test_print_page_is_logged_with_a_readable_filter_label(client: Client, hired: Any) -> None:
     _login(client, "HR", "hr_print")
 
-    assert client.get("/reports/staff-list/print/?state=working").status_code == 200
+    assert client.get("/api/v1/reports/staff-list/print?state=working").status_code == 200
 
     [row] = _rows("print_page")
     assert row.category == "export"
     assert "Ажиллаж байгаа" in row.message and "state=" not in row.message
-
-
-def test_order_download_names_order_number_and_employee_code(client: Client, hired: Any, actor: User) -> None:
-    _login(client, "HR", "hr_orders")
-    order = orders.register(
-        HrOrder.objects.get(employee=hired, is_hire=True),
-        number="А/12",
-        date=date(2026, 1, 5),
-        summary="",
-        issued_by="",
-        by=actor,
-    )
-
-    assert client.get(f"/employees/{hired.pk}/order/{order.pk}/document/").status_code == 200
-
-    [row] = _rows("download_order")
-    assert "А/12" in row.message and hired.code in row.message
-    assert hired.family_name not in row.message and hired.given_name not in row.message
-
-
-def test_rejected_rows_download_is_logged_with_its_count(client: Client) -> None:
-    user = _login(client, "HR", "hr_rejected")
-    draft = StaffImportDraft.objects.create(
-        created_by=user, filename="a.xlsx", data=b"", state="imported", rejected_file=b"rows", rejected_count=2
-    )
-
-    assert client.get(reverse("employees:import_rejected", args=[draft.pk])).status_code == 200
-
-    [row] = _rows("staff_import_rejected_download")
-    assert row.category == "export" and "2 мөр" in row.message
-    assert _rows("staff_import_download") == []  # the blank template's code is for the template only
 
 
 def test_staff_import_is_logged_once_with_counts_and_importer() -> None:
@@ -145,7 +111,7 @@ def test_export_logging_failure_does_not_block_download(
 
     monkeypatch.setattr(SystemLogEntry.objects, "create", boom)
 
-    assert client.get("/reports/staff-list/excel/?cols=code").status_code == 200
+    assert client.get("/api/v1/reports/staff-list/excel?cols=code").status_code == 200
 
 
 def test_record_export_writes_label_and_count_and_never_raises(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -168,8 +134,8 @@ def test_record_export_writes_label_and_count_and_never_raises(monkeypatch: pyte
 def test_employee_filter_is_not_written_to_the_log(client: Client, hired: Any) -> None:
     _login(client, "HR", "hr_person_filter")
 
-    assert client.get(f"/reports/history/print/?employee={hired.pk}").status_code == 200
-    assert client.get(f"/reports/history/excel/?employee={hired.pk}").status_code == 200
+    assert client.get(f"/api/v1/reports/history/print?employee={hired.pk}").status_code == 200
+    assert client.get(f"/api/v1/reports/history/excel?employee={hired.pk}").status_code == 200
 
     rows = _rows("print_page") + _rows("export_report")
     assert len(rows) == 2

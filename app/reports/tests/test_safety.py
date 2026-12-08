@@ -1,5 +1,4 @@
 import re
-from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -7,7 +6,6 @@ from typing import Any
 import pytest
 from accounts.models import User
 from django.db import connection
-from django.test import Client
 from employees.models import Employee
 from macs.models import Branch, FactoryAccidentRow, InfoRow
 
@@ -291,29 +289,6 @@ def test_registered_with_the_agreed_shape(key: str) -> None:
     assert "Осол, хордлогын бүртгэлийг хуучин програмаас харуулна" in report.note(Filters())
 
 
-@pytest.mark.parametrize("key", ["accidents", "poisoning"])
-def test_pages_open_for_hr_and_refuse_accountant_and_employee(
-    client: Client, login_as: Callable[..., User], key: str
-) -> None:
-    login_as(client, "Employee", "emp")
-    assert client.get(f"/reports/{key}/").status_code == 403
-    login_as(client, "Accountant", "acc")
-    assert client.get(f"/reports/{key}/").status_code == 403
-    login_as(client, "HR", "hr")
-    for suffix in ("", "print/", "excel/"):
-        assert client.get(f"/reports/{key}/{suffix}").status_code == 200
-
-
-def test_page_shows_title_and_lines(client: Client, login_as: Callable[..., User]) -> None:
-    login_as(client, "HR", "hr")
-    page = client.get("/reports/accidents/").content.decode()
-    assert "Үйлдвэрийн ослын тайлан" in page
-    assert "Ажилтны дундаж тоо" in page
-    page = client.get("/reports/poisoning/").content.decode()
-    assert "Хурц хордлогын тайлан" in page
-    assert "Хурц хордлого гарсан тоо" in page
-
-
 @pytest.mark.parametrize("report", [ACCIDENTS, POISONING])
 def test_query_count_does_not_grow_with_rows(
     hr_user: User, actor: User, job_values: dict[str, Any], hired: Employee, report: Any
@@ -339,10 +314,3 @@ def test_birth_date_after_the_accident_is_in_no_age_band(
     assert (values[27], values[28], values[29]) == (0, 0, 0)
 
 
-def test_statistic_reports_show_no_total_line(client: Client, login_as: Callable[..., User]) -> None:
-    """The rows are numbered statistic lines, so «Нийт: N» (the line count) means nothing: screen, print, Excel."""
-    login_as(client, "HR", "hr")
-    for key in ("accidents", "poisoning"):
-        assert "Нийт:" not in client.get(f"/reports/{key}/").content.decode()
-        assert "Нийт:" not in client.get(f"/reports/{key}/print/").content.decode()
-    assert not ACCIDENTS.shows_count and not POISONING.shows_count

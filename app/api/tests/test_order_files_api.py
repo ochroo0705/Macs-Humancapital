@@ -17,7 +17,6 @@ from django.contrib.auth.models import Group
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
-from django.urls import reverse
 from django.utils import timezone
 from employees.models import Employee, HrOrder, OrderAttachment, OrderSigning, OrderState
 from employees.services import history, macs_writes, order_docs, order_signing, orders
@@ -175,24 +174,6 @@ def test_anonymous_file_routes_answer_401(hired: Employee) -> None:
     for response in responses:
         assert response.status_code == 401
         assert response.json() == NOT_LOGGED_IN
-
-
-def test_file_returns_same_bytes_and_headers_as_django_view(
-    hired: Employee, accountant: User, order_root: Path
-) -> None:
-    order = _with_scan(_hire_order(hired))
-    client = _client(accountant)
-
-    api = client.get(_url(hired, order, "file"))
-    django = client.get(reverse("employees:order_file", args=[hired.pk, order.pk]))
-
-    assert api.status_code == django.status_code == 200
-    assert _body(api) == _body(django) == PDF
-    for header in ("Content-Type", "Content-Disposition", "Cache-Control", "X-Content-Type-Options"):
-        assert api[header] == django[header]
-    assert api["Content-Disposition"] == f'inline; filename="order-{order.pk}.pdf"'
-    assert api["Cache-Control"] == "private, no-store"
-    assert api["X-Content-Type-Options"] == "nosniff"
 
 
 def test_file_logs_export_with_prefix(hired: Employee, accountant: User, order_root: Path, exports: list) -> None:

@@ -5,10 +5,10 @@ import pytest
 from accounts import roles
 from accounts.models import AccessScope, User
 from django.contrib.auth.models import Group
-from employees.tests.helpers import next_order_number
 from employees.models import Employee
 from employees.services import history, macs_writes
 from employees.tests.conftest import _no_offboarding_templates, hire_values  # noqa: F401 (autouse)
+from employees.tests.helpers import next_order_number
 from macs.models import Branch
 
 from assistant.people import PEOPLE_SHOWN, match_people

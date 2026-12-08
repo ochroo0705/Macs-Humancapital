@@ -7,16 +7,12 @@ from datetime import date
 from typing import Any
 
 import pytest
-from accounts import roles
 from accounts.models import AccessScope, User
 from django.contrib.auth.models import Group
 from django.core.exceptions import ValidationError
-from django.test import Client
-from django.urls import reverse
 from macs.models import Branch
 from openpyxl import Workbook
 
-from employees.tests.helpers import next_order_number
 from employees.forms import EmployeeForm
 from employees.models import Employee, StaffImportDraft
 from employees.services import history
@@ -24,6 +20,7 @@ from employees.staff_import import plan
 from employees.staff_import.matching import auto_match
 from employees.staff_import.plan import OUT_OF_SCOPE
 from employees.staff_import.run import run_import
+from employees.tests.helpers import next_order_number
 
 from .conftest import hire_values
 from .helpers import make_branch
@@ -93,7 +90,9 @@ def scoped_user(name: str, *branches: Branch, role: str | None = None) -> User:
 
 def hired_at(branch: Branch, register_no: str, actor: User, job: dict[str, Any]) -> Employee:
     values = {**hire_values(register_no), "family_name": "Гантулга", "given_name": "Болд"}
-    employee = history.hire(values, {}, start=date(2026, 1, 5), job=dict(job), salary=None, by=actor, order_number=next_order_number())
+    employee = history.hire(
+        values, {}, start=date(2026, 1, 5), job=dict(job), salary=None, by=actor, order_number=next_order_number()
+    )
     Employee.objects.filter(pk=employee.pk).update(branch_id=branch.pk)
     return Employee.objects.get(pk=employee.pk)
 
@@ -150,19 +149,6 @@ def test_run_creates_no_person_outside_the_hirers_branches() -> None:
     assert (draft.created_count, draft.rejected_count) == (1, 1)
     assert not Employee.objects.filter(given_name="Сэрэн").exists()
     assert Employee.objects.get(given_name="Дорж").branch_id == north.pk
-
-
-def test_import_map_lists_only_the_hirers_branches(client: Client) -> None:
-    north = make_branch("Хойд")
-    make_branch("Өмнөд")
-    hirer = scoped_user("hr_north", north, role=roles.HR)
-    draft = make_draft([person(north.name)], created_by=hirer)
-    client.force_login(hirer)
-
-    response = client.get(reverse("employees:import_map", args=[draft.pk]))
-
-    assert response.status_code == 200
-    assert response.context["branches"] == ["Хойд"]
 
 
 def test_edit_form_lists_the_hirers_branches_and_the_employees_current_one(

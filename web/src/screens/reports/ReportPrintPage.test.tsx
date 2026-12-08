@@ -337,18 +337,13 @@ describe("ReportPrintPage", () => {
     expect(cells.map((td) => td.textContent)).toEqual(["—", ""]);
   });
 
-  it("the colour classes match print.html, each with its hex fallback before the oklch value", () => {
-    const printHtml = readFileSync(resolve(process.cwd(), "../app/reports/templates/reports/print.html"), "utf8");
+  it("the colour classes each have a hex fallback before the oklch value in reportPrint.css", () => {
     const css = readFileSync(resolve(process.cwd(), "src/screens/reports/reportPrint.css"), "utf8");
     const classes = ["bg-red-50", "text-red-700", "bg-amber-50", "text-amber-800", "bg-green-50", "text-green-700", "bg-blue-50", "text-blue-700", "bg-slate-100", "text-slate-600"];
-    const norm = (text: string) => text.replace(/\s+/g, " ").trim();
 
     for (const name of classes) {
-      const fromDjango = new RegExp(`\.${name} \{([^}]*)\}`).exec(printHtml);
       const fromReact = new RegExp(`\.report-print \.${name} \{([^}]*)\}`).exec(css);
-      expect(fromDjango, `print.html ${name}`).not.toBeNull();
       expect(fromReact, `reportPrint.css ${name}`).not.toBeNull();
-      expect(norm(fromReact![1]), name).toBe(norm(fromDjango![1]));
       const block = fromReact![1];
       if (block.includes("oklch(")) {
         expect(block.indexOf("#"), `${name} hex fallback first`).toBeGreaterThanOrEqual(0);

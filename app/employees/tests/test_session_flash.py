@@ -7,7 +7,6 @@ from django.test import RequestFactory
 from macs.models import Command
 
 from employees.models import Employee, HrOrder
-from employees.services import session_flash
 from employees.services.session_flash import ONE_TIME_LOGIN_KEY, ORDER_WARNING_KEY, remember_warning
 
 pytestmark = pytest.mark.django_db
@@ -37,11 +36,3 @@ def test_remember_warning_sets_key_on_macs_clash(hired: Employee) -> None:
     remember_warning(request, HrOrder(number="А/99", date=DAY))
 
     assert request.session[ORDER_WARNING_KEY] == "MACS-д 2026 онд ийм дугаартай тушаал байна."
-
-
-def test_views_module_still_exposes_the_names() -> None:
-    from employees import views
-
-    assert views.ORDER_WARNING_KEY is session_flash.ORDER_WARNING_KEY
-    assert views.ONE_TIME_LOGIN_KEY is session_flash.ONE_TIME_LOGIN_KEY
-    assert views._remember_warning is session_flash.remember_warning

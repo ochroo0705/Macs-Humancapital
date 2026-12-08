@@ -5,15 +5,13 @@ from typing import Any
 
 import pytest
 from accounts.models import User
-from django.test import Client
 
-from employees.tests.helpers import next_order_number
 from employees.forms import OrderFieldsForm
 from employees.models import CompanySettings, HrOrder
 from employees.services import history, orders
+from employees.tests.helpers import next_order_number
 
 from .conftest import hire_values
-from .test_views import login_as
 
 pytestmark = pytest.mark.django_db
 
@@ -46,19 +44,19 @@ def test_director_name_fits_issued_by() -> None:
 
 def test_register_blank_issued_by_takes_director(actor: User, job_values: dict[str, Any]) -> None:
     _company(director="Б. Батболд")
-    employee = history.hire(hire_values(), {}, start=date(2026, 1, 5), job=job_values, salary=None, by=actor, order_number=next_order_number())
+    employee = history.hire(
+        hire_values(),
+        {},
+        start=date(2026, 1, 5),
+        job=job_values,
+        salary=None,
+        by=actor,
+        order_number=next_order_number(),
+    )
     order = HrOrder.objects.get(employee=employee)
     orders.register(order, number="Т-1", date=date(2026, 1, 5), summary="", issued_by="", by=actor)
     order.refresh_from_db()
     assert order.issued_by == "Б. Батболд"
-
-
-def test_print_shows_company_name(client: Client) -> None:
-    _company(name="Жишээ-1 ХХК")
-    login_as(client, "HR", "hr_company")
-    response = client.get("/employees/orders/print/")
-    assert response.status_code == 200
-    assert "Жишээ-1 ХХК" in response.content.decode()
 
 
 def test_str_names_the_company_when_set() -> None:

@@ -12,13 +12,13 @@ from django.http import QueryDict
 from sqlcore.catalogue import Catalogue, Column, View
 
 from assistant import sqlanswer, ws_outputs, ws_text
-from assistant.tests import test_ws_views_table as table_tests
-from assistant.tests.test_ws_views_table import FakeHost
+from assistant.tests import ws_table_fixtures as table_tests
+from assistant.tests.ws_table_fixtures import FakeHost
 from assistant.ws_query import TableQuery
 from assistant.ws_run import RunResult
 from assistant.ws_sql import Filter, Spec
 
-# The fake host and the tab helper are the table tests' own (test_ws_export.py uses them the same way). Aliased, not
+# The fake host and the tab helper are the table fixtures' own (test_ws_export.py uses them the same way). Aliased, not
 # imported by name, so the test arguments do not shadow an import.
 host = table_tests.host
 _tab = table_tests._tab

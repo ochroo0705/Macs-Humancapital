@@ -13,7 +13,6 @@ from urllib.parse import parse_qs, urlsplit
 
 from accounts.models import User
 from config import paths
-from django.urls import Resolver404, resolve
 from django.utils import timezone
 
 from employees import palette
@@ -75,43 +74,45 @@ def _query_int(query: dict[str, list[str]], name: str) -> int | None:
         return None
 
 
+POPUP_KEYS = ("order_detail", "event", "slot_add", "leave_add", "leave_request", "vacancy_add")
+
+
+def _query_text(query: dict[str, list[str]], name: str) -> str | None:
+    values = query.get(name)
+    return values[0] if values else None
+
+
 def open_target(url: str, modal: bool) -> PaletteOpen:
-    """Where a palette row opens. A page keeps its URL, query included. A pop-up is resolved from its path (the query
-    is read for `year`, and `employee` where the pop-up has none in its path).
-    A modal URL that no table names (or that does not resolve) opens as the page it names."""
+    """Where a palette row opens. A page keeps its URL, query included. A pop-up is a `paths.popup(key, ...)` address:
+    its `popup` query names the key, and the other query values are the pop-up's parameters (`employee`, `order`,
+    `event_type`, `year`). A modal URL that names no pop-up opens as the page it names."""
     page = PaletteOpen("page", url, None, None, None, None, None)
     if not modal:
         return page
     parts = urlsplit(url)
-    try:
-        match = resolve(parts.path)
-    except Resolver404:
-        return page
     query = parse_qs(parts.query)
-    name = match.view_name
-    if name == "employees:order_detail":
-        return PaletteOpen(
-            "popup", parts.path, "order_detail", match.kwargs["pk"], match.kwargs["order_id"], None, None
-        )
-    if name == "employees:event":
-        return PaletteOpen("popup", parts.path, "event", match.kwargs["pk"], None, match.kwargs["type"], None)
-    if name == "employees:slot_add":
-        employee = _query_int(query, "employee")
+    key = _query_text(query, "popup")
+    if key not in POPUP_KEYS:
+        return page
+    employee = _query_int(query, "employee")
+    if key == "order_detail":
+        return PaletteOpen("popup", parts.path, "order_detail", employee, _query_int(query, "order"), None, None)
+    if key == "event":
+        return PaletteOpen("popup", parts.path, "event", employee, None, _query_text(query, "event_type"), None)
+    if key == "slot_add":
         # The slot form starts with the year of ?year= when it is a valid year, else the current year (as slot_add
         # does), so a real row always carries a number.
-        year = slot_page.year_param((query.get("year") or [None])[0], timezone.localdate().year)
+        year = slot_page.year_param(_query_text(query, "year"), timezone.localdate().year)
         return PaletteOpen("popup", parts.path, "slot_add", employee, None, None, year)
-    if name == "leave:add":
+    if key == "leave_add":
         # The leave add pop-up opens with the employee of ?employee= preselected (None: an empty box). Its visibility
         # rule (which employees the user may pick) is decided by the leave options API, not here.
-        return PaletteOpen("popup", parts.path, "leave_add", _query_int(query, "employee"), None, None, None)
-    if name == "leave:request_new":
+        return PaletteOpen("popup", parts.path, "leave_add", employee, None, None, None)
+    if key == "leave_request":
         # The leave request pop-up is for the signed-in person's own record, so it carries no employee.
         return PaletteOpen("popup", parts.path, "leave_request", None, None, None, None)
-    if name == "recruitment:vacancy_add":
-        # The vacancy add pop-up starts empty; the palette's manager gate (employees.palette) decides who gets the row.
-        return PaletteOpen("popup", parts.path, "vacancy_add", None, None, None, None)
-    return page
+    # The vacancy add pop-up starts empty; the palette's manager gate (employees.palette) decides who gets the row.
+    return PaletteOpen("popup", parts.path, "vacancy_add", None, None, None, None)
 
 
 def _pieces(text: str, words: list[str]) -> list[PalettePiece]:

@@ -6,7 +6,7 @@ from accounts.models import User
 from django.contrib.auth.models import Group, Permission
 from django.core.cache import cache
 
-from assistant import sqlanswer, ws_gate, ws_views
+from assistant import sqlanswer, ws_gate
 
 
 @pytest.fixture(autouse=True)
@@ -32,20 +32,20 @@ def test_permission_is_named_in_mongolian(db: None) -> None:
 
 @pytest.mark.parametrize("group", [roles.ADMIN, roles.HR, roles.ACCOUNTANT])
 def test_roles_that_had_the_workspace_keep_it(db: None, group: str) -> None:
-    assert ws_views.can_use_workspace(_user(f"ws_{group}", group)) is True
+    assert ws_gate.can_use_workspace(_user(f"ws_{group}", group)) is True
 
 
 @pytest.mark.parametrize("group", [roles.EMPLOYEE, roles.AUDITOR])
 def test_employee_and_auditor_do_not_have_it_by_default(db: None, group: str) -> None:
-    assert ws_views.can_use_workspace(_user(f"ws_{group}", group)) is False
+    assert ws_gate.can_use_workspace(_user(f"ws_{group}", group)) is False
 
 
 def test_ticking_the_permission_on_the_role_opens_it(db: None) -> None:
     user = _user("ws_employee_ticked", roles.EMPLOYEE)
-    assert ws_views.can_use_workspace(user) is False
+    assert ws_gate.can_use_workspace(user) is False
     Group.objects.get(name=roles.EMPLOYEE).permissions.add(
         Permission.objects.get(codename="use_assistant", content_type__app_label="assistant")
     )
     cache.clear()  # the answer is kept for a minute per user
-    assert ws_views.can_use_workspace(User.objects.get(pk=user.pk)) is True
+    assert ws_gate.can_use_workspace(User.objects.get(pk=user.pk)) is True
 

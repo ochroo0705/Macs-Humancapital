@@ -3,11 +3,10 @@
 from typing import Any
 
 import pytest
-from django.urls import reverse
 
 
-def test_login_page_has_the_security_headers(client: Any) -> None:
-    response = client.get(reverse("login"))
+def test_api_response_has_the_security_headers(client: Any) -> None:
+    response = client.get("/api/v1/auth/csrf")
 
     policy = response["Content-Security-Policy"]
     assert "default-src 'self'" in policy
@@ -21,17 +20,15 @@ def test_login_page_has_the_security_headers(client: Any) -> None:
     assert "camera=()" in response["Permissions-Policy"]
 
 
-def test_redirects_and_errors_carry_the_headers_too(client: Any) -> None:
-    redirect = client.get("/")
+def test_errors_carry_the_headers_too(client: Any) -> None:
     missing = client.get("/no-such-page-anywhere/")
 
-    assert redirect.status_code == 302
-    assert "Content-Security-Policy" in redirect
+    assert missing.status_code == 404
     assert "Content-Security-Policy" in missing
 
 
 def test_policy_allows_no_other_site(client: Any) -> None:
-    policy = client.get(reverse("login"))["Content-Security-Policy"]
+    policy = client.get("/api/v1/auth/csrf")["Content-Security-Policy"]
 
     assert "http:" not in policy
     assert "https:" not in policy
@@ -41,7 +38,7 @@ def test_policy_allows_no_other_site(client: Any) -> None:
 def test_report_only_switch_changes_the_header_name(client: Any, settings: Any) -> None:
     settings.CSP_REPORT_ONLY = True
 
-    response = client.get(reverse("login"))
+    response = client.get("/api/v1/auth/csrf")
 
     assert "Content-Security-Policy-Report-Only" in response
     assert "Content-Security-Policy" not in response

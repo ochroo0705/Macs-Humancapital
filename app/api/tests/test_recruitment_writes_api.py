@@ -22,8 +22,8 @@ from pytest_django.fixtures import SettingsWrapper
 from recruitment.models import Candidate, CandidateComment, CandidateEvent, CandidateFile, Stage, Vacancy, VacancyStatus
 from recruitment.services import files, pipeline
 from recruitment.services.convert import NOT_CONVERTIBLE, VACANCY_NOT_OPEN
+from recruitment.services.vacancy_page import NOT_OPEN
 from recruitment.tests.conftest import make_manager, make_vacancy
-from recruitment.views import NOT_OPEN
 
 pytestmark = pytest.mark.django_db
 

@@ -1,7 +1,7 @@
 """Help entries for the logs «Аудит» (inventory rows 58-60 of docs/assistant-coverage-inventory.md).
 
-The employee log needs macs.view_employees (`logs.views.employee_log`); the system log needs accounts.view_audit
-(`logs.views.system_log`). The Excel download of each log needs accounts.export_lists: it is said in the note, not as
+The employee log needs macs.view_employees (the React page /logs/ and its API); the system log needs accounts.view_audit
+(the React page /logs/system/). The Excel download of each log needs accounts.export_lists: it is said in the note, not as
 a label, because that switch can be turned off.
 """
 

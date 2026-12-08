@@ -1,15 +1,12 @@
 """The data gaps report («Дутуу мэдээлэл»): one row per employee with a blank checked staff-list column, and which ones.
 A viewer never has a column named, counted or exported that the staff list would not show them."""
 
-import io
 from typing import Any
 
-import openpyxl
 import pytest
 from accounts.models import User
+from config import paths
 from django.contrib.auth.models import Permission
-from django.test import Client
-from django.urls import reverse
 from employees.models import Employee
 from employees.tests.conftest import named
 from macs.models import AddressRow, Bank, City, ContactRow, ContactType, District, EducationLevel
@@ -90,68 +87,12 @@ def test_text_of_only_spaces_counts_as_blank(hr_user: User, actor: User, job_val
     assert row is not None and row.missing == ("Ажлын утас",)
 
 
-def test_viewer_without_personal_checks_and_names_no_personal_field(
-    accountant_user: User, client: Client, actor: User, job_values: dict[str, Any]
-) -> None:
-    emp = _complete(actor, job_values, register_no="", private_phone="", email="")
-    row = _gap(data_gaps.rows(accountant_user, Filters()), emp)
-    assert row is not None
-    assert row.checked == 9  # the 7 personal columns are not checked for this viewer
-    assert row.missing == ("И-мэйл",)  # the blank personal fields are not named
-
-    _export_for(accountant_user)
-    client.force_login(accountant_user)
-    body = client.get(PAGE).content.decode()
-    assert "Регистрийн дугаар" not in body and "Хувийн утас" not in body
-    printed = client.get(PAGE + "print/").content.decode()
-    assert "Регистрийн дугаар" not in printed and "Хувийн утас" not in printed
-    sheet = openpyxl.load_workbook(io.BytesIO(client.get(PAGE + "excel/").content)).active
-    cells = {str(value) for line in sheet.iter_rows(values_only=True) for value in line if value is not None}
-    assert "Регистрийн дугаар" not in cells and "Хувийн утас" not in cells
-    assert "И-мэйл" in cells  # a checked column is still named
-
-
-def test_viewer_without_salary_never_names_bank_or_account(
-    hr_user: User, client: Client, actor: User, job_values: dict[str, Any]
-) -> None:
-    emp = _complete(actor, job_values, email="", bank=None, account_no="", social_insurance_no="")
-    row = _gap(data_gaps.rows(hr_user, Filters()), emp)
-    assert row is not None and row.missing == ("И-мэйл",)
-    assert "Банк" not in row.missing and "Дансны дугаар" not in row.missing
-    assert row.checked == 13
-    client.force_login(hr_user)
-    body = client.get(PAGE).content.decode()
-    assert "Банк" not in body and "Дансны дугаар" not in body and "НДД-ийн дугаар" not in body
-
-
-def test_page_opens_with_count_selection_and_chart(
-    client: Client, login_hr: User, actor: User, job_values: dict[str, Any]
-) -> None:
-    gap = _complete(actor, job_values, email="")
-    _complete(actor, job_values)
-    page = client.get(PAGE)
-    assert page.status_code == 200
-    body = page.content.decode()
-    assert "Нийт: 1" in body
-    assert 'type="checkbox"' in body
-    assert f'data-person="{gap.pk}"' in body
-    chart = client.get(PAGE, {"layout": "chart", "lby": "department"})
-    assert chart.status_code == 200
-
-
-def test_page_is_refused_without_view_employees(client: Client) -> None:
-    reporter = User.objects.create_user("reporter", password="x-long-pass-123")  # noqa: S106
-    reporter.user_permissions.add(Permission.objects.get(content_type__app_label="reports", codename="view_reports"))
-    client.force_login(reporter)
-    assert client.get(PAGE).status_code == 403
-
-
 def test_name_links_to_the_employee(hr_user: User, actor: User, job_values: dict[str, Any]) -> None:
     emp = _complete(actor, job_values, email="")
     row = _gap(data_gaps.rows(hr_user, Filters()), emp)
     assert row is not None
     href = next(c for c in data_gaps.REPORT.columns if c.key == "name").href
-    assert href is not None and href(row) == reverse("employees:detail", args=[emp.pk])
+    assert href is not None and href(row) == paths.employee(emp.pk)
 
 
 def test_registered_as_a_row_report_with_selection() -> None:

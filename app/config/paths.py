@@ -131,6 +131,16 @@ def checklists_mine() -> str:
     return "/checklists/mine/"
 
 
+def checklists_api() -> str:
+    """The API base of the checklist actions (tick, untick, cancel, start). The Django checklist partials post to it."""
+    return "/api/v1/checklists/"
+
+
+def me_api() -> str:
+    """The API base of the My page actions (the own-request withdrawal). The Django My page posts to it."""
+    return "/api/v1/me/"
+
+
 def apply(token: str) -> str:
     return f"/apply/{token}/"
 
@@ -158,6 +168,38 @@ def password_change() -> str:
 
 def report_excel_api(key: str) -> str:
     return f"/api/v1/reports/{key}/excel"
+
+
+def report_selection_api(key: str, action: str) -> str:
+    """The API address of one selection action (excel, csv, print, copy, checklist) of a report's selected rows."""
+    return f"/api/v1/reports/{key}/selected/{action}"
+
+
+def list_quick_api(slug: str) -> str:
+    """The API address that quick-adds one entry to a list (a form dropdown's «+ нэмэх»)."""
+    return f"/api/v1/lists/{slug}/quick"
+
+
+def leave_balances() -> str:
+    return "/leave/balances/"
+
+
+def leave_holidays() -> str:
+    return "/leave/holidays/"
+
+
+def staff_import() -> str:
+    return "/employees/import/"
+
+
+def orders_print() -> str:
+    return "/employees/orders/print/"
+
+
+# The pop-ups a palette row or an assistant answer can open. The address is the home screen with ?popup=<key> and the
+# pop-up's parameters; palette_rows.open_target reads it back into the same key and parameters.
+def popup(key: str, **params: str) -> str:
+    return with_query("/", [("popup", key), *params.items()])
 
 
 def with_query(path: str, params: dict[str, str] | list[tuple[str, str]]) -> str:

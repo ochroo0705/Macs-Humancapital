@@ -10,7 +10,6 @@ import pytest
 from config import batching
 
 from reports import layouts as layouts_mod
-from reports import views
 from reports.filters import Filters
 from reports.layouts import LayoutSpec
 from reports.services import layout_page
@@ -122,10 +121,6 @@ def test_card_extras_money_is_mnt_text_and_contact_links_keep_href() -> None:
         ("Эхлэх", "2026-11-07", ""),
         ("Цалин", "2,500,000₮", ""),
     ]
-
-
-def test_card_extras_count_matches_the_view() -> None:
-    assert layout_page.CARD_EXTRAS == views.CARD_EXTRAS
 
 
 def test_cards_first_batch_and_next_offset_then_last_batch_has_none() -> None:

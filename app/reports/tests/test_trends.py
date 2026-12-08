@@ -1,18 +1,14 @@
-import json
 import re
-from collections.abc import Callable
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
 
 import pytest
 from accounts.models import User
-from django.test import Client
 from django.utils import timezone
-from employees.tests.helpers import next_order_number
 from employees.models import Employee
 from employees.services import history, macs_writes
-from employees.tests.helpers import record_signed
+from employees.tests.helpers import next_order_number, record_signed
 from macs.models import FiredReason
 
 from reports.filters import Filters
@@ -141,57 +137,10 @@ def test_department_filter_counts_only_that_department(
     ]
 
 
-def test_user_without_view_employees_is_refused(client: Client, login_as: Callable[..., User]) -> None:
-    login_as(client, "Employee", "own")
-    assert client.get("/reports/headcount-trend/").status_code == 403
-
-
-def test_page_shows_the_table_and_the_line_chart(
-    client: Client, login_hr: User, history_2026: dict[str, Employee]
-) -> None:
-    table = client.get("/reports/headcount-trend/", {"from": "2026-01-01", "to": "2026-03-31"})
-    assert table.status_code == 200
-    assert "Ажилтны тоо, эргэц сараар" in table.content.decode()
-
-    page = client.get(
-        "/reports/headcount-trend/",
-        {
-            "from": "2026-01-01",
-            "to": "2026-03-31",
-            "layout": "chart",
-            "lby": "month",
-            "lval": "headcount:sum",
-            "lchart": "line",
-        },
-    ).content.decode()
-    match = CHART_JSON.search(page)
-    assert match is not None, "no report-chart-data script"
-    data: dict[str, Any] = json.loads(match.group(1))
-    assert data["kind"] == "line"
-    assert data["labels"] == ["2026-01", "2026-02", "2026-03"]
-    assert data["values"] == [3.0, 4.0, 3.0]
-
-
-def test_print_and_excel_open(client: Client, login_hr: User, history_2026: dict[str, Employee]) -> None:
-    assert client.get("/reports/headcount-trend/print/").status_code == 200
-    assert client.get("/reports/headcount-trend/excel/").status_code == 200
-
-
-def test_saved_view_templates_are_offered(client: Client, login_hr: User, history_2026: dict[str, Employee]) -> None:
-    page = client.get("/reports/headcount-trend/", {"from": "2026-01-01", "to": "2026-03-31"}).content.decode()
-    assert "Ажилтны тоо (шугаман)" in page
-    assert "Эргэц, % (шугаман)" in page
-
-
 def test_report_is_registered_as_a_chart_report() -> None:
     assert REPORTS["headcount-trend"].layouts == ("chart",)
     assert REPORT.shows_count is False
     assert REPORT.group_options == ("month",)
-
-
-def test_page_note_says_legacy_people_are_counted_at_todays_status(client: Client, login_hr: User) -> None:
-    page = client.get("/reports/headcount-trend/").content.decode()
-    assert "Хуучин програмаас ирсэн, ажлын түүхгүй ажилтныг" in page
 
 
 def test_hire_on_the_first_and_leaving_on_the_last_day_count_in_their_month(

@@ -5,7 +5,6 @@ from typing import Any
 
 import pytest
 from accounts.models import User
-from django.test import Client
 from django.utils import timezone
 
 from employees.listing import current_salary, row_for
@@ -13,7 +12,6 @@ from employees.models import Employee, ensure_ext
 from employees.services import macs_writes
 
 from .conftest import hire_values
-from .test_insurance_columns import login_as
 
 pytestmark = pytest.mark.django_db
 
@@ -47,19 +45,3 @@ def test_no_fallback_once_hr_has_history(hired: Employee) -> None:
     hired = Employee.objects.get(pk=hired.pk)
     assert not row_for(hired, timezone.localdate()).legacy
     assert current_salary(hired, timezone.localdate()).base_salary == Decimal("2500000")  # type: ignore[union-attr]
-
-
-def test_legacy_detail_page_shows_values_and_event_menu(
-    client: Client, actor: User, job_values: dict[str, Any]
-) -> None:
-    emp = _legacy(actor, job_values)
-    login_as(client, "Accountant")
-    body = client.get(f"/employees/{emp.pk}/").content.decode()
-    assert "Санхүү" in body and "1,800,000" in body.replace("\u202f", ",").replace(" ", ",")
-    assert f"/employees/{emp.pk}/event/salary_change/" in body  # QC 1d: the first event starts the HR history
-
-
-def test_legacy_list_shows_working_employee(client: Client, actor: User, job_values: dict[str, Any]) -> None:
-    emp = _legacy(actor, job_values)
-    login_as(client, "Accountant")
-    assert f'href="/employees/{emp.pk}/"' in client.get("/employees/").content.decode()  # default hides only "left"

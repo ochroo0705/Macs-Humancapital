@@ -11,7 +11,6 @@ from typing import Any
 import pytest
 from accounts.models import User
 from django.http import QueryDict
-from django.test import Client
 
 from reports import layouts as layouts_mod
 from reports.filters import Filters, parse_filters
@@ -224,59 +223,3 @@ def _tools_block(page: str) -> str:
     return page[start.start() : end]
 
 
-def test_week_page_has_toggle_and_arrows(client: Client, login_as: Callable[..., User], week_report: Report) -> None:
-    login_as(client, "HR")
-    page = client.get(PAGE, {"layout": "calendar", "lweek": "2026-11-02"}).content.decode()
-    tools = _tools_block(page)
-    assert "2026-11-02 – 2026-11-08" in page
-    assert re.search(r'<a href="[^"]*"[^>]*>Сар</a>', tools) is not None
-    assert '<span aria-current="true"' in tools and "7 хоног</span>" in tools
-    assert 'aria-label="Өмнөх долоо хоног"' in tools
-    assert 'aria-label="Дараах долоо хоног"' in tools
-    assert "lweek=2026-10-26" in tools
-    assert "lweek=2026-11-09" in tools
-    assert "Өнөөдөр</a>" in tools
-
-
-def test_week_page_arrows_at_the_year_bound_are_disabled(
-    client: Client, login_as: Callable[..., User], week_report: Report
-) -> None:
-    login_as(client, "HR")
-    response = client.get(PAGE, {"layout": "calendar", "lweek": "2100-12-31"})
-    assert response.status_code == 200
-    tools = _tools_block(response.content.decode())
-    assert 'aria-disabled="true"' in tools
-    assert 'aria-label="Дараах долоо хоног"' not in tools  # the next arrow is the grey span, not a link
-    assert 'aria-label="Өмнөх долоо хоног"' in tools
-    first = client.get(PAGE, {"layout": "calendar", "lweek": "1900-01-01"})
-    assert first.status_code == 200
-    assert 'aria-label="Өмнөх долоо хоног"' not in _tools_block(first.content.decode())
-
-
-def test_month_page_has_week_toggle(client: Client, login_as: Callable[..., User], week_report: Report) -> None:
-    login_as(client, "HR")
-    page = client.get(PAGE, {"layout": "calendar", "lmonth": "2025-02", "lby": "start"}).content.decode()
-    tools = _tools_block(page)
-    assert '<span aria-current="true"' in tools and "Сар</span>" in tools
-    assert re.search(r'<a href="([^"]*)"[^>]*>7 хоног</a>', tools) is not None
-    # February 2025 starts on a Saturday: the week of its 1st is the Monday 27 January
-    assert "lweek=2025-01-27" in tools
-
-
-def test_month_plus_n_links_to_the_week(client: Client, login_as: Callable[..., User], week_report: Report) -> None:
-    login_as(client, "HR")
-    page = client.get(PAGE, {"layout": "calendar", "lmonth": "2026-11", "lby": "start"}).content.decode()
-    link = re.search(r'<a href="([^"]*)"[^>]*>\+1</a>', page)
-    assert link is not None
-    assert "lweek=2026-11-09" in link.group(1)  # 10 November 2026 is a Tuesday: its week starts Monday 9 November
-    assert "layout=calendar" in link.group(1)
-    assert "lmonth" not in link.group(1)
-
-
-def test_week_view_empty_table_says_no_data(
-    client: Client, login_as: Callable[..., User], empty_report: Report
-) -> None:
-    login_as(client, "HR")
-    page = client.get(EMPTY_PAGE, {"layout": "calendar", "lweek": "2026-11-02"}).content.decode()
-    assert "Өгөгдөл олдсонгүй" in page
-    assert "data-calendar-tools" not in page

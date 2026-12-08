@@ -9,10 +9,10 @@ from django.db import connection
 from macs.dialect import is_firebird
 from macs.models import City, District
 
-from employees.tests.helpers import next_order_number
 from employees.models import Employee
 from employees.services import history, macs_writes
 from employees.services import personal_writes as pw
+from employees.tests.helpers import next_order_number
 
 from .conftest import hire_values
 

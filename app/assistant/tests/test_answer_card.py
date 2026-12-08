@@ -669,7 +669,7 @@ def _workspace(monkeypatch: pytest.MonkeyPatch, allowed: bool) -> list[object]:
         seen.append(user)
         return allowed
 
-    monkeypatch.setattr("assistant.ws_views.can_use_workspace", gate)
+    monkeypatch.setattr("assistant.ws_gate.can_use_workspace", gate)
     return seen
 
 

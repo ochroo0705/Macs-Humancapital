@@ -1,22 +1,17 @@
 """The report search («q»): the pure matcher, the address and the staff list rows, the page, print and Excel."""
 
-import io
-import re
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from typing import Any
 
-import openpyxl
 import pytest
 from accounts.models import User
 from django.http import QueryDict
-from django.test import Client
-from django.urls import reverse
-from employees.tests.helpers import next_order_number
 from employees.models import Employee
 from employees.services import history, macs_writes
 from employees.tests.conftest import hire_values
+from employees.tests.helpers import next_order_number
 
 from reports.filters import Filters, describe, parse_filters, to_query
 from reports.staff_list import REPORT
@@ -211,89 +206,6 @@ def test_search_applies_to_the_salary_column_for_an_accountant(
     assert _codes(table.rows) == {first.code}
 
 
-def test_page_shows_the_matching_rows_and_the_empty_text(
-    client: Client, login_hr: User, two_people: tuple[Employee, Employee]
-) -> None:
-    _, second = two_people
-    page = client.get(reverse("reports:report", args=["staff-list"]), {"state": "all", "q": "Болд"}).content.decode()
-    assert "Нийт: 1" in page and "Батын" not in page
-    assert second.code in page
-    empty = client.get(reverse("reports:report", args=["staff-list"]), {"state": "all", "q": "zzzqqq"}).content.decode()
-    assert "Өгөгдөл олдсонгүй" in empty
-
-
-def test_print_lists_the_search(client: Client, login_hr: User, two_people: tuple[Employee, Employee]) -> None:
-    page = client.get(reverse("reports:print", args=["staff-list"]), {"state": "all", "q": "Болд"}).content.decode()
-    assert "Хайлт: Болд" in page
-    assert "Батын" not in page
-
-
-def test_excel_has_only_the_matching_rows(
-    client: Client, login_hr: User, two_people: tuple[Employee, Employee]
-) -> None:
-    _, second = two_people
-    resp = client.get(
-        reverse("reports:excel", args=["staff-list"]),
-        {"state": "all", "q": "Болд", "cols": ["code", "name"]},
-    )
-    ws = openpyxl.load_workbook(io.BytesIO(resp.content)).active
-    values = [[cell.value for cell in row] for row in ws.iter_rows(min_row=5)]
-    data = [row for row in values if row[0] is not None and not str(row[0]).startswith("Нийт")]
-    assert [row[0] for row in data] == [second.code]
-    assert any(str(cell) == "Нийт: 1" for row in values for cell in row if cell is not None)
-
-
 # the page: the search box in the filter bar, its trigger, the sort links and «Цэвэрлэх»
 
 
-def test_the_search_box_is_the_first_control_of_the_filter_bar(
-    client: Client, login_hr: User, two_people: tuple[Employee, Employee]
-) -> None:
-    page = client.get(reverse("reports:report", args=["staff-list"]), {"state": "all", "q": "Болд"}).content.decode()
-    form = page.index('id="report-filters"')
-    box = page.index('name="q"')
-    assert form < box < page.index('data-filter="state"')
-    assert 'aria-label="Тайлангаас хайх"' in page and 'maxlength="200"' in page
-
-
-def test_the_search_box_renders_the_current_value_and_is_lit(
-    client: Client, login_hr: User, two_people: tuple[Employee, Employee]
-) -> None:
-    page = client.get(reverse("reports:report", args=["staff-list"]), {"state": "all", "q": "Болд"}).content.decode()
-    assert re.search(r'<input type="search" name="q" value="Болд"[^>]*data-applied', page)
-
-
-def test_an_empty_search_box_is_not_lit(client: Client, login_hr: User, two_people: tuple[Employee, Employee]) -> None:
-    page = client.get(reverse("reports:report", args=["staff-list"]), {"state": "all"}).content.decode()
-    assert re.search(r'<input type="search" name="q" value=""[^>]*>', page)
-    assert "data-applied" not in re.search(r'<input type="search" name="q"[^>]*>', page).group(0)
-
-
-def test_the_search_box_asks_after_a_pause_or_on_enter_and_not_when_unchanged(
-    client: Client, login_hr: User, two_people: tuple[Employee, Employee]
-) -> None:
-    page = client.get(reverse("reports:report", args=["staff-list"]), {"state": "all", "q": "Болд"}).content.decode()
-    box = re.search(r'<input type="search" name="q"[^>]*>', page).group(0)
-    assert 'hx-trigger="input[this.value!=this.defaultValue] changed delay:300ms, search[this.value!=this.defaultValue]"' in box
-    assert 'hx-include="#report-filters"' in box and 'hx-target="#report-page"' in box
-    # the filter form ignores the box's own change, so the box is the only thing that asks for it
-    assert "hx-trigger=\"change[event.target.name!='q'], submit\"" in page
-
-
-def test_a_sort_link_on_a_searched_page_keeps_the_search(
-    client: Client, login_hr: User, two_people: tuple[Employee, Employee]
-) -> None:
-    page = client.get(reverse("reports:report", args=["staff-list"]), {"state": "all", "q": "Болд"}).content.decode()
-    hrefs = re.findall(r'href="([^"]*sort=[^"]*)"', page.replace("&amp;", "&"))
-    assert hrefs, "the table has sort links"
-    assert all("q=" in href for href in hrefs)
-
-
-def test_the_clear_link_is_drawn_for_a_searched_page(
-    client: Client, login_hr: User, two_people: tuple[Employee, Employee]
-) -> None:
-    """«Цэвэрлэх» is shown by report_filters.js while something is applied; the search counts as applied, so its box is
-    lit (the script reads data-applied) and the link is there to show."""
-    page = client.get(reverse("reports:report", args=["staff-list"]), {"state": "all", "q": "Болд"}).content.decode()
-    assert "data-filters-clear" in page
-    assert re.search(r'<input type="search" name="q"[^>]*data-applied', page)

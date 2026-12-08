@@ -2,7 +2,7 @@
 
 A spec names a chart type, the category column (x), one or more value columns (y), an optional series column
 (series_by), a title, a sort and a top-N limit. Every column name is checked against the tab's real result columns.
-The payload is the same shape the report's chart reads (see ``app/reports/views.py`` ``_chart_payload``).
+The payload is the same shape the report's chart reads (see ``reports.services.layout_page.chart_page``).
 
 Plain Python only. No Django, no HR imports, no database connection.
 """

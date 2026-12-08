@@ -2,15 +2,12 @@
 the name clash, and who may rename or delete a view. The Django views and the React API both call these."""
 
 import json
-from collections.abc import Callable
 from urllib.parse import urlencode
 
 import pytest
 from accounts.models import User
-from django.core.exceptions import PermissionDenied
-from django.http import Http404, QueryDict
-from django.test import Client
-from django.urls import reverse
+from config import paths
+from django.http import QueryDict
 
 from reports import registry
 from reports.models import SavedView
@@ -23,7 +20,6 @@ from reports.services.saved_views import (
     initial_query,
     own_views,
     update_view,
-    view_for,
 )
 from reports.types import Report
 
@@ -72,14 +68,6 @@ def test_create_default_displaces_own_default(hr_user: User) -> None:
     assert _defaults() == ["Хоёр"]
 
 
-def test_plain_author_cannot_displace_someone_elses_default(hr_user: User, login_as: Callable[..., User]) -> None:
-    other = login_as(Client(), "HR", "svc-default-owner")
-    _view(other, "Бусад", is_default=True)
-    result = create_view(hr_user, _report(), {"name": "Миний", "query": COLS, "is_default": "on"})
-    assert result.view is not None and result.view.is_default is False
-    assert _defaults() == ["Бусад"]
-
-
 def test_refused_save_keeps_old_default(hr_user: User) -> None:
     _view(hr_user, "Эхний", is_default=True)
     _view(hr_user, "Тэмдэг")
@@ -122,27 +110,6 @@ def test_update_keeps_visibility_when_none_posted(hr_user: User) -> None:
     assert view.name == "Шинэ нэр" and view.visibility == "private"
 
 
-def test_update_by_non_author_is_403_and_manager_may(hr_user: User, login_as: Callable[..., User]) -> None:
-    view = _view(hr_user, "Хамтын")  # shared: another HR user sees it, but may not change it
-    other = login_as(Client(), "HR", "svc-other-hr")
-    with pytest.raises(PermissionDenied):
-        view_for(other, view.pk)
-    admin = login_as(Client(), "Admin", "svc-admin")
-    assert view_for(admin, view.pk).pk == view.pk
-
-
-def test_private_view_of_another_user_is_404_from_view_for(hr_user: User, login_as: Callable[..., User]) -> None:
-    # view_for is the one gate in front of update_view and delete_view: it answers 404 before either can run
-    view = _view(hr_user, "Тусгай хувийн", visibility="private")
-    other = login_as(Client(), "HR", "svc-private-other")
-    with pytest.raises(Http404):
-        view_for(other, view.pk)
-    admin = login_as(Client(), "Admin", "svc-private-admin")  # a manager sees no one else's private view either
-    with pytest.raises(Http404):
-        view_for(admin, view.pk)
-    assert SavedView.objects.filter(pk=view.pk, name="Тусгай хувийн", visibility="private").exists()
-
-
 def test_refused_update_leaves_view_object_unchanged(hr_user: User) -> None:
     _view(hr_user, "Эхний")
     view = _view(hr_user, "Хоёр", visibility="private")
@@ -167,16 +134,6 @@ def test_initial_query_is_cleaned_address() -> None:
     assert "bogus" not in query
 
 
-def test_own_views_lists_only_the_authors_views(hr_user: User, login_as: Callable[..., User]) -> None:
-    other = login_as(Client(), "HR", "svc-own-other")
-    _view(other, "Бусдын хамтын")
-    _view(other, "Бусдын хувийн", visibility="private")
-    own_shared = _view(hr_user, "Миний хамтын")
-    own_private = _view(hr_user, "Миний хувийн", visibility="private")
-    names = {v.id: v.name for v in own_views(hr_user)}
-    assert names == {own_shared.pk: "Миний хамтын", own_private.pk: "Миний хувийн"}
-
-
 def test_own_views_skips_a_report_the_viewer_cannot_open_or_that_is_gone(hr_user: User) -> None:
     SavedView.objects.create(report="no-such-report", name="Алга", query=COLS, author=hr_user)
     # HR lacks macs.view_salary, which the loans report needs
@@ -190,7 +147,7 @@ def test_own_views_open_url_uses_the_viewer_query(hr_user: User) -> None:
     (listed,) = own_views(hr_user)
     report = _report()
     expected = page_head._view_url(
-        reverse("reports:report", args=[report.key]), page_head._viewer_query(hr_user, report, view.query)
+        paths.report(report.key), page_head._viewer_query(hr_user, report, view.query)
     )
     assert listed.open_url == expected
 

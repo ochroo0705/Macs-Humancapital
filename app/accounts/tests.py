@@ -1,10 +1,6 @@
-import re
 
 import pytest
 from django.contrib.auth.models import Group
-from django.http import HttpRequest, HttpResponse
-from django.test import override_settings
-from django.urls import path
 
 from accounts.models import User
 from accounts.roles import ACCOUNTANT, ADMIN, AUDITOR, DEFAULT_SWITCHES, EMPLOYEE, HR, ROLE_LABELS
@@ -91,57 +87,6 @@ def test_full_name_is_family_name_first() -> None:
     assert User(first_name="Систем").get_full_name() == "Систем"
 
 
-@pytest.mark.django_db
-def test_403_page_is_mongolian_with_a_link_home() -> None:
-    """An employee without the reports right sees the friendly 403 page, not Django's bare one."""
-    from django.test import Client
-
-    user = User.objects.create_user("staff403", password="x-long-pass-123")
-    client = Client()
-    client.force_login(user)
-    response = client.get("/reports/")
-    body = response.content.decode()
-    assert response.status_code == 403
-    assert "Хандах эрх байхгүй" in body
-    assert re.search(r'href="/"[^>]*>\s*Нүүр хуудас руу буцах', body)
-    assert "PermissionDenied" not in body  # the exception text is never printed
-
-
-@pytest.mark.django_db
-def test_404_page_is_mongolian() -> None:
-    from django.test import Client
-
-    user = User.objects.create_user("staff404", password="x-long-pass-123")
-    client = Client()
-    client.force_login(user)
-    response = client.get("/no-such-page-here/")
-    body = response.content.decode()
-    assert response.status_code == 404
-    assert "Хуудас олдсонгүй" in body
-    assert re.search(r'href="/"[^>]*>\s*Нүүр хуудас руу буцах', body)
-
-
-def _boom(request: HttpRequest) -> HttpResponse:
-    raise RuntimeError("boom for the 500 page test")
-
-
-urlpatterns = [path("boom-for-500-test/", _boom)]  # used only through override_settings below
-
-
-@pytest.mark.django_db
-@override_settings(ROOT_URLCONF="accounts.tests")
-def test_500_page_is_static_mongolian() -> None:
-    from django.test import Client
-
-    response = Client(raise_request_exception=False).get("/boom-for-500-test/")
-    body = response.content.decode()
-    assert response.status_code == 500
-    assert "Системд алдаа гарлаа" in body
-    assert 'href="/"' in body
-    assert "boom for the 500 page test" not in body  # the error text is never shown
-    assert "{%" not in body and "{{" not in body  # static: no template tags were left unrendered
-
-
 def test_role_labels_are_mongolian() -> None:
     assert ROLE_LABELS == {
         "Accountant": "Нягтлан",
@@ -151,12 +96,3 @@ def test_role_labels_are_mongolian() -> None:
         "HR": "Хүний нөөц",
     }
 
-
-@pytest.mark.django_db
-def test_login_inputs_have_labels() -> None:
-    from django.test import Client
-    from django.urls import reverse
-
-    body = Client().get(reverse("login")).content.decode()
-    assert 'for="id_username"' in body and 'id="id_username"' in body
-    assert 'for="id_password"' in body and 'id="id_password"' in body

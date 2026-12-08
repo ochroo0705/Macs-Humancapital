@@ -446,7 +446,7 @@ def _sql_card(user: User, result: "Answer") -> AnswerCard:
     """The card of a governed SQL answer: the lines saying where the answer came from, and its table (the checker
     already cut it to 100 rows). With the workspace right and a saved question, the headline is the hand-off one and
     the table is opened on its own page. The workspace gate fails closed and never raises."""
-    from assistant.ws_views import can_use_workspace  # imported here: ws_views loads the workspace service layer
+    from assistant.ws_gate import can_use_workspace  # imported here: the workspace service layer loads late
 
     qid = result.question_id
     sql = result.sql_card

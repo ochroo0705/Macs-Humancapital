@@ -3,28 +3,21 @@ view options and the one the address matches, the tool flags with their export a
 the title and the layout switcher. The Django page and the React API both read it."""
 
 from dataclasses import replace
-from types import SimpleNamespace
 
 import pytest
 from accounts.models import User
-from config import batching
+from config import paths
 from django.contrib.auth import get_user_model
-from django.db import connection
 from django.http import QueryDict
-from django.test import Client
-from django.test.utils import CaptureQueriesContext
-from django.urls import reverse
-from macs.models import Branch, Department, Position
 
-from reports import selection, views
+from reports import selection
 from reports.filters import parse_filters
 from reports.models import SavedView
 from reports.registry import REPORTS
-from reports.services import page_head as page_head_service
 from reports.services.page_head import PageHead, default_view_redirect, page_head
 from reports.table import build_table
 from reports.tests.conftest import _make_user
-from reports.types import Column, Report
+from reports.types import Report
 
 pytestmark = pytest.mark.django_db
 
@@ -120,12 +113,12 @@ def test_tools_follow_report_flags_and_export_right(hr_user: User, report: Repor
     assert tools.columns is report.picks_columns
     assert tools.rules is report.shows_count
     assert tools.format is True  # a table layout: the format pop-up is offered
-    assert tools.print_url.startswith(reverse("reports:print", args=[KEY]))
+    assert tools.print_url.startswith(paths.report_print(KEY))
     assert tools.excel_url.startswith(f"/api/v1/reports/{KEY}/excel")
 
     plain_tools = _head(_no_rights_user(), report).tools
     assert plain_tools.excel_url == ""
-    assert plain_tools.print_url.startswith(reverse("reports:print", args=[KEY]))
+    assert plain_tools.print_url.startswith(paths.report_print(KEY))
 
 
 def test_staff_actions_only_for_staff_list_and_managers(hr_user: User, report: Report) -> None:
@@ -142,67 +135,7 @@ def test_selection_urls_empty_without_right(hr_user: User, report: Report) -> No
     assert urls["excel"] == "" and urls["csv"] == "" and urls["checklist"] == ""
     assert urls["print"] and urls["copy"]
     hr_urls = _head(hr_user, report).tools.selection_urls
-    assert hr_urls["excel"] == reverse("reports:sel_excel", args=[KEY])
-
-
-def test_batch_answer_does_no_saved_view_work(client: Client, login_hr: User, monkeypatch: pytest.MonkeyPatch) -> None:
-    """A «Цааш харуулах» batch answers its rows only: the page head (saved views, switcher) is not built for it, while a
-    full page builds it once."""
-    _view(login_hr, "Холбоо")
-    calls: list[str] = []
-    real_page_head, real_saved_head = views.page_head, page_head_service.saved_head
-
-    def spy_page_head(*args: object, **kwargs: object) -> object:
-        calls.append("page_head")
-        return real_page_head(*args, **kwargs)  # type: ignore[arg-type]
-
-    def spy_saved_head(*args: object, **kwargs: object) -> object:
-        calls.append("saved_head")
-        return real_saved_head(*args, **kwargs)  # type: ignore[arg-type]
-
-    monkeypatch.setattr(views, "page_head", spy_page_head)
-    monkeypatch.setattr(page_head_service, "saved_head", spy_saved_head)
-
-    batch = client.get(f"{PATH}?{COLS}&offset=5", HTTP_HX_REQUEST="true")
-    assert batch.status_code == 200
-    assert calls == []
-
-    full = client.get(f"{PATH}?{COLS}")
-    assert full.status_code == 200
-    assert calls == ["page_head", "saved_head"]
-
-
-def test_htmx_batch_reads_no_option_lists(client: Client, login_hr: User, monkeypatch: pytest.MonkeyPatch) -> None:
-    """A «Цааш харуулах» batch draws its rows only: the filter bar's option lists (branches, departments, positions) are
-    not read for it. The full page for the same address reads them (the positive control), and runs more queries."""
-    rows = [SimpleNamespace(name=f"Нэр {i}") for i in range(5)]
-    key = "batch-options-test"
-    report = Report(
-        key=key,
-        title="Тест",
-        filters=("branch", "department", "position"),
-        columns=(Column(key="name", label="Нэр", value=lambda r: r.name),),
-        default_columns=("name",),
-        rows=lambda user, f: rows,
-    )
-    monkeypatch.setitem(REPORTS, key, report)
-    monkeypatch.setattr(batching, "LIST_BATCH", 2)
-    path = f"/reports/{key}/"
-    option_tables = (Branch._meta.db_table, Department._meta.db_table, Position._meta.db_table)
-
-    def reads_options(ctx: CaptureQueriesContext) -> bool:
-        return any(f'"{t}"' in q["sql"] for q in ctx.captured_queries for t in option_tables)
-
-    with CaptureQueriesContext(connection) as full:
-        assert client.get(f"{path}?cols=name").status_code == 200
-    with CaptureQueriesContext(connection) as batch:
-        answer = client.get(f"{path}?cols=name&offset=2", HTTP_HX_REQUEST="true")
-    assert answer.status_code == 200
-    assert "Нэр 2" in answer.content.decode()
-    assert "Нэр 0" not in answer.content.decode()
-    assert reads_options(full), "the full page should read the option lists (positive control)"
-    assert not reads_options(batch)
-    assert len(batch.captured_queries) < len(full.captured_queries)
+    assert hr_urls["excel"] == f"/api/v1/reports/{KEY}/selected/excel"  # the API address the React bar posts to
 
 
 def test_selection_max_is_the_live_cap(hr_user: User, report: Report, monkeypatch: pytest.MonkeyPatch) -> None:

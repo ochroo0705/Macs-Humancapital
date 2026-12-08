@@ -14,7 +14,6 @@ from django.contrib.auth.models import Group, Permission
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import transaction
 from django.test import Client
-from django.urls import reverse
 from employees.models import CompanySettings, DepartmentExt, OrderTemplate, OrderType, StaffImportSettings
 from employees.services import macs_writes
 from employees.staff_import import matching
@@ -194,7 +193,7 @@ def test_leave_settings_switch_does_not_persist_when_log_fails(client: Client, m
     monkeypatch.setattr(audit_models, "record", _boom)
 
     with pytest.raises(RuntimeError):
-        client.post(reverse("leave:settings"), {"auto_annual_grant": "on"})
+        client.post("/api/v1/leave/settings/auto", {"auto_annual_grant": True}, content_type="application/json")
 
     assert LeaveSettings.get().auto_annual_grant is False
 

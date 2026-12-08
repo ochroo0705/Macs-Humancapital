@@ -1,4 +1,0 @@
-{% if legacy %}<span class="rounded-full bg-slate-200 px-2 py-0.5 text-xs text-slate-700">MACS</span>
-{% elif order.state == "registered" %}<span class="rounded-full bg-sky-100 px-2 py-0.5 text-xs text-sky-900">{{ order.get_state_display }}</span>
-{% elif order.state == "signed" %}<span class="seal">{{ order.get_state_display }}</span>
-{% else %}<span class="rounded-full bg-slate-200 px-2 py-0.5 text-xs text-slate-700">{{ order.get_state_display }}</span>{% endif %}

@@ -5,7 +5,7 @@ from accounts.models import User
 from django.contrib.auth.models import Permission
 
 from assistant.models import SavedTable
-from assistant.saved_tables import can_delete, visible_to
+from assistant.saved_tables import can_delete, own_tables, visible_to
 
 PASSWORD = "x-long-pass-123"  # noqa: S105
 
@@ -75,3 +75,12 @@ def test_deleted_author_keeps_shared_table_for_others(people: dict[str, User]) -
     assert table.author is None
     assert list(visible_to(ben)) == [table]
     assert can_delete(ben, table) is False
+
+
+def test_own_tables_only_the_authors_shared_and_private(people: dict[str, User]) -> None:
+    ann, ben = people["ann"], people["ben"]
+    ann_shared = _table(ann, "Аннын хамтын", "shared")
+    ann_private = _table(ann, "Аннын хувийн", "private")
+    _table(ben, "Бенийн хамтын", "shared")
+
+    assert set(own_tables(ann)) == {ann_shared, ann_private}

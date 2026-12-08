@@ -1,13 +1,12 @@
 """The workspace table's text helpers (ws_text.py): number and cell text, the reason lines, the operator words and
-the column names. Pure functions: no database, no request. ws_views keeps the old private names as the same objects,
-and the seam `_catalogue_views` is looked up at call time."""
+the column names. Pure functions: no database, no request."""
 
 from decimal import Decimal
 from math import nan
 
 from sqlcore.catalogue import Column, View
 
-from assistant import sqlanswer, ws_gate, ws_text, ws_views
+from assistant import sqlanswer, ws_text
 from assistant.ws_sql import Filter
 
 PEOPLE = View(
@@ -98,15 +97,11 @@ def test_condition_names_of_survives_a_failing_catalogue() -> None:
     assert ws_text.condition_names_of(_broken, object(), "SELECT COL FROM X") == {}
 
 
-def test_ws_views_keeps_the_old_names_as_the_same_objects() -> None:
-    assert ws_views.number_text is ws_text.number_text
-    assert ws_views._cell is ws_text.cell_of
-    assert ws_views._cells is ws_text.cells_of
-    assert ws_views._reason_line is ws_text.reason_line
-    assert ws_views.TABLE_REASONS is ws_text.TABLE_REASONS
-
-
-def test_ws_views_names_looks_up_the_seam_at_call_time(monkeypatch) -> None:
-    monkeypatch.setattr(ws_gate, "catalogue_views", lambda user: (PEOPLE,))
-    monkeypatch.setattr(ws_views, "_catalogue_views", lambda user: (PEOPLE,))
-    assert ws_views._names(object(), "SELECT NAME FROM GOV_EMPLOYEES", ("NAME",)) == {"NAME": "Нэр"}
+def test_number_text_cuts_long_fractions_and_drops_a_whole_float_tail() -> None:
+    assert ws_text.number_text(121.4795) == "121.48"
+    assert ws_text.number_text(121.0) == "121"
+    assert ws_text.number_text(1905) == "1905"  # an int (an id, a year) is never changed
+    assert ws_text.number_text(Decimal("2500000.00")) == "2500000.00"
+    assert ws_text.number_text(Decimal("3.14159")) == "3.14"
+    assert ws_text.number_text(None) == "" and ws_text.number_text("x") == "x" and ws_text.number_text(True) == "True"
+    assert ws_text.number_text(1e-7) == "1e-07"  # a tiny value does not read as zero

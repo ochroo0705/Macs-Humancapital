@@ -1,14 +1,11 @@
 """Starter templates («Загвар»): built from rules, listed read-only beside the saved views, and filtering their rows."""
 
-from collections.abc import Callable
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from accounts.models import User
 from django.http import QueryDict
-from django.test import Client
-from django.urls import reverse
 
 from reports.filters import parse_filters
 from reports.registry import REPORTS
@@ -61,32 +58,6 @@ def test_staff_list_has_the_starter_templates() -> None:
     assert [t.name for t in STAFF_REPORT.templates] == [CONTRACT, PROBATION, AGE, *SURVEYS]
 
 
-def test_every_survey_template_opens_and_is_listed_for_hr(client: Client, login_hr: User) -> None:
-    group = _group_html(client.get(PAGE).content.decode())
-    for name in SURVEYS:
-        assert name in group
-        response = client.get(PAGE + "?" + _template(name).query)
-        assert response.status_code == 200, name
-
-
-def test_hr_sees_all_three_templates_inside_the_group(client: Client, login_hr: User) -> None:
-    group = _group_html(client.get(PAGE).content.decode())
-    for name in (CONTRACT, PROBATION, AGE):
-        assert name in group
-
-
-def test_accountant_without_personal_permission_misses_the_age_template(
-    client: Client, login_as: Callable[..., User]
-) -> None:
-    login_as(client, "Accountant", "tpl-accountant")
-    page = client.get(PAGE).content.decode()
-    age_url = f"{PAGE}?{_template(AGE).query}"
-    assert AGE not in page
-    assert age_url not in page
-    group = _group_html(page)
-    assert CONTRACT in group and PROBATION in group
-
-
 def _scored_report(monkeypatch: pytest.MonkeyPatch, templates: tuple[Template, ...]) -> Report:
     people = [
         SimpleNamespace(name="Бат", score=1),
@@ -109,58 +80,6 @@ def _scored_report(monkeypatch: pytest.MonkeyPatch, templates: tuple[Template, .
     )
     monkeypatch.setitem(REPORTS, "tpl-test", report)
     return report
-
-
-def test_template_url_opens_and_its_rule_filters(monkeypatch: pytest.MonkeyPatch, login_hr: User) -> None:
-    more_than_two = rule_template("Оноо 2-оос их", Rule("score", "gt", "2"))
-    more_than_four = rule_template("Оноо 4-өөс их", Rule("score", "gt", "4"))
-    _scored_report(monkeypatch, (more_than_two, more_than_four))
-    url = reverse("reports:report", args=["tpl-test"]) + "?" + more_than_two.query
-    client = Client()
-    client.force_login(login_hr)
-    response = client.get(url)
-    assert response.status_code == 200
-    page = response.content.decode()
-    assert "Дорж" in page and "Болд" in page and "Бат" not in page
-
-
-def test_the_matching_template_is_selected_and_the_plain_option_is_not(
-    monkeypatch: pytest.MonkeyPatch, login_hr: User
-) -> None:
-    more_than_two = rule_template("Оноо 2-оос их", Rule("score", "gt", "2"))
-    more_than_four = rule_template("Оноо 4-өөс их", Rule("score", "gt", "4"))
-    _scored_report(monkeypatch, (more_than_two, more_than_four))
-    base = reverse("reports:report", args=["tpl-test"])
-    client = Client()
-    client.force_login(login_hr)
-    page = client.get(f"{base}?{more_than_two.query}").content.decode()
-    assert f'value="{base}?{more_than_two.query}" selected>Оноо 2-оос их</option>' in page
-    assert f'value="{base}?{more_than_four.query}">Оноо 4-өөс их</option>' in page
-    assert f'value="{base}?view=plain" selected>' not in page
-
-
-def test_templates_have_no_edit_button(monkeypatch: pytest.MonkeyPatch, login_hr: User) -> None:
-    more_than_two = rule_template("Оноо 2-оос их", Rule("score", "gt", "2"))
-    _scored_report(monkeypatch, (more_than_two,))
-    client = Client()
-    client.force_login(login_hr)
-    page = client.get(f"{reverse('reports:report', args=['tpl-test'])}?{more_than_two.query}").content.decode()
-    assert "Оноо 2-оос их" in page
-    # the saved-view edit link is absent; the summary line's «Засах» opens the rules pop-up, which is allowed
-    assert "/reports/views/" not in page
-
-
-def test_a_report_without_templates_renders_no_optgroup(monkeypatch: pytest.MonkeyPatch, login_hr: User) -> None:
-    _scored_report(monkeypatch, ())
-    client = Client()
-    client.force_login(login_hr)
-    page = client.get(reverse("reports:report", args=["tpl-test"])).content.decode()
-    assert "<optgroup" not in page
-
-
-def test_staff_contract_template_url_returns_200(client: Client, login_hr: User) -> None:
-    response = client.get(f"{PAGE}?{_template(CONTRACT).query}")
-    assert response.status_code == 200
 
 
 def test_template_rule_filters_rows_through_the_table(monkeypatch: pytest.MonkeyPatch, hr_user: User) -> None:

@@ -17,7 +17,6 @@ from accounts.models import User
 from config import paths
 from django.db.models import Case, CharField, F, Func, IntegerField, Q, QuerySet, Value, When
 from django.db.models.functions import Coalesce, Lower
-from django.urls import reverse
 from django.utils import timezone
 from logs.foldtext import fold
 from macs.dialect import is_firebird, search_match, search_prefix
@@ -112,7 +111,7 @@ def _has_own_record(user: User) -> bool:
 
 
 def _sees_requests(user: User) -> bool:
-    """The top bar's «Хүсэлт» rule (leave_tags.requests_nav): request screens are in use, and the user may view leave
+    """The top bar's «Хүсэлт» rule (leave.services.requests_nav.requests_nav): request screens are in use, and the user may view leave
     or has a request waiting for their decision."""
     from leave import access as leave_access  # local import: the leave screens import employees (import cycle)
     from leave.services.approvers import may_decide, requests_active, waiting_for_cached
@@ -138,7 +137,7 @@ def _manages_recruitment(user: User) -> bool:
 
 
 def _may_request_leave(user: User) -> bool:
-    """The rule of the leave request form (leave/views_requests._requester): own record, the right, approval on."""
+    """The leave request form's rule (api/leave_requests._requester): own record, the right, approval on."""
     from leave.services.approvers import approval_enabled  # local import: import cycle, as above
 
     return user.has_perm("leave.request_own_leave") and _has_own_record(user) and approval_enabled(user)
@@ -154,7 +153,7 @@ def _allowed(user: User, need: Need) -> bool:
     return not need or user.has_perm(need)
 
 
-# The address of each fixed screen that has a React twin (config/paths.py); other names go through reverse().
+# The address of each screen the palette and the assistant open (config/paths.py). A pop-up is a paths.popup address.
 _PATHS: dict[str, Callable[[], str]] = {
     "employees:today": paths.employees_today,
     "employees:list": paths.people_list,
@@ -174,13 +173,21 @@ _PATHS: dict[str, Callable[[], str]] = {
     "lists:index": paths.lists_index,
     "lists:meaning": paths.lists_meaning,
     "admin-app:home": paths.admin_home,
+    "leave:balances": paths.leave_balances,
+    "leave:holidays": paths.leave_holidays,
+    "employees:import": paths.staff_import,
+    "employees:orders_print": paths.orders_print,
+    "password_change": paths.password_change,
+    "leave:add": lambda: paths.popup("leave_add"),
+    "leave:request_new": lambda: paths.popup("leave_request"),
+    "recruitment:vacancy_add": lambda: paths.popup("vacancy_add"),
+    "employees:slot_add": lambda: paths.popup("slot_add"),
 }
 
 
 def _url(url_name: str) -> str:
-    """The address of a fixed screen by its URL name: the config/paths.py twin when there is one."""
-    builder = _PATHS.get(url_name)
-    return builder() if builder else reverse(url_name)
+    """The address of a screen or pop-up by its name (a key of _PATHS)."""
+    return _PATHS[url_name]()
 
 
 # (title, URL name, who may see it)
@@ -367,7 +374,7 @@ def orders(user: User, q: str) -> list[OrderHit]:
             order.pk,
             f"№ {order.number} · {order.employee.full_name} · {order.get_order_type_display()}",
             order.date.isoformat() if order.date else "",
-            reverse("employees:order_detail", args=[order.employee_id, order.pk]),
+            paths.popup("order_detail", employee=str(order.employee_id), order=str(order.pk)),
         )
         for order in found
     ]
@@ -419,7 +426,7 @@ def _saved_view_screens(user: User, words: list[str]) -> list[Screen]:
     view's name together; at most REPORT_LIMIT. One query."""
     from reports import registry  # local import: import cycle, as in `_report_screens`
     from reports.models import SavedView
-    from reports.views import PLAIN_VIEW  # an empty query opens this view, not the report's default view
+    from reports.page_rules import PLAIN_VIEW  # an empty query opens this view, not the report's default view
 
     reports = {key: r for key, r in registry.REPORTS.items() if r.saved_views and registry.can_open(user, r)}
     if not reports:
@@ -636,8 +643,8 @@ def person_actions(user: User, hit: PersonHit) -> list[Action]:
         return []
     found: list[Action] = []
     if all(user.has_perm(perm) for perm in _LEAVE_PERMS):
-        found.append(Action("Чөлөө бүртгэх", f"{reverse('leave:add')}?employee={hit.employee.pk}", True))
+        found.append(Action("Чөлөө бүртгэх", paths.popup("leave_add", employee=str(hit.employee.pk)), True))
     if access.can_record_event(user, EventType.CONTRACT):
-        url = reverse("employees:event", args=[hit.employee.pk, EventType.CONTRACT.value])
+        url = paths.popup("event", employee=str(hit.employee.pk), event_type=EventType.CONTRACT.value)
         found.append(Action("Гэрээ сунгах / өөрчлөх", url, True))
     return found

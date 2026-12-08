@@ -3,11 +3,10 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 // npm test runs from web/, so process.cwd() is the web/ folder.
-const inputCss = readFileSync(resolve(process.cwd(), "../app/static/css/input.css"), "utf8");
 const componentsCss = readFileSync(resolve(process.cwd(), "src/styles/components.css"), "utf8");
 const appCss = readFileSync(resolve(process.cwd(), "src/styles/app.css"), "utf8");
 
-// Each ported rule is one line in input.css. Returns its declaration block, whitespace collapsed, or null if absent.
+// Each ported rule is one line of components.css. Returns its declaration block, whitespace collapsed, or null if absent.
 function declarations(source: string, selector: string): string | null {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const line = new RegExp(`^\\s*${escaped} \\{(.*)\\}\\s*$`, "m");
@@ -48,15 +47,9 @@ const ported = [
 ];
 
 describe("components.css", () => {
-  it("finds every ported rule in input.css (sanity check on the parser)", () => {
+  it("has every ported rule on its own line with a declaration block", () => {
     for (const selector of ported) {
-      expect(declarations(inputCss, selector), selector).not.toBeNull();
-    }
-  });
-
-  it("has every ported rule with the same declaration block as input.css", () => {
-    for (const selector of ported) {
-      expect(declarations(componentsCss, selector), selector).toBe(declarations(inputCss, selector));
+      expect(declarations(componentsCss, selector), selector).not.toBeNull();
     }
   });
 

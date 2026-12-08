@@ -3,10 +3,9 @@
 import ipaddress
 from collections.abc import Callable
 
+from config import paths
 from django.conf import settings
-from django.http import HttpRequest, HttpResponse, JsonResponse
-from django.shortcuts import redirect
-from django.urls import reverse
+from django.http import HttpRequest, HttpResponse, HttpResponseRedirect, JsonResponse
 
 from accounts import audit_context
 from accounts.auth_service import PASSWORD_CHANGE_EXEMPT_API, PASSWORD_CHANGE_EXEMPT_API_PREFIXES
@@ -72,18 +71,18 @@ class ForcePasswordChangeMiddleware:
                             {"field_errors": {}, "form_errors": [], "code": "password_change_required"}, status=403
                         )
                     return self.get_response(request)
-                target = reverse("password_change")
+                target = paths.password_change()
                 if request.headers.get("HX-Request"):
                     response = HttpResponse(status=200)
                     response["HX-Redirect"] = target
                     return response
-                return redirect(target)
+                return HttpResponseRedirect(target)
         return self.get_response(request)
 
     @staticmethod
     def _exempt(path: str) -> bool:
         return (
-            path == reverse("password_change")
+            path.rstrip("/") == paths.password_change().rstrip("/")  # React's path; the Django twin has a slash
             or path == "/logout/"
             or path.startswith(settings.STATIC_URL)
         )

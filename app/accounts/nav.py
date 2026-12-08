@@ -64,11 +64,11 @@ def _sees_recruitment(request: HttpRequest) -> bool:
 
 
 def _sees_workspace(request: HttpRequest) -> bool:
-    """Whether the «Асуулт, хүснэгт» link (workspace) shows: the workspace gate (assistant/ws_views.py), asked once per request."""
+    """Whether the «Асуулт, хүснэгт» link (workspace) shows: the workspace gate (assistant/ws_gate.py), asked once per request."""
     cached: bool | None = getattr(request, "_sees_workspace", None)
     if cached is None:
         try:
-            from assistant.ws_views import can_use_workspace  # local import: assistant imports accounts
+            from assistant.ws_gate import can_use_workspace  # local import: assistant imports accounts
 
             cached = bool(can_use_workspace(request.user))
         except Exception as exc:  # the top bar is on every page: a failed check means no entry, never a 500
@@ -133,7 +133,7 @@ def _staff_type_items(request: HttpRequest, user: User) -> list[NavItem]:
 def top_nav(request: HttpRequest, own_record: bool, leave_requests: dict[str, Any]) -> list[NavGroup]:
     """The groups of the top bar for this user, in order; groups with no link the user may open are left out.
 
-    `own_record` and `leave_requests` come from the cached template tags (`hr.own_record`, `leave_tags.requests_nav`)
+    `own_record` and `leave_requests` come from the cached template tags (`hr.own_record`, `leave.services.requests_nav.requests_nav`)
     so the bar costs no query of its own.
     """
     user = request.user

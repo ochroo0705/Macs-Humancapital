@@ -1,15 +1,11 @@
 """The calendar's header: today's cell and the «Өнөөдөр» link, and the month jump form (UI_RULES §4b)."""
 
 import re
-from collections.abc import Callable
 from datetime import date
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from accounts.models import User
-from django.test import Client
-from django.utils import timezone
 
 from reports import layouts as layouts_mod
 from reports.filters import Filters
@@ -119,75 +115,3 @@ def nav_report(monkeypatch: pytest.MonkeyPatch) -> Report:
     return report
 
 
-def test_today_link_drops_lmonth(client: Client, login_as: Callable[..., User], nav_report: Report) -> None:
-    login_as(client, "HR")
-    page = client.get(PAGE, {"layout": "calendar", "lmonth": "2025-02", "lby": "start"}).content.decode()
-    match = TODAY_LINK.search(page)
-    assert match is not None
-    assert "lmonth" not in match.group(1)
-    assert "layout=calendar" in match.group(1)
-
-
-def test_month_input_present(client: Client, login_as: Callable[..., User], nav_report: Report) -> None:
-    login_as(client, "HR")
-    page = client.get(PAGE, {"layout": "calendar", "lmonth": "2025-02", "lby": "start"}).content.decode()
-    form = MONTH_FORM.search(page)
-    assert form is not None
-    text = form.group(0)
-    assert 'type="month" name="lmonth" value="2025-02"' in text
-    assert 'min="1900-01"' in text and 'max="2100-12"' in text
-    assert 'name="layout" value="calendar"' in text
-
-
-def test_month_form_keeps_layout_and_columns(client: Client, login_as: Callable[..., User], nav_report: Report) -> None:
-    login_as(client, "HR")
-    page = client.get(PAGE, {"layout": "calendar", "lmonth": "2025-02", "lby": "start"}).content.decode()
-    text = MONTH_FORM.search(page).group(0)
-    assert '<input type="hidden" name="layout" value="calendar">' in text
-    assert '<input type="hidden" name="lby" value="start">' in text
-    assert 'type="hidden" name="lmonth"' not in text
-
-
-def test_today_cell_has_data_today_on_the_current_month(
-    client: Client, login_as: Callable[..., User], nav_report: Report
-) -> None:
-    login_as(client, "HR")
-    today = timezone.localdate()
-    page = client.get(PAGE, {"layout": "calendar", "lby": "start"}).content.decode()
-    assert re.search(rf'data-day="{today:%Y-%m-%d}"[^>]*data-today', page)
-    # only one grid cell is today
-    assert len(re.findall(r'<div data-day="[^"]*"[^>]*data-today', page)) == 1
-
-
-def test_month_tools_sit_in_one_right_group_apart_from_the_heading(
-    client: Client, login_as: Callable[..., User], nav_report: Report
-) -> None:
-    login_as(client, "HR")
-    page = client.get(PAGE, {"layout": "calendar", "lmonth": "2025-02", "lby": "start"}).content.decode()
-    group = re.search(r"<div data-calendar-tools[^>]*>(.*?)</form>\s*</div>", page, re.DOTALL)
-    assert group is not None
-    inside = group.group(1)
-    assert 'aria-label="Өмнөх сар"' in inside
-    assert 'aria-label="Дараах сар"' in inside
-    assert "Өнөөдөр</a>" in inside
-    assert "data-month-form" in inside
-    assert "<h2" not in inside
-    assert page.index("<h2") < group.start()  # the heading comes first, on the left
-    # the month input carries the label; the form does not repeat it
-    assert 'aria-label="Сар сонгох"' not in MONTH_FORM.search(page).group(0).split("<input")[0]
-    assert page.count('aria-label="Сар сонгох"') == 1
-
-
-@pytest.mark.parametrize("params", [{"lmonth": "2025-02"}, {"lweek": "2025-02-03"}], ids=["month", "week"])
-def test_tools_container_wraps_on_a_phone(
-    client: Client, login_as: Callable[..., User], nav_report: Report, params: dict[str, str]
-) -> None:
-    # Regression guard (Task 20a): a shrink-0 container kept its natural width (about 460 px) on a 375 px phone, so the
-    # month picker overflowed the page sideways. The container must be allowed to shrink and wrap (max-w-full).
-    login_as(client, "HR")
-    page = client.get(PAGE, {"layout": "calendar", "lby": "start", **params}).content.decode()
-    tag = re.search(r"<div data-calendar-tools[^>]*>", page)
-    assert tag is not None
-    classes = re.search(r'class="([^"]*)"', tag.group(0)).group(1).split()
-    assert "max-w-full" in classes
-    assert "shrink-0" not in classes

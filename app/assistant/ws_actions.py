@@ -2,9 +2,8 @@
 ask the model for a change, undo, save a tab as a saved table and delete a saved table.
 
 Each function returns an outcome (a status code plus the Mongolian line the viewer sees) and never touches a request,
-a message, a redirect or a template. The Django views in ws_views.py and saved_views.py and the API routes in
-app/api/assistant_workspace.py call these and add their own answer. Owners are checked by the caller (the view or the
-route fetches the tab with owner=user), as in ws_service.
+a message, a redirect or a template. The API routes in app/api/assistant_workspace.py call these and add their own
+answer. Owners are checked by the caller (the route fetches the tab with owner=user), as in ws_service.
 
 The viewer's text is cleaned with clean_text first: a NUL character is never stored (PostgreSQL refuses it in a text
 column), then the ends are stripped.

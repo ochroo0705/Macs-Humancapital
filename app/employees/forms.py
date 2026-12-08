@@ -10,7 +10,6 @@ from django.core.files.uploadedfile import UploadedFile
 from django.db.models import F, Func, Model, Q, Value
 from django.db.models.functions import Upper
 from django.forms.models import fields_for_model, model_to_dict
-from django.urls import reverse
 from django.utils import timezone
 from lists.models import DEATH, MeaningfulEntry
 from lists.quick import mark_addable
@@ -1514,7 +1513,6 @@ class HireAddressForm(AddressRowForm):
         # Changing the city re-fetches only the district select (employees:district_options), so it follows the city.
         self.fields["city"].widget.attrs.update(
             {
-                "hx-get": reverse("employees:district_options"),
                 "hx-trigger": "change",
                 "hx-target": "#addr-district-wrap",
                 "hx-swap": "outerHTML",

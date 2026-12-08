@@ -3,7 +3,6 @@ import secrets
 import pytest
 from django.contrib.auth import get_user_model
 from django.test import Client
-from django.urls import reverse
 
 PASSWORD = secrets.token_urlsafe(16)
 NEW_PASSWORD = "Aa1" + secrets.token_urlsafe(12)
@@ -81,7 +80,8 @@ def test_html_redirect_unchanged(forced_client: Client) -> None:
     response = forced_client.get("/")
 
     assert response.status_code == 302
-    assert response["Location"] == reverse("password_change")
+    # The React page (App.tsx route), not the Django twin at /password/change/, which the Django UI retirement removes.
+    assert response["Location"] == "/password/change"
 
 
 def test_password_without_csrf_refused(user_for_password: object) -> None:

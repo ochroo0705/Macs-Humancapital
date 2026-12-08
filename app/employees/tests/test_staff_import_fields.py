@@ -198,7 +198,7 @@ def test_template_example_uses_a_valid_work_condition_and_no_guessed_lookups() -
     from openpyxl import load_workbook
 
     from employees.staff_import.template import template_bytes
-    from employees.staff_import.views import WORK_CONDITION_CHOICES
+    from employees.staff_import.service import WORK_CONDITION_CHOICES
 
     sheet = load_workbook(BytesIO(template_bytes(include_salary=True))).active
     assert sheet is not None

@@ -7,7 +7,7 @@
   </div>
   {% if form %}
   <form id="{{ form_id }}"{% if form.is_bound %} data-dirty{% endif %} novalidate hx-post="{% if open_new %}{% url 'employees:personal_add' employee.pk kind %}{% else %}{% url 'employees:personal_edit' employee.pk kind open_key %}{% endif %}?inline=1" hx-target="#list-{{ kind }}" hx-swap="outerHTML">{% csrf_token %}{% for hidden in form.hidden_fields %}{{ hidden }}{% endfor %}</form>
-  {% for slug, label in empty_lists %}<p class="mt-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">{{ label }} жагсаалт хоосон байна. <a href="{% url 'lists:list' slug %}" class="text-violet-700 hover:underline">Жагсаалт</a> хэсэгт нэмнэ үү.</p>{% endfor %}
+  {% for slug, label in empty_lists %}<p class="mt-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">{{ label }} жагсаалт хоосон байна. <a href="{{ lists_url }}{{ slug }}/" class="text-violet-700 hover:underline">Жагсаалт</a> хэсэгт нэмнэ үү.</p>{% endfor %}
   {% endif %}
   {% if errors %}<div class="mt-2 rounded bg-red-50 p-2 text-sm text-red-700">{% for e in errors %}<p>{{ e }}</p>{% endfor %}</div>{% endif %}
   {% if items or open_new %}<div class="ptable"><table>

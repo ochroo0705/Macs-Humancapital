@@ -40,7 +40,37 @@ from employees.staff_import.service import (
     upload,
 )
 
-from .test_staff_import_views import HEADINGS, KEYS, NO_SALARY_KEYS, SHEET, make_xlsx, person
+SHEET = "Ажилтан"
+KEYS = ("family_name", "given_name", "register_no", "start", "department", "position", "base_salary")
+HEADINGS = ["Овог", "Нэр", "Регистр", "Ажилд орсон огноо", "Хэлтэс", "Албан тушаал", "Цалин"]
+NO_SALARY_KEYS = KEYS[:-1]
+
+
+def make_xlsx(rows: list[list[object]], headings: list[str] = HEADINGS) -> bytes:
+    wb = Workbook()
+    ws = wb.active
+    assert ws is not None
+    ws.title = SHEET
+    ws.append(headings)
+    for row in rows:
+        ws.append(row)
+    buffer = io.BytesIO()
+    wb.save(buffer)
+    return buffer.getvalue()
+
+
+def person(serial: int, **changes: Any) -> list[object]:
+    cells: dict[str, Any] = {
+        "family_name": "Бат",
+        "given_name": f"Дорж{serial}",
+        "register_no": f"УБ991122{serial:02d}",
+        "start": date(2026, 3, 1),
+        "department": "Санхүү",
+        "position": "Нягтлан",
+        "base_salary": 1500000,
+        **changes,
+    }
+    return [cells[key] for key in KEYS]
 
 pytestmark = pytest.mark.django_db
 

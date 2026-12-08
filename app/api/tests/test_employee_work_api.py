@@ -26,9 +26,9 @@ from employees.models import (
     OrderType,
 )
 from employees.services import history, macs_writes
+from employees.services.session_flash import ORDER_WARNING_KEY
 from employees.tests.conftest import hire_values, link_login
 from employees.tests.test_events import rec
-from employees.views import ORDER_WARNING_KEY
 from leave.models import GrantKind, LeaveSettings, LeaveTypeExt
 from leave.services import writes as leave_writes
 from macs.models import Branch, LeaveTypeRow, Office

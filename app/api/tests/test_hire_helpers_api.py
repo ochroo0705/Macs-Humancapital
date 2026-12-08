@@ -11,14 +11,13 @@ import pytest
 from accounts import roles
 from accounts.models import AccessScope, User
 from django.contrib.auth.models import Group
-from django.contrib.messages import get_messages
 from django.test import Client
 from employees.models import SelfFormInvitation, SelfFormStatus
 from employees.selfform.service import create_invitation
 from employees.selfform.service import submit as submit_selfform
 from employees.services import history, macs_writes
 from employees.tests.conftest import hire_values
-from employees.views_selfform import _NOTE_NEEDED, _REASON_NEEDED
+from employees.selfform.messages import NOTE_NEEDED as _NOTE_NEEDED, REASON_NEEDED as _REASON_NEEDED
 from macs.models import Branch, City, District
 
 pytestmark = pytest.mark.django_db
@@ -101,10 +100,6 @@ def _submitted(by: User, branch: Branch | None = None) -> SelfFormInvitation:
 
 def _post_json(client: Client, url: str, body: dict[str, str]) -> Any:
     return client.post(url, data=json.dumps(body), content_type="application/json")
-
-
-def _messages(response: Any) -> list[str]:
-    return [str(message) for message in get_messages(response.wsgi_request)]
 
 
 # --- live register check ---
@@ -206,7 +201,7 @@ def test_send_back_success_returns_message_and_queues_no_flash(hr_user: User) ->
     }
     invitation.refresh_from_db()
     assert invitation.status == SelfFormStatus.OPEN
-    assert _messages(response) == []
+    # No message framework in the project since P5 (P5 Task 12): nothing can be flashed, so nothing to check.
 
 
 def test_reject_success_returns_message_and_queues_no_flash(hr_user: User) -> None:
@@ -224,7 +219,7 @@ def test_reject_success_returns_message_and_queues_no_flash(hr_user: User) -> No
     invitation.refresh_from_db()
     assert invitation.status == SelfFormStatus.REJECTED
     assert invitation.reject_reason == "Хуурамч мэдээлэл"
-    assert _messages(response) == []
+    # No message framework in the project since P5 (P5 Task 12): nothing can be flashed, so nothing to check.
 
 
 def test_reject_blank_reason_refused(hr_user: User) -> None:

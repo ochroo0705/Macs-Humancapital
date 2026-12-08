@@ -6,9 +6,7 @@ import pytest
 from accounts.models import User
 from django.contrib.auth.models import Group
 from django.db import connection
-from django.test import Client
 from django.test.utils import CaptureQueriesContext
-from django.urls import reverse
 from django.utils import timezone
 from leave.models import LeaveSettings
 from leave.services import records
@@ -21,9 +19,8 @@ from employees.listing import Row, employee_rows
 from employees.models import Employee
 from employees.services import history
 
-from .conftest import hire_values, link_login
+from .conftest import hire_values
 from .helpers import next_order_number
-from .test_views import login_as
 
 pytestmark = pytest.mark.django_db
 TODAY = date(2026, 10, 14)
@@ -37,27 +34,6 @@ def _user(role: str, name: str = "t1") -> User:
 
 def _rows() -> list[Row]:
     return employee_rows(Employee.objects.all(), TODAY)
-
-
-def test_home_opens_the_today_page(client: Client) -> None:
-    login_as(client, "HR")
-    response = client.get("/")
-    assert response.status_code == 302
-    assert response["Location"] == reverse("employees:today")
-
-
-def test_today_page_needs_login(client: Client) -> None:
-    assert client.get(reverse("employees:today")).status_code == 302
-
-
-def test_today_page_shows_tiles_and_empty_states(client: Client, hired: Employee, frozen_today: date) -> None:
-    login_as(client, "HR")
-    body = client.get(reverse("employees:today")).content.decode()
-    assert 'data-tile="headcount">1<' in body
-    assert 'data-tile="away">0<' in body
-    assert 'data-tile="orders"' not in body  # no order badge: every order is numbered (D-083)
-    assert "Өнөөдөр чөлөөтэй хүн алга." in body
-    assert 'class="card-soft' in body
 
 
 def test_headcount_skips_people_who_left(hired: Employee) -> None:
@@ -122,14 +98,6 @@ def test_birthday_needs_the_personal_right(hired: Employee) -> None:
     hired.save()
     kinds = [u.kind for u in today.upcoming(_user("Accountant", "acc2"), _rows(), TODAY)]
     assert "birthday" not in kinds
-
-
-def test_employee_sees_only_their_own_row(client: Client, hired: Employee) -> None:
-    user = login_as(client, "Employee", "emp_self")
-    link_login(hired, user)
-    body = client.get(reverse("employees:today")).content.decode()
-    assert 'data-tile="headcount">1<' in body
-    assert 'data-tile="orders"' not in body
 
 
 @pytest.fixture

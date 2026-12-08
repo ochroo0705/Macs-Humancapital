@@ -1,6 +1,6 @@
 """The text of the workspace table: the Mongolian reason lines, the operator words, the number and cell text, and
 the column names the page shows (the model's headings, the reviewed view labels). Pure functions with no request, no
-database and no page: ws_views.py calls them and keeps the old private names as aliases.
+database and no page.
 
 `views_of` is a callable that gives the governed views a viewer may read (ws_views passes its own catalogue seam, so
 the tests can replace it without Firebird).

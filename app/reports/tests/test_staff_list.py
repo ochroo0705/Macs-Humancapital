@@ -1,27 +1,23 @@
 import re
-from collections.abc import Callable
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
 
 import pytest
 from accounts.models import User
-from django.contrib.auth.models import Permission
 from django.db import connection
-from django.test import Client
 from django.test.utils import CaptureQueriesContext
-from django.urls import reverse
 from django.utils import timezone
 from employees import access, listing
 from employees import today as today_facts
-from employees.tests.helpers import next_order_number
 from employees.listing import employee_rows
 from employees.models import PERSONAL_FIELDS, Employee, EmployeeExt
 from employees.services import history, macs_writes
 from employees.tests.conftest import hire_values, named
-from macs.models import AddressRow, BirthPlace, City, District, MaritalStatus, Nationality
+from employees.tests.helpers import next_order_number
+from macs.models import AddressRow, BirthPlace, City, District, Nationality
 
-from reports.filters import Filters, describe
+from reports.filters import Filters
 from reports.staff_list import PERSONAL, REPORT, rows
 from reports.table import allowed_columns, build_table
 
@@ -102,17 +98,6 @@ def test_accountant_sees_salary_not_personal(accountant_user: User) -> None:
     assert "salary" in keys and "register_no" not in keys
 
 
-def test_catalogue_links_staff_list(client: Client, login_as: Callable[..., User]) -> None:
-    login_as(client, "HR")
-    assert 'href="/reports/staff-list/' in client.get("/reports/").content.decode()
-
-
-def test_salary_cell_renders_as_money(client: Client, login_as: Callable[..., User], hired: Employee) -> None:
-    login_as(client, "Accountant")
-    page = client.get("/reports/staff-list/?cols=name&cols=salary").content.decode()
-    assert "2,500,000₮" in page
-
-
 def test_as_of_note_only_for_another_day() -> None:
     assert REPORT.note is not None
     assert REPORT.note(Filters()) == ""
@@ -120,28 +105,6 @@ def test_as_of_note_only_for_another_day() -> None:
         "2026-03-01 өдрийн байдлаар: төлөв, хэлтэс, албан тушаал, гэрээ тухайн өдрийнх "
         "(MACS Human Capital-д ажлын түүхгүй ажилтных өнөөдрийнх); нас, ажилласан жил тухайн өдрөөр; бусад багана өнөөдрийнх."
     )
-
-
-def test_empty_money_cell_renders_blank(
-    client: Client, login_as: Callable[..., User], actor: User, job_values: dict[str, Any]
-) -> None:
-    legacy(actor, job_values, salary=Decimal("0"))  # no salary: current_salary is None
-    login_as(client, "Accountant")
-    page = client.get("/reports/staff-list/?cols=name&cols=salary").content.decode()
-    assert '<td class="text-right"></td>' in page
-
-
-def test_employee_list_address_opens_the_staff_report(client: Client, login_as: Callable[..., User]) -> None:
-    login_as(client, "HR")
-    response = client.get("/employees/")
-    assert response.status_code == 302 and response["Location"] == "/reports/staff-list/"
-    kept = client.get("/employees/?state=left&department=7&group=1")
-    assert kept["Location"] == "/reports/staff-list/?department=7&state=left&group=department"
-    client.logout()
-    reporter = User.objects.create_user("reporter", password="x-long-pass-123")  # noqa: S106
-    reporter.user_permissions.add(Permission.objects.get(content_type__app_label="reports", codename="view_reports"))
-    client.force_login(reporter)  # may open reports, but may not see the employees
-    assert client.get("/employees/", follow=True).status_code == 403
 
 
 def _city(name: str) -> City:
@@ -253,14 +216,6 @@ def test_gender_filter_is_ignored_without_view_personal(
     assert {women.pk, men.pk} <= ids(accountant_user, Filters(gender="F"))
     hr_women = ids(hr_user, Filters(gender="F"))  # the positive control: HR is filtered
     assert women.pk in hr_women and men.pk not in hr_women
-
-
-def test_gender_select_only_with_view_personal(client: Client, login_as: Callable[..., User]) -> None:
-    login_as(client, "Accountant", "accountant-gender")
-    assert 'name="gender"' not in client.get("/reports/staff-list/?add=gender").content.decode()
-    client.logout()
-    login_as(client, "HR", "hr-gender")
-    assert 'name="gender"' in client.get("/reports/staff-list/?add=gender").content.decode()
 
 
 # Legacy people (no MACS Human Capital job history) on another day.
@@ -414,148 +369,19 @@ def test_salary_filter_is_direct_permission_gated(hr_user: User, accountant_user
     assert _listed(accountant_user, nobody) == set()
 
 
-def test_unpermitted_filter_has_no_effect_via_page(client: Client, login_hr: User, hired: Employee) -> None:
-    plain = client.get("/reports/staff-list/").context["table"]
-    filtered = client.get("/reports/staff-list/?salary_from=9999999999").context["table"]
-    assert filtered.count == plain.count >= 1
-    assert filtered.filters.extra == ()
-    assert not any("Үндсэн цалин" in line for line in describe(filtered.filters, REPORT.filters))
-
-
-def test_type_select_on_staff_page(login_hr: User, client: Client) -> None:
-    page = client.get("/reports/staff-list/").content.decode()
-    assert 'name="emptype"' in page
-    for label in (
-        "Ажилчид",
-        "Гадаад нөөц",
-        "Ажиллаж байсан",
-        "Орохоор бүртгүүлсэн",
-        "Гэрээт ажилтан",
-        "Өндөр настан",
-        "Хөлсөөр ажиллах гэрээтэй",
-        "Туршилтын хугацааны ажилтан",
-    ):
-        assert label in page
-
-
-def test_state_disabled_for_type_2(login_hr: User, client: Client) -> None:
-    state = re.search(r'<select[^>]*name="state"[^>]*>', client.get("/reports/staff-list/?emptype=2").content.decode())
-    assert state is not None
-    assert " disabled" in state.group(0)
-    working = re.search(r'<select[^>]*name="state"[^>]*>', client.get("/reports/staff-list/?emptype=1").content.decode())
-    assert working is not None
-    assert " disabled" not in working.group(0)
-
-
 # The «Шүүлтүүр нэмэх» picker and the removable filter chips (UI_RULES §4b «Column filter chips»).
 
 
-def test_picker_lists_only_offered_filters(login_hr: User, client: Client, login_as: Callable[..., User]) -> None:
-    hr_page = client.get("/reports/staff-list/").content.decode()
-    assert "Шүүлтүүр нэмэх" in hr_page
-    assert "add=education_level" in hr_page  # HR has view_personal
-    assert "add=salary" not in hr_page  # HR has no view_salary
-    assert "Column filters of a report" not in hr_page  # a template comment never reaches the page
-    client.logout()
-    login_as(client, "Accountant", "accountant-picker")
-    accountant_page = client.get("/reports/staff-list/").content.decode()
-    assert "add=salary" in accountant_page  # the accountant has view_salary
-    assert "add=education_level" not in accountant_page  # and no view_personal
-
-
-def test_active_filter_shows_as_chip_and_keeps_value(client: Client, login_hr: User) -> None:
-    page = client.get("/reports/staff-list/?hired_from=2020-01-01").content.decode()
-    assert re.search(r'name="hired_from"[^>]*value="2020-01-01"', page) is not None
-    remove = re.search(r'href="([^"]+)"[^>]*aria-label="Шүүлтүүрийг арилгах"', page)
-    assert remove is not None
-    assert "hired_from" not in remove.group(1)
-
-
-def test_add_param_draws_empty_chip(client: Client, login_hr: User) -> None:
-    page = client.get("/reports/staff-list/?add=nationality").content.decode()
-    assert '<select name="nationality"' in page
-    assert 'name="add" value="nationality"' in page  # the round trip keeps the chip
-    printed = re.search(r'href="(/reports/staff-list/print/[^"]*)"', page)
-    assert printed is not None and "add=" not in printed.group(1)
-    excel = re.search(r'href="(/api/v1/reports/staff-list/excel[^"]*)"', page)
-    assert excel is not None and "add=" not in excel.group(1)
-
-
-def test_sort_links_keep_valueless_chip(client: Client, login_hr: User) -> None:
-    page = client.get("/reports/staff-list/?add=nationality").content.decode()
-    sort_hrefs = re.findall(r'href="([^"]*sort=[^"]*)"', page)
-    assert sort_hrefs  # the control: the table has sortable headers
-    assert all("add=nationality" in href for href in sort_hrefs)
-    # the Багана pop-up gets the chip too, and keeps it as a hidden field
-    columns = client.get("/reports/staff-list/columns/?add=nationality").content.decode()
-    assert 'name="add" value="nationality"' in columns
-
-
-def test_chip_option_without_name_reads_dash(client: Client, login_hr: User) -> None:
-    # the database keeps NULL names only in some code lists (Nationality's column is NOT NULL): use MaritalStatus
-    nameless = MaritalStatus.objects.create(name=None)
-    page = client.get("/reports/staff-list/?add=marital_status").content.decode()
-    assert f'<option value="{nameless.pk}">—</option>' in page
-    assert ">None<" not in page
-
-
-def test_unoffered_add_is_ignored(client: Client, login_hr: User) -> None:
-    page = client.get("/reports/staff-list/?add=salary").content.decode()
-    assert 'data-column-chip="salary"' not in page
-    assert 'name="salary_from"' not in page
-    assert 'name="add" value="salary"' not in page
-
-
-def test_other_reports_show_no_picker(client: Client, login_hr: User) -> None:
-    response = client.get("/reports/children/")
-    assert response.status_code == 200  # so the check below sees the page, not an error
-    assert "Шүүлтүүр нэмэх" not in response.content.decode()
-
-
-def test_staff_cards_show_a_photo_slot_and_hr_gets_hire_and_import(
-    client: Client, login_hr: User, hired: Employee
-) -> None:
-    """The staff list's cards carry the person's picture (an initial on a tile without one), and the header has the
-    hire and import buttons for who may manage staff."""
-    page = client.get("/reports/staff-list/", {"layout": "cards"}).content.decode()
-    assert hired.given_name[0] in page and "rounded-xl bg-violet-100" in page
-    assert reverse("employees:add") in page and reverse("employees:import") in page
-
-
-def test_other_reports_have_no_hire_buttons(client: Client, login_hr: User) -> None:
-    page = client.get("/reports/children/").content.decode()
-    assert reverse("employees:add") not in page
-
-
 def test_a_long_filter_bar_folds_away_all_but_the_four_most_useful() -> None:
-    from reports.views import _secondary_filters
+    from reports.page_rules import secondary_filters as _secondary_filters
 
     staff = ("state", "as_of", "branch", "department", "position", "emptype", "gender", "age_range")
     assert _secondary_filters(staff) == ("branch", "position", "gender", "age_range")  # kept: state, as_of, department, emptype
     assert _secondary_filters(("state", "as_of", "branch", "department", "age_range")) == ()  # five: not slimmed
 
 
-def test_folded_filters_are_in_the_add_menu_and_appear_when_picked_or_applied(client: Client, login_hr: User) -> None:
-    page = client.get("/reports/staff-list/").content.decode()
-    for name in ("branch", "position", "gender", "age_range"):
-        assert f'data-filter="{name}"' not in page, name  # folded away: not drawn
-    for name in ("state", "as_of", "department", "emptype"):
-        assert f'data-filter="{name}"' in page, name
-    menu = page[page.index("data-column-picker") :]
-    for label in ("Салбар", "Албан тушаал", "Хүйс", "Нас"):
-        assert label in menu, label
-    assert "add=gender" in menu and "data-filters-more" not in page  # one menu, no second button
-    picked = client.get("/reports/staff-list/", {"add": "gender"}).content.decode()
-    assert 'data-filter="gender"' in picked and 'name="add" value="gender"' in picked
-    assert 'aria-label="Шүүлтүүрийг арилгах"' in picked  # the ✕
-    applied = client.get("/reports/staff-list/", {"gender": "F"}).content.decode()
-    assert 'data-filter="gender"' in applied  # a value shows the control without being picked
-    short = client.get("/reports/children/").content.decode()
-    assert "data-filters-more" not in short
-
-
 def test_add_names_do_not_clash_between_built_in_and_column_filters() -> None:
     from reports.column_filters import COLUMN_FILTERS
-    from reports.views import FOLDABLE
+    from reports.page_rules import FOLDABLE
 
     assert not set(FOLDABLE) & set(COLUMN_FILTERS)

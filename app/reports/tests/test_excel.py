@@ -1,22 +1,15 @@
 import io
-from collections.abc import Callable
 from datetime import date
-from types import SimpleNamespace
 from typing import Any
 
 import openpyxl
 import pytest
-from accounts.models import User
 from django.contrib.auth.models import Group, Permission
-from django.test import Client
-from django.utils import timezone
-from employees.models import Employee
 
 from reports.excel import workbook_bytes
 from reports.filters import Filters
-from reports.registry import REPORTS
 from reports.table import Cell, Table
-from reports.types import Column, Report
+from reports.types import Column
 
 pytestmark = pytest.mark.django_db
 
@@ -32,44 +25,6 @@ def _remove_export_switch() -> None:
     """Take `accounts.export_lists` away from the HR group (the accounts migrations give it to HR)."""
     export = Permission.objects.get(codename="export_lists", content_type__app_label="accounts")
     Group.objects.get(name="HR").permissions.remove(export)
-
-
-def test_excel_matches_screen(client: Client, login_hr: User, hired: Employee) -> None:
-    resp = client.get("/reports/staff-list/excel/?cols=code&cols=first_hire_date")
-    ws = _sheet(resp.content)
-    assert ws["A1"].value == "Ажилтны хүснэгт"
-    assert [c.value for c in ws[4]] == ["Код", "Ажилд орсон"]
-    assert ws["B5"].value.date() == date(2026, 1, 5) and ws["B5"].number_format == "yyyy-mm-dd"
-
-
-def test_excel_needs_export_switch(client: Client, login_as: Callable[..., User]) -> None:
-    _remove_export_switch()
-    login_as(client, "HR")
-    assert client.get("/reports/staff-list/excel/").status_code == 403
-
-
-def test_excel_drops_forbidden_columns(client: Client, login_hr: User) -> None:
-    resp = client.get("/reports/staff-list/excel/?cols=code&cols=salary")
-    ws = _sheet(resp.content)
-    assert [c.value for c in ws[4] if c.value is not None] == ["Код"]
-
-
-def test_excel_response_is_an_attachment_named_by_key_and_day(client: Client, login_hr: User) -> None:
-    resp = client.get("/reports/staff-list/excel/?cols=code")
-    assert resp.status_code == 200 and resp["Content-Type"] == XLSX
-    assert resp["Content-Disposition"] == (f'attachment; filename="staff-list-{timezone.localdate().isoformat()}.xlsx"')
-
-
-def test_excel_unknown_report_is_404(client: Client, login_hr: User) -> None:
-    assert client.get("/reports/no-such-report/excel/").status_code == 404
-
-
-def test_excel_button_only_with_export_switch(client: Client, login_as: Callable[..., User]) -> None:
-    login_as(client, "HR", "hr-with-export")
-    assert 'href="/api/v1/reports/staff-list/excel' in client.get("/reports/staff-list/").content.decode()
-    _remove_export_switch()
-    login_as(client, "HR", "hr-without-export")
-    assert "/excel/" not in client.get("/reports/staff-list/").content.decode()
 
 
 def _cell(value: Any) -> Cell:
@@ -141,30 +96,6 @@ def test_workbook_takes_three_arguments_with_a_default_sheet_name() -> None:
     )
     ws = _sheet(workbook_bytes("Туршилт", [], table))
     assert ws.title == "Тайлан" and ws["A1"].value == "Туршилт"
-
-
-def test_excel_drops_personal_columns_for_accountant(client: Client, login_as: Callable[..., User]) -> None:
-    login_as(client, "Accountant")
-    resp = client.get("/reports/staff-list/excel/?cols=code&cols=clan_name&cols=gender&cols=birthplace")
-    assert resp.status_code == 200
-    assert [c.value for c in _sheet(resp.content)[4] if c.value is not None] == ["Код"]
-
-
-def test_control_characters_are_dropped_from_text_cells(
-    client: Client, login_hr: User, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    report = Report(
-        key="ctl",
-        title="Тэмдэгт",
-        filters=(),
-        columns=(Column(key="v", label="Утга", value=lambda r: r.v),),
-        default_columns=("v",),
-        rows=lambda user, filters: [SimpleNamespace(v="AB")],  # a control character a MACS text may hold
-    )
-    monkeypatch.setitem(REPORTS, "ctl", report)
-    resp = client.get("/reports/ctl/excel/")
-    assert resp.status_code == 200
-    assert _sheet(resp.content)["A5"].value == "AB"
 
 
 def test_workbook_without_count_has_no_total_row() -> None:

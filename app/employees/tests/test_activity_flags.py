@@ -14,7 +14,6 @@ from typing import Any
 
 import pytest
 from accounts.models import User
-from django.test import RequestFactory
 from django.utils import timezone
 from leave.models import LeaveSettings, LeaveTypeExt
 from leave.services import ledger
@@ -22,15 +21,12 @@ from leave.services import records as leave_records
 from leave.services.records import Draft
 from macs.models import AcademicDegree, Bank, City, District, EducationLevel, FamilyRelation, LeaveTypeRow
 
-from employees import views as employee_views
-from employees.tests.helpers import next_order_number
-from employees.forms import EmployeeForm
-from employees.models import PERSONAL_FIELDS, PERSONAL_LOG_FIELDS, ActivityEntry, Employee
+from employees.models import ActivityEntry, Employee
 from employees.services import events, history, logins, macs_writes, records, setup
 from employees.services import personal_writes as pw
 from employees.services.records import SALARY_FIELDS
 from employees.staff_import.run import run_import
-from employees.tests.helpers import record_signed
+from employees.tests.helpers import next_order_number, record_signed
 from employees.tests.test_staff_import_run import make_draft, person
 
 from .conftest import hire_values, named
@@ -60,7 +56,15 @@ def _since(last_id: int) -> list[ActivityEntry]:
 
 
 def _hire(actor: User, job_values: dict[str, Any], register_no: str, salary: Decimal | None) -> Employee:
-    return history.hire(hire_values(register_no), {}, start=date(2026, 1, 5), job=job_values, salary=salary, by=actor, order_number=next_order_number())
+    return history.hire(
+        hire_values(register_no),
+        {},
+        start=date(2026, 1, 5),
+        job=job_values,
+        salary=salary,
+        by=actor,
+        order_number=next_order_number(),
+    )
 
 
 # --- salary-bearing flows -------------------------------------------------------------------------------------------
@@ -299,19 +303,3 @@ def test_no_entry_quotes_salary_unflagged(actor: User, job_values: dict[str, Any
     flow_setup_and_login(actor, job_values)
     leaked = [e.message for e in ActivityEntry.objects.all() if quotes_salary(e) and not e.sensitive]
     assert leaked == []
-
-
-def test_personal_log_fields_do_not_change_permissions(actor: User, job_values: dict[str, Any]) -> None:
-    """The education fields are logged as personal but are not hidden by the permission rules: a user without
-    view_personal still sees them on the Ажил form, exactly as before PERSONAL_LOG_FIELDS existed."""
-    assert "education_level" not in PERSONAL_FIELDS and "academic_degree" not in PERSONAL_FIELDS
-    assert {"education_level", "academic_degree"} <= PERSONAL_LOG_FIELDS
-    assert PERSONAL_FIELDS <= PERSONAL_LOG_FIELDS
-    emp = _hire(actor, job_values, "УБ10000012", None)
-    viewer = User.objects.create_user("no_personal_view", password="x-long-pass-123")  # noqa: S106
-    request = RequestFactory().get("/")
-    request.user = viewer
-    form = employee_views._employee_form(request, emp)
-    full = set(EmployeeForm(employee=emp).fields)
-    assert set(form.fields) == full - PERSONAL_FIELDS
-    assert {"education_level", "academic_degree"} <= set(form.fields)

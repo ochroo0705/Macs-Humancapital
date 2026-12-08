@@ -1,10 +1,8 @@
-from collections.abc import Callable
 from decimal import Decimal
 from typing import Any
 
 import pytest
 from accounts.models import User
-from django.test import Client
 from employees.models import Employee
 from macs.models import EmployeeIncomeRow, FamilyRelation, FamilyRow, IncomeLevel
 
@@ -104,29 +102,3 @@ def test_level_boundaries(accountant_user: User, actor: User, job_values: dict[s
     assert _line(accountant_user, above_all).level == NO_LEVEL
 
 
-def test_accountant_without_personal_right_sees_no_age_or_gender(client: Client, login_as: Callable[..., User]) -> None:
-    login_as(client, "Accountant", "acc")
-    response = client.get("/reports/household-income/")
-    assert response.status_code == 200
-    page = response.content.decode()
-    assert "Өрхийн амьжиргааны баталгаажих түвшний тайлан" in page
-    assert ">Нас <span" not in page
-    assert ">Хүйс <span" not in page
-
-
-def test_admin_sees_age_and_gender_headers(client: Client, login_as: Callable[..., User]) -> None:
-    """The positive control for the accountant test: with view_personal the two headers are shown."""
-    login_as(client, "Admin", "adm")
-    page = client.get("/reports/household-income/").content.decode()
-    assert ">Нас <span" in page
-    assert ">Хүйс <span" in page
-
-
-def test_hr_without_salary_right_is_refused(client: Client, login_as: Callable[..., User]) -> None:
-    login_as(client, "HR", "hr")
-    assert client.get("/reports/household-income/").status_code == 403
-
-
-def test_employee_role_refused(client: Client, login_as: Callable[..., User]) -> None:
-    login_as(client, "Employee", "emp")
-    assert client.get("/reports/household-income/").status_code == 403

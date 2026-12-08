@@ -1,15 +1,11 @@
 """The budget line on a vacancy: advisory, read from the slot rules, shown only with the slot switch on."""
 
 import pytest
-from accounts.models import User
-from django.test import Client
-from django.urls import reverse
 from django.utils import timezone
 from employees.models import CompanySettings
 from employees.services import slots
 from macs.models import Branch, NazgRow, Position
 
-from recruitment.models import Vacancy
 from recruitment.services import slot_line
 
 from .conftest import make_vacancy
@@ -112,30 +108,3 @@ def test_another_open_vacancy_reserves_the_post(position: Position, branch: Bran
     assert _describe(position, branch, exclude=other.pk).warning == ""  # type: ignore[union-attr]  # its own line ignores itself
 
 
-def test_endpoint_needs_the_manage_right(client: Client, actor: User, hr_user: User) -> None:
-    url = reverse("recruitment:vacancy_slot_line")
-    client.force_login(actor)
-    assert client.get(url).status_code == 403
-    client.force_login(hr_user)
-    assert client.get(url).status_code == 200
-
-
-def test_popup_live_check_sends_only_the_four_fields(client: Client, hr_user: User) -> None:
-    client.force_login(hr_user)
-    html = client.get(reverse("recruitment:vacancy_add")).content.decode()
-    assert 'id="vacancy-form"' in html
-    include = html.split('hx-include="')[1].split('"')[0]
-    assert all(f"[name={name}]" in include for name in ("position", "branch", "desired_start", "headcount"))
-    assert "csrf" not in include  # the token must not travel in the GET query string
-
-
-def test_endpoint_and_page_show_the_line(client: Client, hr_user: User, position: Position, branch: Branch) -> None:
-    _switch()
-    _posts(position, branch, 1)
-    vacancy: Vacancy = make_vacancy()
-    vacancy.branch = branch
-    vacancy.save()
-    client.force_login(hr_user)
-    params = {"position": position.pk, "branch": branch.pk, "headcount": 1}
-    assert "сул 1" in client.get(reverse("recruitment:vacancy_slot_line"), params).content.decode()
-    assert "сул 1" in client.get(reverse("recruitment:vacancy_detail", args=[vacancy.pk])).content.decode()

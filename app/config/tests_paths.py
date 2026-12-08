@@ -2,69 +2,29 @@ import ast
 from pathlib import Path
 
 import pytest
-from django.urls import reverse
 
 from config import paths
 
 PATHS_FILE = Path(__file__).with_name("paths.py")
 
-# (React path from paths.*, Django reverse() result) for every builder that has a Django twin.
-EQUIVALENT = [
-    (paths.home(), reverse("home")),
-    (paths.me(), reverse("me")),
-    (paths.employee(7), reverse("employees:detail", args=[7])),
-    (paths.employees_today(), reverse("employees:today")),
-    (paths.employee_new(), reverse("employees:add")),
-    (paths.orders(), reverse("employees:orders")),
-    (paths.selfforms(), reverse("employees:selfforms")),
-    (paths.selfform(9), reverse("employees:selfform_show", args=[9])),
-    (paths.company(), reverse("employees:company")),
-    (paths.slots(), reverse("employees:slots")),
-    (paths.leave(), reverse("leave:list")),
-    (paths.leave_requests(), reverse("leave:requests")),
-    (paths.leave_calendar(), reverse("leave:calendar")),
-    (paths.leave_settings(), reverse("leave:settings")),
-    (paths.recruitment(), reverse("recruitment:vacancies")),
-    (paths.reports(), reverse("reports:catalogue")),
-    (paths.report("staff-list"), reverse("reports:report", args=["staff-list"])),
-    (paths.report_print("staff-list"), reverse("reports:print", args=["staff-list"])),
-    (paths.logs_system(), reverse("logs:system")),
-    (paths.logs_employee(), reverse("logs:employee")),
-    (paths.workspace(), reverse("assistant:workspace")),
-    (paths.saved_list(), reverse("assistant:saved_list")),
-    (paths.lists_index(), reverse("lists:index")),
-    (paths.list_page("bank"), reverse("lists:list", args=["bank"])),
-    (paths.lists_meaning(), reverse("lists:meaning")),
-    (paths.checklists_mine(), reverse("checklists:mine")),
-    (paths.apply("abc123"), reverse("apply:form", args=["abc123"])),
-]
-
-
-@pytest.mark.parametrize(("react_path", "django_path"), EQUIVALENT)
-def test_builder_matches_reverse(react_path: str, django_path: str) -> None:
-    assert react_path == django_path
-
-
 def test_login_is_documented_exception() -> None:
-    # React serves /login; Django's reverse() gives /login/.
+    # React serves /login (no Django page since P5 Task 12).
     assert paths.login() == "/login"
-    assert reverse("login") == "/login/"
 
 
 def test_employees_list_is_documented_exception() -> None:
     # The people list is the staff-list report: /employees/ is only a Django redirect there, and the React app serves
-    # the same redirect (App.tsx PeopleListRedirect). The link builder points straight at the report.
+    # the same redirect (App.tsx PeopleListRedirect). The link builder points straight at the report. (The Django
+    # redirect went with employees/views.py.)
     assert paths.people_list() == "/reports/staff-list/"
     assert paths.people_list(department="7", state="left", group=True) == (
         "/reports/staff-list/?department=7&state=left&group=department"
     )
-    assert reverse("employees:list") == "/employees/"
 
 
 def test_password_change_is_documented_exception() -> None:
-    # React serves /password/change without a trailing slash.
+    # React serves /password/change without a trailing slash (no Django page since P5 Task 12).
     assert paths.password_change() == "/password/change"
-    assert reverse("password_change") == "/password/change/"
 
 
 def test_report_excel_api_has_no_django_twin() -> None:

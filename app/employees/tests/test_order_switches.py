@@ -6,16 +6,13 @@ from datetime import date
 import pytest
 from accounts.models import User
 from django.test import Client
-from django.urls import reverse
-from macs.models import Employee as MacsEmployee
 from macs.models import FiredReason
 
-from employees.tests.helpers import next_order_number
 from employees.models import CompanySettings, Employee, Event, HrOrder, JobStatus, OrderType
 from employees.services import events, history, macs_writes
+from employees.tests.helpers import next_order_number
 
 from .conftest import named
-from .test_hire_personal import hire_post
 from .test_views import login_as
 
 pytestmark = pytest.mark.django_db
@@ -101,38 +98,7 @@ def test_turning_a_type_off_leaves_a_waiting_change_waiting(hired: Employee, act
     assert ev.applied_at is None and HrOrder.objects.filter(event=ev).exists()
 
 
-def test_orders_made_before_the_switch_stay_in_the_register(hired: Employee, actor: User, hr_client: Client) -> None:
-    order = HrOrder.objects.get(event=promote(hired, actor))
-    switch_off("order_position")
-    body = hr_client.get("/employees/orders/").content.decode()
-    assert reverse("employees:order_detail", args=[hired.pk, order.pk]) in body
-
-
 @pytest.fixture
 def hr_client(client: Client) -> Client:
     login_as(client, "HR", "hr1")
     return client
-
-
-def test_hire_form_has_order_fields_by_default(hr_client: Client) -> None:
-    assert 'name="order-number"' in hr_client.get("/employees/new/").content.decode()
-
-
-def test_hire_with_its_order_off_has_no_order_fields_and_no_order(hr_client: Client) -> None:
-    switch_off("order_hired")
-    assert 'name="order-number"' not in hr_client.get("/employees/new/").content.decode()
-    response = hr_client.post("/employees/new/", hire_post({}))
-    assert response.status_code in (200, 204, 302)
-    assert MacsEmployee.objects.count() == 1
-    assert not HrOrder.objects.exists()
-
-
-def test_event_form_hides_the_order_fields_only_when_every_type_it_can_need_is_off(
-    hired: Employee, hr_client: Client
-) -> None:
-    url = f"/employees/{hired.pk}/event/transfer/"
-    assert 'name="order-number"' in hr_client.get(url).content.decode()
-    switch_off("order_department", "order_position")
-    assert 'name="order-number"' in hr_client.get(url).content.decode()  # employee type changes still need one
-    switch_off("order_department", "order_position", "order_type_changed")
-    assert 'name="order-number"' not in hr_client.get(url).content.decode()

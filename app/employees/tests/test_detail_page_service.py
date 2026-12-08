@@ -8,7 +8,6 @@ from django.contrib.auth.models import Group
 from django.test import RequestFactory
 from django.utils import timezone
 
-from employees import views
 from employees.models import Employee
 from employees.services import detail_page
 
@@ -29,12 +28,6 @@ def _request(user: User) -> Any:
     request.user = user
     request.session = {}
     return request
-
-
-def test_facts_plus_request_keys_are_the_django_context(hired: Employee, hr_user: User) -> None:
-    facts = detail_page.detail_facts(hr_user, hired, timezone.localdate())
-    context = views.detail_context(_request(hr_user), hired)
-    assert set(facts) | REQUEST_KEYS == set(context)
 
 
 def test_facts_hide_salary_from_a_user_without_the_right(hired: Employee) -> None:

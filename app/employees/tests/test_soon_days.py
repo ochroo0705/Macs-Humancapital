@@ -18,6 +18,10 @@ def _form_data(soon_days: int) -> dict[str, Any]:
         "selfform_notice": row.selfform_notice,
         "selfform_retention_days": row.selfform_retention_days,
         "selfform_default_hours": row.selfform_default_hours,
+        # the letterhead boxes are required by the company form (the same values the company API tests post)
+        "letterhead_logo_place": "left",
+        "letterhead_text_align": "left",
+        "letterhead_logo_size": "medium",
     }
 
 

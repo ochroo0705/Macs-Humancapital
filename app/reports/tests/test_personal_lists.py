@@ -1,10 +1,8 @@
-from collections.abc import Callable
 from datetime import date
 from decimal import Decimal
 
 import pytest
 from accounts.models import User
-from django.test import Client
 from employees.models import Employee
 from employees.tests.conftest import named
 from macs.models import AwardRow, DisciplineRow, DisciplineType
@@ -66,22 +64,3 @@ def test_department_column_from_listing(hr_user: User, hired: Employee) -> None:
     assert by_key["department"].value == "Санхүү"
 
 
-def test_accountant_cannot_open_or_see_in_catalogue(client: Client, login_as: Callable[..., User]) -> None:
-    login_as(client, "Accountant", "acc")
-    assert client.get("/reports/discipline/").status_code == 403
-    assert client.get("/reports/awards/").status_code == 403
-    html = client.get("/reports/").content.decode()
-    assert "/reports/discipline/" not in html and "/reports/awards/" not in html
-
-
-def test_pages_print_and_excel_open(client: Client, login_hr: User) -> None:
-    for key in ("discipline", "awards"):
-        for suffix in ("", "print/", "excel/"):
-            assert client.get(f"/reports/{key}/{suffix}").status_code == 200
-
-
-def test_grey_notes_on_the_page(client: Client, login_hr: User) -> None:
-    discipline = client.get("/reports/discipline/").content.decode()
-    assert "Хэлтэс, албан тушаал нь ажилтны өнөөдрийн ажил." in discipline
-    awards = client.get("/reports/awards/").content.decode()
-    assert "Хэлтэс, албан тушаал нь ажилтны өнөөдрийн ажил. Огноогүй шагнал орохгүй." in awards

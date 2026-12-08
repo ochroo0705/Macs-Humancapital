@@ -6,9 +6,9 @@ from decimal import Decimal
 
 import pytest
 from accounts.models import User
-from employees.tests.helpers import next_order_number
 from employees.services import history, macs_writes
 from employees.tests.conftest import hire_values
+from employees.tests.helpers import next_order_number
 
 from assistant import learning
 from assistant.entries import ENTRIES

@@ -3,7 +3,6 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 // npm test runs from web/, so process.cwd() is the web/ folder.
-const inputCss = readFileSync(resolve(process.cwd(), "../app/static/css/input.css"), "utf8");
 const motionCss = readFileSync(resolve(process.cwd(), "src/styles/motion.css"), "utf8");
 
 // Returns every @keyframes name with its body (the text between its outer braces), whitespace collapsed.
@@ -29,22 +28,11 @@ function keyframes(source: string): Map<string, string> {
   return found;
 }
 
-const inputFrames = keyframes(inputCss);
 const motionFrames = keyframes(motionCss);
 
 describe("motion.css", () => {
-  it("finds the keyframes of input.css (sanity check on the parser)", () => {
-    expect(inputFrames.size).toBeGreaterThanOrEqual(13);
-    expect(inputFrames.has("hr-leave")).toBe(true);
-  });
-
-  it("has every @keyframes block of input.css with an identical body", () => {
-    const missing = [...inputFrames.keys()].filter((name) => !motionFrames.has(name));
-    expect(missing).toEqual([]);
-    const different = [...inputFrames.entries()]
-      .filter(([name, body]) => motionFrames.get(name) !== body)
-      .map(([name]) => name);
-    expect(different).toEqual([]);
+  it("finds the keyframes of motion.css (sanity check on the parser)", () => {
+    expect(motionFrames.size).toBeGreaterThan(0);
   });
 
   it("drives the loading bar from a data-loading attribute, not from an htmx class", () => {
@@ -64,14 +52,13 @@ describe("motion.css", () => {
     expect(motionCss).toContain(':root[data-theme="dark"] :is(.card-soft, .nav-panel)');
   });
 
-  it("has the theme-switch rules of input.css 236-238, verbatim", () => {
+  it("has the theme-switch rules", () => {
     const rules = [
       ".theme-item .theme-check { visibility: hidden; color: var(--color-violet-600); }",
       '.theme-item[aria-pressed="true"] { font-weight: 500; }',
       '.theme-item[aria-pressed="true"] .theme-check { visibility: visible; }',
     ];
     for (const rule of rules) {
-      expect(inputCss).toContain(rule);
       expect(motionCss).toContain(rule);
     }
   });

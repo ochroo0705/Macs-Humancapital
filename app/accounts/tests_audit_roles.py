@@ -67,11 +67,12 @@ def test_own_password_change_is_logged_without_password_text(client: Client) -> 
     client.force_login(user)
 
     response = client.post(
-        "/password/change/",
+        "/api/v1/auth/password",
         {"old_password": "Old-pass-1", "new_password1": "New-pass-2x", "new_password2": "New-pass-2x"},
+        content_type="application/json",
     )
 
-    assert response.status_code == 302
+    assert response.status_code == 204
     entry = SystemLogEntry.objects.get(action="password_changed")
     assert entry.actor == user and entry.target_label == "audit_self"
     assert entry.message == "" and entry.changes == []

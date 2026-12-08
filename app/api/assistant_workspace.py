@@ -788,7 +788,7 @@ def workspace_ask(
     if tab is None:
         return _refused(404, [NOT_FOUND_TEXT], "not_found")
     # ws_actions.ask calls refine_tab outside any transaction.atomic block. The seams are passed from this module, so
-    # the tests can replace get_provider and refine_tab here (as ws_views does).
+    # the tests can replace get_provider and refine_tab here (as the retired Django workspace view did).
     outcome = ws_actions.ask(
         user,
         tab,

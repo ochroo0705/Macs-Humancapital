@@ -1,15 +1,12 @@
 """Click-through from a date bucket («2026-03», «2026-Q1», «2026») to the table: the «between» rule that keeps exactly
 the bucket's rows, and the chart page's links on its buckets."""
 
-from collections.abc import Callable
 from datetime import date
 from types import SimpleNamespace
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
-from accounts.models import User
-from django.test import Client
 
 from reports import drill as drill_mod
 from reports import rules as rules_mod
@@ -93,29 +90,3 @@ def _rule_items(href: str) -> tuple[Any, ...]:
     return tree.items
 
 
-def test_chart_month_buckets_link_to_their_rows(
-    client: Client, login_as: Callable[..., User], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    rows = [_dated(date(2026, 3, 1)), _dated(date(2026, 3, 9)), _dated(date(2026, 4, 2)), _dated(None)]
-    _use_dated_rows(monkeypatch, rows)
-    login_as(client, "HR")
-    response = client.get(PAGE, {"layout": "chart", "lby": "start", "lgrain": "month"})
-    assert response.status_code == 200
-    hrefs = {point.label: href for point, _, href in response.context["chart_lines"]}
-    assert set(hrefs) == {"2026-03", "2026-04", "—"}
-    assert Rule("start", "between", "2026-03-01..2026-03-31") in _rule_items(hrefs["2026-03"])
-    assert Rule("start", "between", "2026-04-01..2026-04-30") in _rule_items(hrefs["2026-04"])
-    assert hrefs["—"] == ""  # the blank bucket gets no link
-
-
-def test_chart_folded_bucket_has_no_link(
-    client: Client, login_as: Callable[..., User], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    # 36 months: beyond the chart's cap the oldest fold into «Бусад», which has no key and so no link
-    rows = [_dated(date(2023 + m // 12, m % 12 + 1, 1)) for m in range(36)]
-    _use_dated_rows(monkeypatch, rows)
-    login_as(client, "HR")
-    response = client.get(PAGE, {"layout": "chart", "lby": "start", "lgrain": "month"})
-    hrefs = {point.label: href for point, _, href in response.context["chart_lines"]}
-    assert hrefs["Бусад"] == ""
-    assert Rule("start", "between", "2025-12-01..2025-12-31") in _rule_items(hrefs["2025-12"])
