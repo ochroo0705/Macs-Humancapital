@@ -12,6 +12,7 @@ from autoservice import (
     views_quotes,
     views_repairs,
     views_settings,
+    views_teller,
     views_vehicles,
 )
 
@@ -80,4 +81,6 @@ urlpatterns = [
     path("diag/reports", views_diagnosis.report_list, name="diag-reports"),
     path("diag/reports/<int:pk>", views_diagnosis.report_item, name="diag-report"),
     path("diag/reports/<int:pk>/finish", views_diagnosis.report_finish, name="diag-report-finish"),
+    path("teller/codes", views_teller.code_list, name="teller-codes"),
+    path("teller/codes/<str:user_name>", views_teller.code_item, name="teller-code"),
 ]

@@ -100,6 +100,8 @@ def permissions(rights: str) -> dict[str, Any]:
         "expense_account": can(GENERAL, AGGREG_ACNT),
         # Teller module menu (car_main.pas:1683).
         "teller": can(ALL, BOSS, TELLER_MGR, TELLER),
+        # Teller codes (Teller_cod.pas): opened with g / tm / j / all (:53-58), changed by tm only (:65).
+        "teller_codes": {"view": can(GENERAL, TELLER_MGR, BOSS, ALL), "edit": can(TELLER_MGR)},
         # User rights, password and configuration buttons (car_main.pas:1639-1641).
         "admin": can(ALL),
         # Price quotes (EditPriceVote.pas): opened with 525-531, lines changed with 1256-1408.
