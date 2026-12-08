@@ -7,6 +7,8 @@ POST      repairs/<id>/start            not started -> started
 POST      repairs/<id>/finish           set the exit date and finish (the database checks mechanics and payment)
 POST      repairs/<id>/undo             reopen a finished card (Буцаах; the `all` right, no e-barimt)
 POST      repairs/<id>/payments         record a payment;  DELETE repairs/<id>/payments/<journal id>
+GET/POST/DELETE repairs/<id>/discount-card  read a discount card (?card_no=&code=; without card_no: is the code
+                                        asked) / put it on ({card_no, code, used}) / take it off (card_discount.py)
 GET/PUT   repairs/<id>/act              the vehicle handover act (acts.py);  GET .../act/template  the car type's
                                         usual items;  POST .../act/accept  approve it (no changes after that)
 GET       payment-methods               the payment methods of the user (pay_accounts.py)
@@ -20,7 +22,7 @@ from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from autoservice import acts, pay_accounts, repairs, rights, tokens
+from autoservice import acts, card_discount, pay_accounts, repairs, rights, tokens
 from autoservice.quotes import QuoteError
 from autoservice.registry import DEFAULT_LIMIT, MAX_LIMIT
 from autoservice.views import _int, allowed, enforced, error, forbidden, ok, rights_of, token_required
@@ -165,6 +167,38 @@ def repair_finish(request: HttpRequest, pk: int, kind: int = repairs.AGGREGATE) 
         return _full(pk, 200, kind) if repairs.finish(pk, when, kind) else error(404, NOT_FOUND)
 
     return _run(action)
+
+
+@csrf_exempt
+@require_http_methods(["GET", "POST", "DELETE"])
+@token_required
+def repair_discount_card(request: HttpRequest, pk: int, kind: int = repairs.AGGREGATE) -> HttpResponse:
+    """The desktop's «Хөнгөлөлтийн карт» window (F9): whoever may edit the card may use it."""
+    if not (_may_view(request, kind) and _may_edit(request, pk, kind)):
+        return forbidden()
+    if request.method == "GET":
+        card_no = request.GET.get("card_no", "").strip()
+        if not card_no:
+            return _run(lambda: ok({"asks_code": card_discount.asks_code()}))
+
+        def read() -> HttpResponse:
+            found = card_discount.lookup(pk, kind, card_no, request.GET.get("code", ""))
+            return error(404, NOT_FOUND) if found is None else ok(found)
+
+        return _run(read)
+    if request.method == "DELETE":
+        return _run(lambda: _full(pk, 200, kind) if card_discount.remove(pk, kind) else error(404, NOT_FOUND))
+    body = _body(request)
+    if body is None:
+        return error(400, "JSON биш хүсэлт байна.")
+    try:
+        used = float(body.get("used") or 0)
+    except (TypeError, ValueError):
+        return error(400, "Ашиглах дүн тоо байх ёстой.")
+    card_no, code = str(body.get("card_no") or ""), str(body.get("code") or "")
+    return _run(
+        lambda: _full(pk, 200, kind) if card_discount.apply(pk, kind, card_no, code, used) else error(404, NOT_FOUND)
+    )
 
 
 @csrf_exempt

@@ -594,14 +594,23 @@ def _check_branch(c: Any, branch_id: int | None) -> None:
         raise RepairError("Энэ салбарт захиалгат засварын дансны тохиргоо хийгдээгүй тул салбар сонгох боломжгүй.")
 
 
-def _card_id_of(c: Any, card_no: str) -> int | None:
-    if not card_no:
-        return None
-    c.execute("SELECT DISCOUNT_CARD FROM DIS_CARD WHERE CARDNO = %s", [card_no])
-    row = c.fetchone()
-    if row is None:
-        raise RepairError("Хөнгөлөлтийн карт олдсонгүй.")
-    return int(row[0])
+CARD_BY_WINDOW = "Хөнгөлөлтийн картыг «Хөнгөлөлтийн карт» цонхоор холбож, цуцална."
+
+
+def _check_card_no(c: Any, pk: int | None, card_no: str) -> None:
+    """A save keeps the card's discount card as it is: it is put on and taken off by card_discount (the desktop's
+    F9 window), which also writes its DISCOUNT_TRANS row and the percents. A request naming another card is refused."""
+    held = ""
+    if pk is not None:
+        c.execute(
+            "SELECT d.CARDNO FROM SERVCARDS s JOIN DIS_CARD d ON d.DISCOUNT_CARD = s.DISCOUNT_CARD "
+            "WHERE s.SERVCARD_ID = %s",
+            [pk],
+        )
+        row = c.fetchone()
+        held = (_text(row[0]) or "") if row else ""
+    if card_no.strip() != held.strip():
+        raise RepairError(CARD_BY_WINDOW)
 
 
 def _header_values(c: Any, data: dict[str, Any], user: str) -> dict[str, Any]:
@@ -632,7 +641,6 @@ def _header_values(c: Any, data: dict[str, Any], user: str) -> dict[str, Any]:
         "IS_RECIEVABLE": "yes" if data["settle_later"] else "no",
         "IS_EXPENSE": "yes" if data["internal"] else "no",
         "EXPENSE_ACC": data["expense_acct"] or None,
-        "DISCOUNT_CARD": _card_id_of(c, data["card_no"]),
         "GARAGE_DAY": 1 if garage else None,
         "GARAGE_PRICE": garage or 0.0,  # the column refuses NULL
         "VAT_PERCENT": pricing.VAT_RATE if data["vat_on"] else 0.0,
@@ -899,6 +907,7 @@ def _claim_doc_no(c: Any, kind: int) -> str:
 def create(data: dict[str, Any], user: str) -> int:
     """Insert a not-started card with its lines (call inside a transaction), numbered like the desktop program."""
     with connection.cursor() as c:
+        _check_card_no(c, None, data["card_no"])
         stock = line_checks.check_card(c, None, data, user)
         doc_no = _claim_doc_no(c, data["kind"])
         pk = _next_id(c, "GEN_SERVCARDS_ID")
@@ -933,6 +942,7 @@ def replace(pk: int, data: dict[str, Any], user: str) -> bool:
             return False
         if status == FINISHED:
             raise RepairLocked(DB_MESSAGES["SERVCARD_CANNOTEDIT"])
+        _check_card_no(c, pk, data["card_no"])
         stock = line_checks.check_card(c, pk, data, user)  # against the lines as they are now, before the change
         header = _header_values(c, data, user)
         sets = ", ".join(f"{col} = %s" for col in header)

@@ -112,8 +112,13 @@ def test_an_engineer_edits_only_their_own_card(monkeypatch: MonkeyPatch) -> None
         ("delete", "repairs/5"),
         ("put", "repairs/5/act"),
         ("post", "repairs/5/act/accept"),
+        ("post", "repairs/5/discount-card"),
+        ("delete", "repairs/5/discount-card"),
+        ("get", "repairs/5/discount-card?card_no=1"),
     ]:
         assert call(method, path, "dash", "ai").status_code == 403, (method, path)
+    card_of(monkeypatch, "DASH")
+    assert call("post", "repairs/5/discount-card", "dash", "ai").status_code == 400  # their own card: not JSON
     assert call("put", "repairs/5", "acc", "n1").status_code == 400  # the accountant edits any card
 
 
