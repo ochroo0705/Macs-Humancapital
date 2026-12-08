@@ -62,9 +62,22 @@ def test_discount_zero_or_known_passes_else_needs_the_right() -> None:
     k = lc.Known()
     k.add(3, 500, 5)  # e.g. the item's own discount (GET_ITEMPRICE) or the quote's
     lc.check_prices([line(3, price=500, disc=0), line(3, price=500, disc=5)], k, "Сэлбэг", False, False, {})
-    with pytest.raises(lc.LineError, match="хөнгөлөлтийн хувийг"):
-        lc.check_prices([line(3, price=500, disc=10)], k, "Сэлбэг", False, False, {})
-    lc.check_prices([line(3, price=500, disc=10)], k, "Сэлбэг", False, True, {})
+    one_line_changed = [line(3, price=500, disc=0), line(3, price=500, disc=10)]
+    with pytest.raises(lc.LineError, match="Сэлбэг №2 «3»: хөнгөлөлтийн хувийг"):
+        lc.check_prices(one_line_changed, k, "Сэлбэг", False, False, {})
+    lc.check_prices(one_line_changed, k, "Сэлбэг", False, True, {})
+
+
+def test_one_discount_on_every_line_is_the_cards_discount_button() -> None:
+    # anyone editing an open card may give all its works (or all its parts) one percent
+    lines = [line(3, price=500, disc=10), line(4, price=200, disc=10)]
+    lc.check_prices(lines, lc.Known(prices={3: {500.0}, 4: {200.0}}), "Ажил", False, False, {})
+    assert lc.same_discount_everywhere(lines, "") and lc.same_discount_everywhere(lines[:1], "")
+    # not once a discount card is attached (the desktop disables the button), nor with different percents
+    assert not lc.same_discount_everywhere(lines, "12345")
+    assert not lc.same_discount_everywhere([line(3, disc=10), line(4, disc=5)], "")
+    with pytest.raises(lc.LineError):
+        lc.check_prices(lines, lc.Known(prices={3: {500.0}, 4: {200.0}}), "Ажил", False, False, {}, card_no="12345")
 
 
 # --- parts with option 3001 off ------------------------------------------------------------------------------------
@@ -92,22 +105,23 @@ def test_only_items_asked_beyond_what_the_card_holds_are_checked() -> None:
     assert lc.stock_needs([line(5, qty=2)], old, NOW, {}) == []  # untouched
     assert lc.stock_needs([line(5, qty=1)], old, NOW, {}) == []  # less
     (need,) = lc.stock_needs([line(5, qty=1), line(5, qty=2)], old, NOW, {5: "Шүүлтүүр"})
-    assert (need.wanted, need.held, need.held_counted, need.when, need.name) == (3, 2, 2, NOW, "Шүүлтүүр")
+    assert need == lc.StockNeed(5, "Шүүлтүүр", wanted=3, when=NOW)
 
 
-def test_the_cards_own_quantity_counts_only_up_to_the_check_date() -> None:
-    old = [line(5, qty=2, date=datetime(2026, 12, 20))]  # dated after the new line's date
-    (need,) = lc.stock_needs([line(5, qty=3, date=datetime(2026, 12, 5))], old, NOW, {})
-    assert need.when == datetime(2026, 12, 5)  # the balance is taken as of the requested line's date
-    assert (need.held, need.held_counted) == (2, 0)  # which does not yet count the card's later line
+def test_the_balance_is_taken_as_of_the_items_latest_requested_line() -> None:
+    later = datetime(2026, 12, 20)
+    (need,) = lc.stock_needs([line(5, qty=1, date=datetime(2026, 12, 5)), line(5, qty=1, date=later)], [], NOW, {})
+    assert need.when == later
+    (need,) = lc.stock_needs([line(6, qty=1)], [], NOW, {})  # a line without a date is written now
+    assert need.when == NOW
 
 
 def test_stock_is_refused_beyond_the_balance() -> None:
-    need = lc.StockNeed(5, "Шүүлтүүр", wanted=3, when=NOW, held=2, held_counted=2)
-    lc.check_stock(need, balance=1)  # 1 left + the card's own 2 = 3
+    need = lc.StockNeed(5, "Шүүлтүүр", wanted=3, when=NOW)
+    lc.check_stock(need, balance=3)
     with pytest.raises(lc.LineError, match=r"«Шүүлтүүр» барааны үлдэгдэл 2 байна: 3-г"):
-        lc.check_stock(need, balance=0)
-    new = lc.StockNeed(6, "Тос", wanted=1.5, when=NOW, held=0, held_counted=0)
+        lc.check_stock(need, balance=2)
+    new = lc.StockNeed(6, "Тос", wanted=1.5, when=NOW)
     lc.check_stock(new, balance=1.5)
     with pytest.raises(lc.LineError, match="үлдэгдэл -1 байна"):
         lc.check_stock(new, balance=-1)

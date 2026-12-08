@@ -769,7 +769,7 @@ def _claim_doc_no(c: Any, kind: int) -> str:
 def create(data: dict[str, Any], user: str) -> int:
     """Insert a not-started card with its lines (call inside a transaction), numbered like the desktop program."""
     with connection.cursor() as c:
-        line_checks.check_card(c, None, data, user)
+        line_checks.check_stock_now(c, line_checks.check_card(c, None, data, user))
         doc_no = _claim_doc_no(c, data["kind"])
         pk = _next_id(c, "GEN_SERVCARDS_ID")
         values = {
@@ -801,7 +801,7 @@ def replace(pk: int, data: dict[str, Any], user: str) -> bool:
             return False
         if status == FINISHED:
             raise RepairLocked(DB_MESSAGES["SERVCARD_CANNOTEDIT"])
-        line_checks.check_card(c, pk, data, user)  # against the lines as they are now, before they are rewritten
+        stock = line_checks.check_card(c, pk, data, user)  # against the lines as they are now, before the rewrite
         header = _header_values(c, data, user)
         sets = ", ".join(f"{col} = %s" for col in header)
         c.execute(f"UPDATE SERVCARDS SET {sets} WHERE SERVCARD_ID = %s", [*header.values(), pk])  # noqa: S608 - constants
@@ -811,6 +811,7 @@ def replace(pk: int, data: dict[str, Any], user: str) -> bool:
         c.execute("DELETE FROM SERVJOBS WHERE SERVCARD_IDENT = %s", [pk])
         c.execute("DELETE FROM EMP_WORKS WHERE SERVCARD_IDENT = %s", [pk])
         c.execute("DELETE FROM EMP_WORKPERCENT WHERE SERVCARD_IDENT = %s", [pk])
+        line_checks.check_stock_now(c, stock)  # the card's own parts are out of the balance now
         _write_lines(c, pk, data)
     return True
 

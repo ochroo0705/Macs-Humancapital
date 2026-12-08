@@ -9,7 +9,9 @@ Source: the desktop program (github infosystems-mn/autoservice, Source_XData/Sou
   (3001) and the user is named in CARSERVICE_EDITPRICE_USERS (3004) (order_aggreg.pas:1276-1285); its discount only
   when CARSERVICE_EDITDISCOUNT (3006) is on, the grid is editable and the user is in CARSERVICE_EDITDISC_USERS (3007)
   (order_aggreg.pas:1288-1297). The same rule holds for works and parts, and on body cards (order_kuzov.pas:1205).
-  Without that right a line keeps the price and discount the program puts there itself: the work's price (or its
+  The card's own discount button, one percent on every work and one on every part, needs no list
+  (order_aggreg.pas:3566, 4594-4632) while no discount card is attached.
+  Without the right a line keeps the price and discount the program puts there itself: the work's price (or its
   people-time cost, order_aggreg.pas:4666), the item's price and discount (GET_ITEMPRICE, order_aggreg.pas:3332,
   3401), what a pulled quote says (order_aggreg.pas:2729-2761), or what the line already had on the card.
 - A stock item (ITEMTYP 1) cannot be put on a card in a larger quantity than its balance, C2QTY of
@@ -99,10 +101,24 @@ def check_parts_allowed(opts: Options, parts: list[dict[str, Any]], existing: li
     )
 
 
+def same_discount_everywhere(lines: list[dict[str, Any]], card_no: str) -> bool:
+    """Every line carries one and the same discount, on a card without a discount card: what the card's
+    "Хөнгөлөлт" button gives, one percent for all works and one for all parts. The desktop lets anyone who edits an
+    open card use it (order_aggreg.pas:3566, 4594-4632), and disables it once a discount card is attached (4878)."""
+    return not card_no and len({round(float(x["disc"]), 4) for x in lines}) == 1
+
+
 def check_prices(
-    lines: list[dict[str, Any]], known: Known, label: str, may_price: bool, may_discount: bool, names: dict[int, str]
+    lines: list[dict[str, Any]],
+    known: Known,
+    label: str,
+    may_price: bool,
+    may_discount: bool,
+    names: dict[int, str],
+    card_no: str = "",
 ) -> None:
     """Refuse a line whose price or discount differs from every value the program would have put there itself."""
+    may_discount = may_discount or same_discount_everywhere(lines, card_no)
     for n, line in enumerate(lines, 1):
         ref = int(line["ref"])
         name = names.get(ref) or str(ref)
@@ -121,14 +137,12 @@ def check_prices(
 
 @dataclass(frozen=True)
 class StockNeed:
-    """One stock item of the request: how much is asked, as of when, and what this card already holds of it."""
+    """One item of the request: how much of it the card is to hold, as of when (its latest line's date)."""
 
     ref: int
     name: str
     wanted: float
     when: datetime
-    held: float  # quantity of the item on the card now (all of its lines)
-    held_counted: float  # ... of which the balance as of `when` already counts
 
 
 def stock_needs(
@@ -146,19 +160,17 @@ def stock_needs(
     out = []
     for ref, qty in wanted.items():
         held = sum(float(e["qty"]) for e in existing if int(e["ref"]) == ref)
-        if qty - held <= QTY_TOLERANCE:
-            continue
-        counted = sum(float(e["qty"]) for e in existing if int(e["ref"]) == ref and (e.get("date") or now) <= when[ref])
-        out.append(StockNeed(ref, names.get(ref) or str(ref), qty, when[ref], held, counted))
+        if qty - held > QTY_TOLERANCE:
+            out.append(StockNeed(ref, names.get(ref) or str(ref), qty, when[ref]))
     return out
 
 
 def check_stock(need: StockNeed, balance: float) -> None:
-    """`balance` is C2QTY as of need.when, the card's own lines included; they are given back before comparing."""
-    available = balance + need.held_counted
-    if need.wanted - available > QTY_TOLERANCE:
+    """`balance` is C2QTY as of need.when with none of this card's lines in it (they are deleted first, in the
+    same transaction: the desktop likewise leaves the line's own movement out, TransID of CALC_ITEMPRICEBAL)."""
+    if need.wanted - balance > QTY_TOLERANCE:
         raise LineError(
-            f"«{need.name}» барааны үлдэгдэл {_qty(available)} байна: {_qty(need.wanted)}-г картад бичих боломжгүй."
+            f"«{need.name}» барааны үлдэгдэл {_qty(balance)} байна: {_qty(need.wanted)}-г картад бичих боломжгүй."
         )
 
 
@@ -284,18 +296,24 @@ def balance(c: Any, ref: int, when: datetime) -> tuple[bool, float]:
     return True, float(bal[0] or 0) if bal else 0.0
 
 
-def check_card(c: Any, pk: int | None, data: dict[str, Any], user: str) -> None:
-    """All of the above for a card about to be written (pk None = a new card). Call before its lines are deleted."""
+def check_card(c: Any, pk: int | None, data: dict[str, Any], user: str) -> list[StockNeed]:
+    """Parts and price checks for a card about to be written (pk None = a new card); call it before the card's
+    lines are deleted. Returns the stock to check with check_stock_now once they are gone."""
     now = datetime.now().replace(microsecond=0)
     old_works, old_parts = existing_lines(c, pk) if pk is not None else ([], [])
     opts = load_options()
     check_parts_allowed(opts, data["parts"], old_parts)
     works, parts, work_names, item_names = known_values(c, data, old_works, old_parts, now)
     may_price, may_discount = may_edit_price(opts, user), may_edit_discount(opts, user)
-    check_prices(data["works"], works, "Ажил", may_price, may_discount, work_names)
-    check_prices(data["parts"], parts, "Сэлбэг", may_price, may_discount, item_names)
-    if stock_check_on():
-        for need in stock_needs(data["parts"], old_parts, now, item_names):
-            stocked, bal = balance(c, need.ref, need.when)
-            if stocked:
-                check_stock(need, bal)
+    card_no = data.get("card_no") or ""
+    check_prices(data["works"], works, "Ажил", may_price, may_discount, work_names, card_no)
+    check_prices(data["parts"], parts, "Сэлбэг", may_price, may_discount, item_names, card_no)
+    return stock_needs(data["parts"], old_parts, now, item_names) if stock_check_on() else []
+
+
+def check_stock_now(c: Any, needs: list[StockNeed]) -> None:
+    """The stock check, once none of the card's own part lines are left in the database (same transaction)."""
+    for need in needs:
+        stocked, bal = balance(c, need.ref, need.when)
+        if stocked:
+            check_stock(need, bal)
