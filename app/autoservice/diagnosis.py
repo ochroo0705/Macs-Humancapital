@@ -1,10 +1,12 @@
 # ruff: noqa: S608 - table and column names are constants of this file; values are parameters
 """Diagnosis templates and reports (Оношилгооны загвар, тайлан): the DG_* tables of db/schema/macs_diagnosis_fb.sql.
 
-A template is JSON: {"sections": [{"id", "title", "items": [{"id", "label", "type", "required", "options"?, "unit"?}]}]}
-with type check (Хэвийн / Анхаарах / Солих), select (own options, each with an optional level ok/warn/bad),
-number (with a unit), text or yesno. A report keeps a copy of the schema it was filled with and the answers
-{"<item id>": {"value": ..., "note": "..."}}, so later changes to the template never change an old report.
+A template is JSON: {"sections": [{"id", "title", "items": [{"id", "label", "type", "required", "options"?, "unit"?,
+"positions"?}]}]} with type check (Хэвийн / Анхаарах / Солих), select (own options, each with an optional level
+ok/warn/bad), number (with a unit), text or yesno. An item with positions (Байрлал: [{"id": "FL", "label": "Урд зүүн"},
+...], e.g. the four wheels) is answered once per position. A report keeps a copy of the schema it was filled with and
+the answers {"<item id>" or "<item id>@<position id>": {"value": ..., "note": "..."}}, so later changes to the
+template never change an old report.
 
 Rules (as carservice.mn has them): system templates are read-only (copy them); a template that has reports is
 archived instead of deleted, and its VERSION goes up when its schema changes; only draft reports may be changed or
@@ -15,6 +17,7 @@ The schema and answer checks and the severity are pure functions, tested without
 """
 
 import json
+import re
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any
@@ -33,6 +36,8 @@ CHECK_OPTIONS = [
 LEVELS = ("ok", "warn", "bad")
 SEVERITIES = ("good", "warn", "bad")
 MAX_ITEMS = 400
+MAX_POSITIONS = 12
+POS_SEP = "@"  # answer key of a position: "<item id>@<position id>"
 
 
 class DiagError(ValueError):
@@ -62,7 +67,7 @@ def validate_schema(raw: Any) -> dict[str, Any]:
     out, count = [], 0
 
     def unique(value: Any, fallback: str) -> str:
-        key = str(value).strip() if value not in (None, "") else fallback
+        key = str(value).strip().replace(POS_SEP, "_") if value not in (None, "") else fallback
         n = 1
         while key in seen:
             n += 1
@@ -113,6 +118,8 @@ def validate_schema(raw: Any) -> dict[str, Any]:
                 item["options"] = clean_opts
             if kind == "number" and it.get("unit"):
                 item["unit"] = _str(it.get("unit"), 12, f"«{label}» нэгж")
+            if it.get("positions"):
+                item["positions"] = _positions(it["positions"], label)
             items.append(item)
             count += 1
         out.append({"id": sid, "title": title, "items": items})
@@ -121,8 +128,40 @@ def validate_schema(raw: Any) -> dict[str, Any]:
     return {"sections": out}
 
 
+def _positions(raw: Any, label: str) -> list[dict[str, str]]:
+    """The positions of an item (Урд зүүн, Урд баруун...): at least two, ids made of letters, digits and _."""
+    if not isinstance(raw, list) or len(raw) < 2:
+        raise DiagError(f"«{label}»: дор хаяж хоёр байрлал оруулна уу.")
+    if len(raw) > MAX_POSITIONS:
+        raise DiagError(f"«{label}»: {MAX_POSITIONS}-аас олон байрлал байж болохгүй.")
+    out: list[dict[str, str]] = []
+    ids: set[str] = set()
+    for pi, p in enumerate(raw, 1):
+        p = p if isinstance(p, dict) else {"label": p}
+        plabel = _str(p.get("label"), 30, f"«{label}» байрлалын нэр", required=True)
+        pid = re.sub(r"[^A-Za-z0-9_]", "", str(p.get("id") or ""))[:12] or f"p{pi}"
+        if pid in ids:
+            pid = f"p{pi}"
+            while pid in ids:
+                pid += "_"
+        ids.add(pid)
+        out.append({"id": pid, "label": plabel})
+    return out
+
+
 def items_of(schema: dict[str, Any]) -> list[dict[str, Any]]:
     return [it for sec in schema.get("sections", []) for it in sec.get("items", [])]
+
+
+def cells_of(schema: dict[str, Any]) -> list[tuple[str, dict[str, Any], str | None]]:
+    """Every answer place: (answer key, item, position label). An item without positions is one cell."""
+    out: list[tuple[str, dict[str, Any], str | None]] = []
+    for it in items_of(schema):
+        if it.get("positions"):
+            out.extend((f"{it['id']}{POS_SEP}{p['id']}", it, p["label"]) for p in it["positions"])
+        else:
+            out.append((it["id"], it, None))
+    return out
 
 
 def options_of(item: dict[str, Any]) -> list[dict[str, Any]]:
@@ -139,36 +178,37 @@ def validate_answers(schema: dict[str, Any], raw: Any, require: bool) -> dict[st
     raw = raw if isinstance(raw, dict) else {}
     out: dict[str, dict[str, Any]] = {}
     missing: list[str] = []
-    for item in items_of(schema):
-        a = raw.get(item["id"])
+    for key, item, pos in cells_of(schema):
+        name = f"{item['label']} ({pos})" if pos else item["label"]
+        a = raw.get(key)
         a = a if isinstance(a, dict) else {"value": a}
-        value, note = a.get("value"), _str(a.get("note"), 500, f"«{item['label']}» тэмдэглэл")
+        value, note = a.get("value"), _str(a.get("note"), 500, f"«{name}» тэмдэглэл")
         kind = item["type"]
         if not _empty(value):
             if kind in ("check", "select"):
                 if str(value) not in {o["id"] for o in options_of(item)}:
-                    raise DiagError(f"«{item['label']}»: сонголт буруу байна.")
+                    raise DiagError(f"«{name}»: сонголт буруу байна.")
                 value = str(value)
             elif kind == "number":
                 try:
                     num = Decimal(str(value).replace(" ", "").replace(",", "."))
                 except InvalidOperation:
-                    raise DiagError(f"«{item['label']}»: тоо оруулна уу.") from None
+                    raise DiagError(f"«{name}»: тоо оруулна уу.") from None
                 if not num.is_finite():
-                    raise DiagError(f"«{item['label']}»: тоо оруулна уу.")
+                    raise DiagError(f"«{name}»: тоо оруулна уу.")
                 value = int(num) if num == num.to_integral_value() else float(num)
             elif kind == "yesno":
                 if value not in (True, False, "true", "false", "yes", "no"):
-                    raise DiagError(f"«{item['label']}»: Тийм эсвэл Үгүй сонгоно уу.")
+                    raise DiagError(f"«{name}»: Тийм эсвэл Үгүй сонгоно уу.")
                 value = value in (True, "true", "yes")
             else:
-                value = _str(value, 1000, f"«{item['label']}»")
+                value = _str(value, 1000, f"«{name}»")
         if _empty(value):
             value = None
             if require and item.get("required"):
-                missing.append(item["label"])
+                missing.append(name)
         if value is not None or note:
-            out[item["id"]] = {"value": value, "note": note}
+            out[key] = {"value": value, "note": note}
     if missing:
         shown = ", ".join(missing[:5]) + ("..." if len(missing) > 5 else "")
         raise DiagError(f"Заавал бөглөх мөрүүд дутуу байна: {shown}")
@@ -185,14 +225,14 @@ def level_of(item: dict[str, Any], value: Any) -> str | None:
 
 
 def auto_severity(schema: dict[str, Any], answers: dict[str, dict[str, Any]]) -> str:
-    levels = {level_of(it, answers.get(it["id"], {}).get("value")) for it in items_of(schema)}
+    levels = {level_of(it, answers.get(key, {}).get("value")) for key, it, _ in cells_of(schema)}
     return "bad" if "bad" in levels else "warn" if "warn" in levels else "good"
 
 
 def progress(schema: dict[str, Any], answers: dict[str, dict[str, Any]]) -> dict[str, int]:
-    items = items_of(schema)
-    done = sum(1 for it in items if not _empty(answers.get(it["id"], {}).get("value")))
-    return {"answered": done, "total": len(items)}
+    cells = cells_of(schema)
+    done = sum(1 for key, _, _ in cells if not _empty(answers.get(key, {}).get("value")))
+    return {"answered": done, "total": len(cells)}
 
 
 # ------------------------------------------------------------------------------------------------ database helpers

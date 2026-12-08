@@ -18,8 +18,18 @@ from typing import Any
 CHECK = "check"  # Хэвийн / Анхаарах / Солих
 
 
+def _pos(*pairs: tuple[str, str]) -> dict[str, Any]:
+    return {"positions": [{"id": i, "label": label} for i, label in pairs]}
+
+
+# Байрлал: the item is answered once per position.
+WHEELS = _pos(("FL", "Урд зүүн"), ("FR", "Урд баруун"), ("RL", "Хойд зүүн"), ("RR", "Хойд баруун"))
+AXLES = _pos(("F", "Урд"), ("R", "Хойд"))
+SIDES = _pos(("L", "Зүүн"), ("R", "Баруун"))
+
+
 def _item(spec: tuple[Any, ...] | str) -> dict[str, Any]:
-    """'label' = a check; (label, type, extra...) otherwise."""
+    """'label' = a check; (label, type, extra...) otherwise: "req", options [(label, level)], a unit, positions."""
     if isinstance(spec, str):
         return {"label": spec, "type": CHECK, "required": False}
     label, kind, *rest = spec
@@ -32,6 +42,8 @@ def _item(spec: tuple[Any, ...] | str) -> dict[str, Any]:
                 {"id": f"o{i + 1}", "label": lab, **({"level": lvl} if lvl else {})}
                 for i, (lab, lvl) in enumerate(extra)
             ]
+        elif isinstance(extra, dict):
+            item.update(extra)
         elif isinstance(extra, str):
             item["unit"] = extra
     return item
@@ -87,23 +99,21 @@ GENERAL = _schema(
         (
             "Тоормос",
             [
-                "Урд колодка",
-                "Хойд колодка",
-                "Урд диск",
-                "Хойд диск",
+                ("Колодка", CHECK, AXLES),
+                ("Диск", CHECK, AXLES),
+                ("Колодкын зузаан", "number", "мм", WHEELS),
                 "Гар тоормос",
             ],
         ),
         (
             "Явах эд анги",
             [
-                "Урд амортизатор",
-                "Хойд амортизатор",
-                "Шаровой",
-                "Рулийн тяг, наконечник",
+                ("Амортизатор", CHECK, WHEELS),
+                ("Шаровой", CHECK, SIDES),
+                ("Рулийн тяг, наконечник", CHECK, SIDES),
                 "Резин втулка",
-                "Пыльник",
-                "Дугуйн холхивч",
+                ("Пыльник", CHECK, SIDES),
+                ("Дугуйн холхивч", CHECK, WHEELS),
             ],
         ),
         (
@@ -119,9 +129,9 @@ GENERAL = _schema(
         (
             "Дугуй",
             [
-                ("Урд дугуйн хээний гүн", "number", "мм"),
-                ("Хойд дугуйн хээний гүн", "number", "мм"),
-                "Дугуйн даралт",
+                ("Хээний гүн", "number", "мм", WHEELS),
+                ("Дугуйн даралт", CHECK, WHEELS),
+                ("Дугуйн гадна байдал", CHECK, WHEELS),
                 ("Нөөц дугуй байгаа", "yesno"),
             ],
         ),
@@ -191,8 +201,8 @@ PRE_PURCHASE = _schema(
             "Явах эд анги, тоормос",
             [
                 "Явах эд анги",
-                "Тоормос",
-                "Дугуй",
+                ("Тоормос", CHECK, AXLES),
+                ("Дугуй", CHECK, WHEELS),
             ],
         ),
         (

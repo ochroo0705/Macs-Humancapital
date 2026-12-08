@@ -119,6 +119,66 @@ def test_severity_follows_the_worst_answer() -> None:
     }
 
 
+POS_SCHEMA = diagnosis.validate_schema(
+    {
+        "sections": [
+            {
+                "title": "Дугуй",
+                "items": [
+                    {"label": "Тос", "type": "check"},
+                    {
+                        "label": "Амортизатор",
+                        "type": "check",
+                        "required": True,
+                        "positions": [{"id": "FL", "label": "Урд зүүн"}, {"id": "FR", "label": "Урд баруун"}],
+                    },
+                    {"label": "Хээ", "type": "number", "unit": "мм", "positions": ["Зүүн", "Баруун"]},
+                ],
+            }
+        ]
+    }
+)
+
+
+def test_positions_are_cleaned_and_each_is_a_cell() -> None:
+    hee = diagnosis.items_of(POS_SCHEMA)[2]
+    assert hee["positions"] == [{"id": "p1", "label": "Зүүн"}, {"id": "p2", "label": "Баруун"}]
+    keys = [k for k, _, _ in diagnosis.cells_of(POS_SCHEMA)]
+    assert keys == ["s1i1", "s1i2@FL", "s1i2@FR", "s1i3@p1", "s1i3@p2"]
+    s = diagnosis.validate_schema(
+        {
+            "sections": [
+                {"title": "A", "items": [{"id": "a@b", "label": "x", "positions": [{"id": "Ф!", "label": "1"}, "2"]}]}
+            ]
+        }
+    )
+    item = diagnosis.items_of(s)[0]
+    assert item["id"] == "a_b"  # @ separates an item from its position
+    assert [p["id"] for p in item["positions"]] == ["p1", "p2"]
+
+
+@pytest.mark.parametrize("positions", [["Ганц"], [{"label": ""}, "Б"], [str(i) for i in range(13)]])
+def test_bad_positions_are_refused(positions: list[Any]) -> None:
+    with pytest.raises(diagnosis.DiagError):
+        diagnosis.validate_schema({"sections": [{"title": "A", "items": [{"label": "a", "positions": positions}]}]})
+
+
+def test_positions_are_answered_checked_and_counted_one_by_one() -> None:
+    raw = {"s1i2@FL": "ok", "s1i2@FR": {"value": "bad", "note": "гоожиж байна"}, "s1i3@p1": "7", "s1i2": "ok"}
+    a = diagnosis.validate_answers(POS_SCHEMA, raw, require=False)
+    assert a == {
+        "s1i2@FL": {"value": "ok", "note": None},
+        "s1i2@FR": {"value": "bad", "note": "гоожиж байна"},
+        "s1i3@p1": {"value": 7, "note": None},
+    }
+    assert diagnosis.auto_severity(POS_SCHEMA, a) == "bad"
+    assert diagnosis.progress(POS_SCHEMA, a) == {"answered": 3, "total": 5}
+    with pytest.raises(diagnosis.DiagError, match=r"Амортизатор \(Урд баруун\)"):
+        diagnosis.validate_answers(POS_SCHEMA, {"s1i2@FL": "ok"}, require=True)
+    with pytest.raises(diagnosis.DiagError, match=r"Хээ \(Баруун\)"):
+        diagnosis.validate_answers(POS_SCHEMA, {"s1i3@p2": "долоо"}, require=False)
+
+
 def test_system_templates_are_valid_and_unchanged_by_validation() -> None:
     for _name, kind, _desc, schema in diagnosis_seed.TEMPLATES:
         assert kind in diagnosis.KINDS
