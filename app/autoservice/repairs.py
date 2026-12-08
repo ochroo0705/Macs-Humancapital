@@ -17,7 +17,7 @@ from typing import Any
 from django.conf import settings
 from django.db import DatabaseError, connection
 
-from autoservice import pricing
+from autoservice import line_checks, pricing
 from autoservice.quotes import (
     QuoteError,
     _clean_lines,
@@ -693,7 +693,6 @@ def _write_lines(c: Any, pk: int, data: dict[str, Any]) -> None:
     for line in data["parts"]:
         db = pricing.line_to_db(line, data["vat_on"])
         item = _item(c, line["ref"])
-        stock = line["stock"]
         _insert(
             c,
             "SERV_TRANS",
@@ -714,7 +713,9 @@ def _write_lines(c: Any, pk: int, data: dict[str, Any]) -> None:
                 "VAT_AMOUNT": round(db["PRICE"] * db["PROC_N"] / 100, 6),
                 "PRICE2": db["PRICE_NT"],
                 "WHOLE_PRICE": 0.0,
-                "BAL_QTY": float(stock) if isinstance(stock, int | float) else 0.0,
+                # Not a stock figure: SERV_TRANS_BI copies it to TRANSAC.KG_QTY. The desktop never sets it (271 of
+                # the 274 rows hold 0; the 3 others came from the browser's stock figure, which this replaces).
+                "BAL_QTY": 0.0,
                 "CRACC_NUM": item["income"],  # the item's income account (checked: all 270 existing rows)
                 "DESCRIPTION": item["name"][: LIMITS["desc"]],
                 "BARCODE_IDENT": item["barcode_id"],
@@ -768,6 +769,7 @@ def _claim_doc_no(c: Any, kind: int) -> str:
 def create(data: dict[str, Any], user: str) -> int:
     """Insert a not-started card with its lines (call inside a transaction), numbered like the desktop program."""
     with connection.cursor() as c:
+        line_checks.check_card(c, None, data, user)
         doc_no = _claim_doc_no(c, data["kind"])
         pk = _next_id(c, "GEN_SERVCARDS_ID")
         values = {
@@ -799,6 +801,7 @@ def replace(pk: int, data: dict[str, Any], user: str) -> bool:
             return False
         if status == FINISHED:
             raise RepairLocked(DB_MESSAGES["SERVCARD_CANNOTEDIT"])
+        line_checks.check_card(c, pk, data, user)  # against the lines as they are now, before they are rewritten
         header = _header_values(c, data, user)
         sets = ", ".join(f"{col} = %s" for col in header)
         c.execute(f"UPDATE SERVCARDS SET {sets} WHERE SERVCARD_ID = %s", [*header.values(), pk])  # noqa: S608 - constants
