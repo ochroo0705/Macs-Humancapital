@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { isPorted } from "../../../lib/ported";
 import { TLink, useTransitionNavigate } from "../../../lib/viewTransition";
 import {
   buildOption,
@@ -151,8 +150,7 @@ export function ChartFigure({
                 ? chart.hrefs[params.dataIndex]
                 : undefined;
             if (!href) return;
-            if (isPorted(href) && openRef.current) openRef.current(href);
-            else console.error("The chart link is not a React page, the page stays:", href);
+            if (openRef.current) openRef.current(href);
           });
         }
         if (typeof ResizeObserver !== "undefined") {

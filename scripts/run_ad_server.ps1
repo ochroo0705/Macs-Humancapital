@@ -10,7 +10,7 @@
 #   Django   127.0.0.1:8016   runserver, not public; only the front server calls it
 # The welcome page is https://ochroo-1.tail9a560e.ts.net:10000/welcome (PUBLIC_WELCOME is set by this script only).
 # -Build runs "npm run build" in web\. Run it again after any change under web\ (CSS, JS, React pages).
-# Without -Build the script needs web\dist\ported.json from an earlier build.
+# Without -Build the script needs web\dist\index.html from an earlier build.
 # Django runs with --noreload: after a change to a .py file or a template, run this script again.
 # The MCP server runs beside it on 127.0.0.1:8765 (the address Claude's "macs-hr" connection uses).
 # It is also public on the same funnel under a path: https://ochroo-1.tail9a560e.ts.net:10000/mcp (bearer token required).
@@ -39,7 +39,7 @@ if (-not $Stop) {
         } finally {
             Pop-Location
         }
-    } elseif (-not (Test-Path (Join-Path $root "web\dist\ported.json"))) {
+    } elseif (-not (Test-Path (Join-Path $root "web\dist\index.html"))) {
         throw "web\dist is missing: run this script with -Build first"
     }
 }

@@ -2,7 +2,6 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { useDeleteSaved, useSavedList, type SavedTableRowOut } from "../../../api/assistantWorkspace";
 import { AppLink } from "../../../lib/AppLink";
-import { isPorted } from "../../../lib/ported";
 import { NotFound } from "../../../routes/ErrorPage";
 import { useDebouncedField } from "../../logs/useDebouncedField";
 import { useMainWidth } from "../../../shell/mainWidth";
@@ -100,11 +99,9 @@ export function SavedListPage() {
     flush();
   }
 
-  // A whole row opens the table's page: the router for a React page; otherwise it is logged and the page stays.
+  // A whole row opens the table's page through the router.
   function openRow(id: number) {
-    const to = savedHref(id);
-    if (isPorted(to)) navigate(to);
-    else console.error("The saved table page is not a React page, the page stays:", to);
+    navigate(savedHref(id));
   }
 
   if (isMissing(query.error)) return <NotFound />;

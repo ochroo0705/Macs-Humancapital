@@ -162,7 +162,7 @@ function AppRoutes() {
           <Route path="/recruitment/purge/" element={<PurgePage />} />
           <Route path="/reports/" element={<CataloguePage />} />
           <Route path="/reports/:key/" element={<ReportPage />} />
-          {/* The assistant workspace (step 6b, read side; in PORTED since step 6e, so the front server serves these). */}
+          {/* The assistant workspace (step 6b, read side; React has served these pages since step 6e). */}
           <Route path="/assistant/workspace/" element={<WorkspacePage />} />
           <Route path="/assistant/workspace/:pk/" element={<WorkspacePage />} />
           <Route path="/assistant/saved/" element={<SavedListPage />} />

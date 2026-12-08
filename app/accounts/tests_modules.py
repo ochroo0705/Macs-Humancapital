@@ -1,4 +1,4 @@
-"""The optional modules (accounts/modules.py): admin switches, permission switch-off, the 404 gate, data kept."""
+"""The optional modules (accounts/modules.py): admin switches, permission switch-off, the old page address, data kept."""
 
 import json
 

@@ -230,14 +230,14 @@ describe("chart bar clicks", () => {
     }
   });
 
-  it("a link that is not a React page is logged and the page stays", async () => {
+  it("any link goes through the router, with no full page load", async () => {
     const assign = vi.fn();
     const original = window.location;
     Object.defineProperty(window, "location", { value: { href: "", assign }, writable: true, configurable: true });
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
       await barClick("/hire/7/");
-      expect(error).toHaveBeenCalledWith(expect.any(String), "/hire/7/");
+      expect(error).not.toHaveBeenCalled();
       expect(assign).not.toHaveBeenCalled();
       expect(window.location.href).toBe("");
       expect(screen.queryByText("Ажилтны хуудас")).toBeNull();

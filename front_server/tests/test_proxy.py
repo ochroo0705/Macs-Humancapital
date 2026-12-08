@@ -40,7 +40,7 @@ def test_incoming_forwarded_for_is_extended_with_client_ip(stack: Stack, http: h
 
 
 def test_two_set_cookie_headers_reach_the_browser(stack: Stack, http: httpx2.Client) -> None:
-    response = http.get(stack.front_url + "/two-cookies")
+    response = http.get(stack.front_url + "/api/two-cookies")
     cookies = [value for key, value in response.headers.multi_items() if key.lower() == "set-cookie"]
     assert cookies == ["first=1; Path=/", "second=2; Path=/"]
 
@@ -52,25 +52,25 @@ def test_non_ascii_request_header_is_forwarded_byte_for_byte(stack: Stack, http:
 
 
 def test_non_ascii_response_header_is_passed_byte_for_byte(stack: Stack, http: httpx2.Client) -> None:
-    response = http.get(stack.front_url + "/raw-header")
+    response = http.get(stack.front_url + "/api/raw-header")
     assert response.status_code == 200
     assert [value for key, value in response.headers.raw if key.lower() == b"x-note"] == [RAW_NOTE]
 
 
 def test_redirect_is_passed_through_not_followed(stack: Stack, http: httpx2.Client) -> None:
-    response = http.get(stack.front_url + "/redirect")
+    response = http.get(stack.front_url + "/api/redirect")
     assert response.status_code == 302
     assert response.headers["location"] == "/elsewhere/"
 
 
 def test_content_disposition_is_kept(stack: Stack, http: httpx2.Client) -> None:
-    response = http.get(stack.front_url + "/file")
+    response = http.get(stack.front_url + "/api/file")
     assert response.headers["content-disposition"] == 'attachment; filename="a.xlsx"'
     assert response.content == b"sheet"
 
 
 def test_stream_reaches_client_before_upstream_finishes(stack: Stack, http: httpx2.Client) -> None:
-    with http.stream("GET", stack.front_url + "/stream") as response:
+    with http.stream("GET", stack.front_url + "/api/stream") as response:
         chunks = response.iter_raw()
         first = next(chunks)
         assert first == b"first\n"
@@ -80,22 +80,22 @@ def test_stream_reaches_client_before_upstream_finishes(stack: Stack, http: http
 
 
 def test_20_mb_upload_passes(stack: Stack, http: httpx2.Client) -> None:
-    response = http.post(stack.front_url + "/upload", content=b"x" * (20 * MB))
+    response = http.post(stack.front_url + "/api/upload", content=b"x" * (20 * MB))
     assert response.status_code == 200
     assert response.text == str(20 * MB)
 
 
 def test_30_mb_upload_with_content_length_is_413(stack: Stack, http: httpx2.Client) -> None:
-    response = http.post(stack.front_url + "/upload", content=b"x" * (30 * MB))
+    response = http.post(stack.front_url + "/api/upload", content=b"x" * (30 * MB))
     assert response.status_code == 413
 
 
 def test_30_mb_chunked_upload_is_413(stack: Stack, http: httpx2.Client) -> None:
-    response = http.post(stack.front_url + "/upload", content=_chunks(30))
+    response = http.post(stack.front_url + "/api/upload", content=_chunks(30))
     assert response.status_code == 413
 
 
-def test_django_down_gives_502_but_ported_pages_still_load(stack: Stack, http: httpx2.Client) -> None:
+def test_django_down_gives_502_but_page_paths_still_load(stack: Stack, http: httpx2.Client) -> None:
     stack.stop_stub()
     response = http.get(stack.front_url + "/api/echo")
     assert response.status_code == 502
@@ -106,13 +106,6 @@ def test_django_down_gives_502_but_ported_pages_still_load(stack: Stack, http: h
     page = http.get(stack.front_url + "/employees/12/")
     assert page.status_code == 200
     assert page.text == STACK_INDEX
-
-
-def test_post_to_ported_path_reaches_django(stack: Stack, http: httpx2.Client) -> None:
-    response = http.post(stack.front_url + "/employees/12/", content=b"a=1")
-    assert response.status_code == 200
-    assert response.json()["method"] == "POST"
-    assert ("POST", "/employees/12/") in stack.requests
 
 
 def _port(url: str) -> int:
@@ -140,23 +133,40 @@ def _status(raw: bytes) -> int | None:
     return int(parts[1])
 
 
-def test_encoded_slash_userinfo_target_is_400_and_never_contacts_second_host(stack: Stack, trap_stub: TrapStub) -> None:
-    raw = _raw_exchange(_port(stack.front_url), f"%2F@127.0.0.1:{trap_stub.port}/x".encode())
+def test_encoded_slash_userinfo_on_api_path_is_400_and_never_contacts_second_host(
+    stack: Stack, trap_stub: TrapStub
+) -> None:
+    # The decoded path is /api/..., so it reaches the proxy; the raw target does not start with '/',
+    # so _target_url refuses it and the proxy answers 400 without contacting any host.
+    raw = _raw_exchange(_port(stack.front_url), f"%2Fapi/%2F@127.0.0.1:{trap_stub.port}/x".encode())
     assert _status(raw) == 400
     assert trap_stub.requests == []
+    assert stack.requests == []
 
 
 @pytest.mark.parametrize(
     "target",
     [
-        "/%2F@127.0.0.1:{port}/x",
+        "/api/%2F@127.0.0.1:{port}/x",
+        "/api/@127.0.0.1:{port}/x",
         "@127.0.0.1:{port}/x",
-        "http://127.0.0.1:{port}/x",
+        "http://127.0.0.1:{port}/api/x",
     ],
 )
-def test_hostile_targets_never_contact_second_host(stack: Stack, trap_stub: TrapStub, target: str) -> None:
+def test_hostile_api_targets_never_contact_second_host(stack: Stack, trap_stub: TrapStub, target: str) -> None:
     _raw_exchange(_port(stack.front_url), target.format(port=trap_stub.port).encode())
     assert trap_stub.requests == []
+
+
+@pytest.mark.parametrize("target", ["/%2F@127.0.0.1:{port}/x", "/%2F@127.0.0.1:{port}/api/x"])
+def test_hostile_non_api_targets_get_index_and_never_contact_second_host(
+    stack: Stack, trap_stub: TrapStub, target: str
+) -> None:
+    raw = _raw_exchange(_port(stack.front_url), target.format(port=trap_stub.port).encode())
+    assert _status(raw) == 200
+    assert STACK_INDEX.encode() in raw
+    assert trap_stub.requests == []
+    assert stack.requests == []
 
 
 def _request_for(raw_path: bytes, query: bytes = b"") -> Request:

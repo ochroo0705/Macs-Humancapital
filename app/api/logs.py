@@ -21,8 +21,8 @@ from django.utils import timezone
 from employees.models import ActivityEntry, ActivityKind, Employee
 from logs import export, page_rules
 from logs.employee_query import EmployeeLogFilter, page, parse_filter
+from logs.labels import action_label, category_label
 from logs.system_query import SystemLogFilter, parse_system_filter, system_page
-from logs.templatetags.log_extras import action_label, category_label
 from ninja import Query, Router, Schema
 from ninja.security import django_auth
 

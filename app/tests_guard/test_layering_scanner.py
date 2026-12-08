@@ -122,11 +122,6 @@ def test_test_files_migrations_and_management_are_skipped(tmp_path):
     assert rows[0].file.endswith("models.py")
 
 
-def test_retirement_inventory_is_not_scanned(tmp_path):
-    _write(tmp_path, "retirement_inventory/r.py", "from employees.views import X\n")
-    assert find_violations(tmp_path) == []
-
-
 def test_is_protected_rules(tmp_path):
     assert is_protected(tmp_path / "api" / "a.py", root=tmp_path)
     assert is_protected(tmp_path / "adminpanel" / "x.py", root=tmp_path)

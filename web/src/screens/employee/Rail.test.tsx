@@ -102,8 +102,6 @@ function factValue(label: string): HTMLElement {
 }
 
 beforeEach(() => {
-  // No Django origin unless a test sets one, so paths are left as sent.
-  vi.stubEnv("VITE_LEGACY_ORIGIN", "");
   fetchMock.mockReset();
   fetchMock.mockImplementation(async (input: unknown) => {
     const request = input as Request;
@@ -132,8 +130,7 @@ describe("Rail", () => {
     expect(container.querySelector("#rail-who img")?.getAttribute("src")).toBe("/media/photos/1.jpg");
   });
 
-  it("keeps an API photo path as it comes, even when a Django origin is set", () => {
-    vi.stubEnv("VITE_LEGACY_ORIGIN", "http://127.0.0.1:8000");
+  it("keeps an API photo path as it comes", () => {
     const { container } = renderRail(head({ photo_url: "/api/v1/employees/1/photo" }));
     expect(container.querySelector("#rail-who img")?.getAttribute("src")).toBe("/api/v1/employees/1/photo");
   });

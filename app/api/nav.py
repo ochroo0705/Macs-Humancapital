@@ -5,7 +5,7 @@ from urllib.parse import urlsplit
 from accounts.nav import NavGroup, top_nav
 from config.spa_match import match_spa_path
 from django.http import HttpRequest
-from employees.templatetags.hr import own_record
+from employees.hr_format import own_record
 from leave.services.requests_nav import requests_nav
 from ninja import Router, Schema
 from ninja.security import django_auth

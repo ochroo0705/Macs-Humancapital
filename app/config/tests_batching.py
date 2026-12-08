@@ -30,21 +30,14 @@ def test_batch_at_honours_its_size() -> None:
 
 
 def test_window_keeps_its_slice_and_query_parameters() -> None:
-    request = RequestFactory().get("/x/", {"offset": "60", "q": "a"}, HTTP_HX_REQUEST="true")
+    request = RequestFactory().get("/x/", {"offset": "60", "q": "a"})
     batch = batching.window(request, list(range(130)))
     assert batch.shown == list(range(60, 120))
     assert batch.offset == 60
     assert parse_qs(batch.next_query) == {"offset": ["120"], "q": ["a"]}
 
 
-def test_window_without_htmx_starts_at_zero() -> None:
-    request = RequestFactory().get("/x/", {"offset": "60"})
-    batch = batching.window(request, list(range(130)))
-    assert batch.offset == 0
-    assert batch.shown == list(range(60))
-
-
 def test_window_junk_offset_starts_at_zero() -> None:
     for raw in ("-1", "²", "1e3"):
-        request = RequestFactory().get("/x/", {"offset": raw}, HTTP_HX_REQUEST="true")
+        request = RequestFactory().get("/x/", {"offset": raw})
         assert batching.window(request, list(range(130))).offset == 0

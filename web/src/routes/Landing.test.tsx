@@ -2,6 +2,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Landing } from "./Landing";
+import { NotFound } from "./ErrorPage";
 import { useMeta } from "../shell/useMeta";
 
 vi.mock("../shell/useMeta", () => ({ useMeta: vi.fn() }));
@@ -26,6 +27,15 @@ function renderLanding(landing: string) {
           }
         />
         <Route path="/logs/system/" element={<p>Системийн аудит тест</p>} />
+        <Route
+          path="*"
+          element={
+            <>
+              <NotFound />
+              <Probe />
+            </>
+          }
+        />
       </Routes>
     </MemoryRouter>,
   );
@@ -43,12 +53,9 @@ describe("Landing route", () => {
     expect(await screen.findByText("Системийн аудит тест")).toBeTruthy();
   });
 
-  it("does not send an unported landing to Django: it reports the path and shows the NotFound screen at /", async () => {
-    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+  it("sends an unknown landing through the router, which shows its NotFound screen", async () => {
     renderLanding("/not-ported/");
     expect(await screen.findByText("Хуудас олдсонгүй")).toBeTruthy();
-    expect(consoleError).toHaveBeenCalled();
-    expect(consoleError.mock.calls[0].join(" ")).toContain("/not-ported/");
-    expect(screen.getByTestId("location").textContent).toBe("/");
+    expect(screen.getByTestId("location").textContent).toBe("/not-ported/");
   });
 });

@@ -18,13 +18,13 @@ from django.http import HttpRequest, HttpResponse
 from django.utils import timezone
 from django.utils.text import Truncator
 from employees import access, sections, self_edit, stale
+from employees.hr_format import day_label, mnt, thumb
 from employees.models import ActivityEntry, ContractType, Employee, Event, JobRecord, OrderState, ext_of
 from employees.services import history, photo_file, profile_requests
 from employees.services.detail_page import ACTIVITY_BATCH, detail_facts
 from employees.services.form_schema import describe_field
 from employees.services.reporting_line import Level, reporting_line
 from employees.services.session_flash import ONE_TIME_LOGIN_KEY, ORDER_WARNING_KEY
-from employees.templatetags.hr import day_label, mnt, thumb
 from leave.models import GrantKind
 from leave.services import entitlement
 from lists.registry import QUICK, QUICK_BY_MODEL

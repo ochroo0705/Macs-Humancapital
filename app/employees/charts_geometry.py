@@ -1,10 +1,6 @@
-"""Inline SVG / CSS charts for the Today page strip: a line and a row of bars. No JavaScript, no chart library."""
-
-from django import template
+"""Inline SVG / CSS chart geometry for the Today page strip: a line and a row of bars (plain functions)."""
 
 from employees.company_stats import Bar, Point
-
-register = template.Library()
 
 NO_DATA = "Мэдээлэл алга"
 
@@ -40,7 +36,6 @@ def line_geometry(values: list[float | None], width: int = 200, height: int = 60
     return [" ".join(f"{_num(x)},{_num(y)}" for x, y in run) for run in _runs(values, width, height)]
 
 
-@register.inclusion_tag("employees/_chart_line.html")
 def line_chart(points: list[Point], unit: str, title: str) -> dict[str, object]:
     """A line over `points` (oldest first). `unit` is appended to the printed values («%» or «»)."""
     width, height = 200, 60
@@ -70,7 +65,6 @@ def line_chart(points: list[Point], unit: str, title: str) -> dict[str, object]:
     }
 
 
-@register.inclusion_tag("employees/_chart_bars.html")
 def bar_chart(bars: list[Bar], title: str) -> dict[str, object]:
     """Horizontal bars: label, a track filled to `pct` percent, and the value."""
     summary = f"{title}: " + ", ".join(f"{b.label} {b.value}" for b in bars)  # role="img" hides the rows

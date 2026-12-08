@@ -536,17 +536,14 @@ describe("ReportPage layouts", () => {
   });
 });
 
-// The same-report links (the address of this report, not the person or entry pages) stay inside the app: none is sent to
-// the legacy origin. The fallback link for a view the table does not draw is one of them.
+// The same-report links (the address of this report, not the person or entry pages) are relative addresses in the app.
+// The fallback link for a view the table does not draw is one of them.
 describe("same-report links", () => {
-  const legacy = "http://legacy.test";
-
   function hrefs(): string[] {
     return Array.from(document.querySelectorAll("a")).map((a) => a.getAttribute("href") ?? "");
   }
 
   it("same-report links stay inside the app", async () => {
-    vi.stubEnv("VITE_LEGACY_ORIGIN", legacy);
     try {
       const day = {
         entries: [],
@@ -651,16 +648,13 @@ describe("same-report links", () => {
         answer(() => jsonResponse(200, layoutAnswer(kind, override)));
         renderPage(`/reports/staff/?layout=${kind}&q=a`);
         await waitFor(() => expect(hrefs()).toContain(expected));
-        // No anchor on the page goes to the legacy origin: the report's own addresses are relative.
-        expect(hrefs().filter((href) => href.startsWith(legacy))).toEqual([]);
       }
     } finally {
       vi.unstubAllEnvs();
     }
   });
 
-  it("the fallback link goes to the React report page, not the legacy origin", async () => {
-    vi.stubEnv("VITE_LEGACY_ORIGIN", legacy);
+  it("the fallback link goes to the React report page", async () => {
     try {
       answer(() => jsonResponse(200, layoutAnswer("heatmap", {}, null)));
       renderPage("/reports/staff/?layout=heatmap&q=a");

@@ -31,7 +31,7 @@ from checklists import access as checklist_access
 from config import paths
 from django.http import HttpRequest, HttpResponse, QueryDict
 from django.utils import timezone
-from employees.templatetags.hr import mnt
+from employees.hr_format import mnt
 from ninja import Router, Schema
 from ninja.security import django_auth
 from reports import registry

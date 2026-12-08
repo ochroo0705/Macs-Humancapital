@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 from accounts.models import User
 from django.http import QueryDict
-from employees.templatetags.hr import mnt
+from employees.hr_format import mnt
 
 from reports.filters import parse_filters, to_query
 from reports.registry import REPORTS

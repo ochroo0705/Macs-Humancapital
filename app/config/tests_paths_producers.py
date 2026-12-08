@@ -28,7 +28,6 @@ EXCLUDED_DIRS = {
     "migrations",
     "migrations_fb",
     "templates",
-    "retirement_inventory",
     "tests_guard",
     "management",
 }

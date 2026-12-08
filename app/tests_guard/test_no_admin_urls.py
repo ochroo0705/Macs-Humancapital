@@ -8,7 +8,7 @@ send a visitor back to the old site, so this test fails on one. It looks for:
 - {% url 'admin:...' %} in HTML templates;
 - a literal "/admin/" address in Python or HTML.
 
-No file is exempt: the Django admin templates were deleted in P4 (Task 5b). Tests and retirement_inventory are skipped.
+No file is exempt: the Django admin templates were deleted in P4 (Task 5b). Tests are skipped.
 """
 
 import re
@@ -34,7 +34,7 @@ TEST_MODULE = re.compile(r"^(test_.*|tests.*|conftest)\.py$")
 
 def _is_exempt_location(path: Path) -> bool:
     parts = path.relative_to(APP_ROOT).parts
-    if "tests" in parts or "retirement_inventory" in parts or "__pycache__" in parts:
+    if "tests" in parts or "__pycache__" in parts:
         return True
     return path.suffix == ".py" and TEST_MODULE.match(path.name) is not None
 

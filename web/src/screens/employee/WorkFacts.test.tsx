@@ -3,16 +3,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EmployeeWorkOut, WorkFieldOut } from "../../api/employee";
-import { openLegacyEmployee } from "../../lib/AppLink";
 import { QuickAddProvider } from "../lists/QuickAddHost";
 import { PageFormElement, PageFormProvider } from "./PageForm";
 import { SaveBar } from "./SaveBar";
 import { WorkFacts } from "./WorkFacts";
-
-vi.mock("../../lib/AppLink", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../lib/AppLink")>();
-  return { ...actual, openLegacyEmployee: vi.fn() };
-});
 
 // The «өөрчлөх» chips call the event opener from the provider. The test renders WorkFacts alone, so the hook returns stubs.
 const popups = vi.hoisted(() => ({
@@ -248,7 +242,6 @@ function work(overrides: Partial<EmployeeWorkOut> = {}): EmployeeWorkOut {
 }
 
 beforeEach(() => {
-  vi.mocked(openLegacyEmployee).mockClear();
   Object.values(popups).forEach((open) => open.mockClear());
   fetchMock.mockReset();
   meta.perms = null;
@@ -290,7 +283,6 @@ describe("WorkFacts", () => {
     expect(chips[0].getAttribute("title")).toBe("Өөрчлөлт бүртгэж солино (тушаалтай)");
     fireEvent.click(chips[0]);
     expect(popups.openEvent).toHaveBeenCalledWith("transfer");
-    expect(openLegacyEmployee).not.toHaveBeenCalled();
   });
 
   it("the position, department and manager chips open the transfer event; the contract chip opens the contract event", () => {
@@ -303,7 +295,6 @@ describe("WorkFacts", () => {
     fireEvent.click(chips[3]);
     expect(popups.openEvent).toHaveBeenLastCalledWith("contract");
     expect(popups.openEvent).toHaveBeenCalledTimes(4);
-    expect(openLegacyEmployee).not.toHaveBeenCalled();
   });
 
   it("no chip is drawn when neither flag is set", () => {

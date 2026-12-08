@@ -1,7 +1,6 @@
 import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import { useNavigate, useSearchParams } from "react-router";
-import { nav } from "../../api/client";
 import type { EmployeeFormFieldOut } from "../../api/employeeWrites";
 import {
   useHireForm,
@@ -12,7 +11,6 @@ import {
   type HireTabOut,
 } from "../../api/hire";
 import { AppLink } from "../../lib/AppLink";
-import { isPorted } from "../../lib/ported";
 import { setUnsaved, useUnsavedFlag, useUnsavedGuard } from "../../lib/unsaved";
 import { useTransitionNavigate } from "../../lib/viewTransition";
 import { Forbidden, NotFound } from "../../routes/ErrorPage";
@@ -149,15 +147,10 @@ function HireForm({ form }: { form: HireFormOut }) {
   const go = useTransitionNavigate();
   const navigate = useNavigate();
 
-  // A send-back or reject is done and the page leaves. The unsaved mark clears first, as on a hire. A ported target opens
-  // in-app with the server's success sentence in router state (the list page shows it once). Any other target is a full
-  // page load, which drops router state, so it goes without the notice.
+  // A send-back or reject is done and the page leaves. The unsaved mark clears first, as on a hire. The target opens
+  // in-app with the server's success sentence in router state (the list page shows it once).
   function leaveAfterDecision(redirect: string, message: string) {
     setUnsaved(UNSAVED_KEY, false);
-    if (!isPorted(redirect)) {
-      nav.assign(redirect);
-      return;
-    }
     const notice: PageNotice | null = message ? { text: message, tone: "success" } : null;
     navigate(redirect, notice ? { state: { notice } } : undefined);
   }
@@ -317,8 +310,7 @@ function HireForm({ form }: { form: HireFormOut }) {
           setHired({ login: result.one_time_login, redirect: result.redirect });
           return;
         }
-        if (isPorted(result.redirect)) go(result.redirect);
-        else nav.assign(result.redirect);
+        go(result.redirect);
         return;
       }
       refuse(result, sentFile);

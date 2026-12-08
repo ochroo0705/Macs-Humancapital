@@ -6,8 +6,8 @@ from accounts.models import User
 from django.conf import settings
 from django.http import HttpRequest
 from django.middleware.csrf import get_token
+from employees.hr_format import own_record
 from employees.models import CompanySettings
-from employees.templatetags.hr import own_record
 from ninja import Router, Schema
 
 from api.company_logo import stored_logo

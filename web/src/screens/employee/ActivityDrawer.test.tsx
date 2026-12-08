@@ -5,17 +5,11 @@ import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useEmployeeActivity } from "../../api/employee";
 import type { components } from "../../api/schema";
-import { openLegacyEmployee } from "../../lib/AppLink";
 import { ActivityDrawer, type ActivityDrawerProps } from "./ActivityDrawer";
 
 vi.mock("../../api/employee", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../api/employee")>();
   return { ...actual, useEmployeeActivity: vi.fn() };
-});
-
-vi.mock("../../lib/AppLink", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../lib/AppLink")>();
-  return { ...actual, openLegacyEmployee: vi.fn() };
 });
 
 // fetch and Request are stubbed (the note form posts). openapi-fetch captures fetch at import, so the stub is set up
@@ -164,7 +158,6 @@ beforeEach(() => {
   noteGate = null;
   noteStatus = 204;
   routeNote();
-  vi.mocked(openLegacyEmployee).mockClear();
 });
 
 afterEach(() => {
@@ -284,7 +277,6 @@ describe("ActivityDrawer", () => {
       fireEvent.submit(noteForm());
       await waitFor(() => expect(notes).toEqual(["Тест тэмдэглэл"]));
       expect(fetchMock).toHaveBeenCalledTimes(1);
-      expect(openLegacyEmployee).not.toHaveBeenCalled();
     });
 
     it("the note is a one-line input named text, and Enter (the form submit) posts it once", async () => {

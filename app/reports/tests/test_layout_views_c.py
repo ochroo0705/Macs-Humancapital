@@ -9,7 +9,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from employees.templatetags.hr import mnt
+from employees.hr_format import mnt
 
 from reports.registry import REPORTS
 from reports.types import Column, Report

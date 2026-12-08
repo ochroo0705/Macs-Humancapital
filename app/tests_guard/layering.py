@@ -3,9 +3,8 @@
 The API, services, MCP and SQL-governance code must not import Django view
 modules, the Django admin, Django template helpers or unfold. Django forms
 (``django.forms`` and every ``<app>.forms`` module) are allowed: they are the
-validation layer. This is a standalone port of the retirement inventory scanner
-(``app/retirement_inventory/coupling.py``); it must not import that package,
-because it is deleted in a later phase.
+validation layer. It is a standalone port of the retirement inventory scanner,
+which was deleted in P6, so it imports nothing from that package.
 
 Existing violations are listed in ``layering_allowlist.txt``. Lines may only be
 removed from that file, never added.
@@ -19,7 +18,7 @@ REPO: Path = Path(__file__).resolve().parents[2]
 APP: Path = REPO / "app"
 
 PROTECTED_TOP_DIRS = frozenset({"api", "hr_mcp", "hr_sql", "ai_client", "adminpanel"})
-EXCLUDED_DIR_NAMES = frozenset({"management", "retirement_inventory"})
+EXCLUDED_DIR_NAMES = frozenset({"management"})
 EXCLUDED_FILE_NAMES = frozenset({"admin.py"})
 BANNED_PREFIXES = (
     "django.contrib.admin",
@@ -58,8 +57,8 @@ def is_protected(path: Path, root: Path = APP) -> bool:
     """Return True when a file belongs to the protected set.
 
     Protected: anything under app/api, hr_mcp, hr_sql, ai_client, adminpanel;
-    any directory named services; any models.py. Test, migration, management
-    and retirement_inventory paths are excluded, and so are admin.py files.
+    any directory named services; any models.py. Test, migration and management
+    paths are excluded, and so are admin.py files.
     """
     path = Path(path)
     try:

@@ -3,13 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EmployeeWorkOut } from "../../api/employee";
-import { openLegacyEmployee } from "../../lib/AppLink";
 import { WorkJobs } from "./WorkJobs";
-
-vi.mock("../../lib/AppLink", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../lib/AppLink")>();
-  return { ...actual, openLegacyEmployee: vi.fn() };
-});
 
 // The job and waiting rows call the pop-up openers from the provider. The test renders WorkJobs alone, so the hook returns stubs.
 const popups = vi.hoisted(() => ({
@@ -107,7 +101,6 @@ const registeredChip = { label: "Бүртгэсэн", tone: "rounded-full bg-sky
 const defaultChip = { label: "Хүчингүй", tone: "rounded-full bg-slate-200 px-2 py-0.5 text-xs text-slate-700" };
 
 beforeEach(() => {
-  vi.mocked(openLegacyEmployee).mockClear();
   Object.values(popups).forEach((open) => open.mockClear());
   fetchMock.mockReset();
   fetchMock.mockImplementation(async (input: unknown) => {
@@ -139,14 +132,12 @@ describe("WorkJobs", () => {
     expect(button.className).toContain("text-red-600");
     fireEvent.click(button);
     expect(popups.openEventCancel).toHaveBeenCalledWith(31);
-    expect(openLegacyEmployee).not.toHaveBeenCalled();
   });
 
   it("a job row with no event id (null) shows «Цуцлах», but a click calls no opener", () => {
     render(<WorkJobs work={work({ jobs: [{ ...cancellableJob, event_id: null }] })} pk={7} />);
     fireEvent.click(screen.getByRole("button", { name: "Цуцлах" }));
     expect(popups.openEventCancel).not.toHaveBeenCalled();
-    expect(openLegacyEmployee).not.toHaveBeenCalled();
   });
 
   it("a struck-through row never shows «Цуцлах», even when the flag is set", () => {
@@ -196,7 +187,6 @@ describe("WorkJobs", () => {
     const row = container.querySelector("tbody tr") as HTMLElement;
     expect(row.className).not.toContain("cursor-pointer");
     fireEvent.click(row);
-    expect(openLegacyEmployee).not.toHaveBeenCalled();
   });
 
   it("a waiting row shows its chip and «Цуцлах» when cancellable, and calls openEventCancel with event_pk", () => {
@@ -220,7 +210,6 @@ describe("WorkJobs", () => {
     expect(screen.getByText("2027-02-01")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Цуцлах" }));
     expect(popups.openEventCancel).toHaveBeenCalledWith(9);
-    expect(openLegacyEmployee).not.toHaveBeenCalled();
   });
 
   it("no waiting rows: the waiting heading and table are not drawn", () => {
@@ -283,7 +272,6 @@ describe("WorkJobs", () => {
     fireEvent.click(bare.querySelectorAll("tbody tr")[0] as HTMLElement);
     fireEvent.click(bare.querySelectorAll("tbody tr")[1] as HTMLElement);
     expect(popups.openOrderDetail).not.toHaveBeenCalled();
-    expect(openLegacyEmployee).not.toHaveBeenCalled();
   });
 
   it("no openLegacyEmployee call remains in WorkJobs.tsx and WorkOrders.tsx", () => {
@@ -327,7 +315,6 @@ describe("WorkJobs: «Засвар» opens the job correction pop-up (Task 16a)"
     await screen.findByRole("heading", { name: "Ажлын түүх засварлах" });
     const paths = fetchMock.mock.calls.map((call) => new URL((call[0] as Request).url).pathname);
     expect(paths).toContain("/api/v1/employees/7/job/2/correct/form");
-    expect(openLegacyEmployee).not.toHaveBeenCalled();
   });
 
   it("a correctable row with no job record id shows no «Засвар» button (nothing to correct)", () => {
@@ -340,7 +327,6 @@ describe("WorkJobs: «Засвар» opens the job correction pop-up (Task 16a)"
     renderWithClient(<WorkJobs work={work({ jobs: [cancellableJob] })} pk={7} />);
     fireEvent.click(screen.getByRole("button", { name: "Цуцлах" }));
     expect(popups.openEventCancel).toHaveBeenCalledWith(31);
-    expect(openLegacyEmployee).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });

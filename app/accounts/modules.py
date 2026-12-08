@@ -3,8 +3,8 @@
 A module is declared once here (its key, texts, rights and addresses). Switching it off
  * hides it everywhere that asks a right: `User.has_perm` answers False for the module's rights (menu, command palette,
    help assistant, forms),
- * refuses its pages: `ModuleGateMiddleware` answers 404 for the module's addresses,
- * is read by the few places that do not ask a right (`enabled`).
+ * is read by the few places that do not ask a right (`enabled`, e.g. api/recruitment.py `_module_on`). The API
+   refuses its addresses through those checks, which tests_module_api_gate.py pins.
 The data of a module is never deleted: switching it on again brings everything back.
 
 The state is one JSON text on `CompanySettings.modules`, {key: true|false}. A module not named there is on, so an
@@ -15,11 +15,7 @@ Whoever may change the company settings switches modules on that admin page (emp
 
 import json
 import time
-from collections.abc import Callable
 from dataclasses import dataclass
-
-from config.spa_match import match_spa_path
-from django.http import Http404, HttpRequest, HttpResponse
 
 CACHE_SECONDS = 30
 _cache: tuple[float, dict[str, bool]] | None = (
@@ -35,8 +31,6 @@ class Module:
     effects: tuple[str, ...]  # what disappears when it is off, one line each (shown on the page)
     perms: tuple[str, ...] = ()  # permission codenames ("app.codename") that read False while it is off
     perm_prefixes: tuple[str, ...] = ()  # every permission starting with one of these reads False while it is off
-    namespaces: tuple[str, ...] = ()  # URL namespaces that answer 404 while it is off
-    view_names: tuple[str, ...] = ()  # single "namespace:name" addresses that answer 404 while it is off
 
 
 MODULES: tuple[Module, ...] = (
@@ -51,7 +45,6 @@ MODULES: tuple[Module, ...] = (
             "«Инженер, техникийн ажилтны судалгаа» тайлан",
         ),
         perms=("employees.manage_position_slots", "employees.override_position_slots"),
-        view_names=("employees:slots", "employees:slot_add", "employees:slot_edit", "employees:slot_delete"),
     ),
     Module(
         key="recruitment",
@@ -63,7 +56,6 @@ MODULES: tuple[Module, ...] = (
             "Туслах, хайлтын цэс дэх ажилд авах заавар",
         ),
         perm_prefixes=("recruitment.",),
-        namespaces=("recruitment",),
     ),
 )
 BY_KEY: dict[str, Module] = {m.key: m for m in MODULES}
@@ -134,31 +126,3 @@ def blocked_perm(perm: str) -> bool:
     return any(not current[m.key] for m in owners)
 
 
-def module_of_view(view_name: str, namespace: str) -> Module | None:
-    """The module an address belongs to, if any."""
-    for module in MODULES:
-        if view_name in module.view_names or namespace in module.namespaces:
-            return module
-    return None
-
-
-class ModuleGateMiddleware:
-    """A page of a module that is switched off does not exist: 404 (the menu no longer links it, this stops a typed or
-    saved address)."""
-
-    def __init__(self, get_response: Callable[[HttpRequest], HttpResponse]) -> None:
-        self.get_response = get_response
-
-    def __call__(self, request: HttpRequest) -> HttpResponse:
-        return self.get_response(request)
-
-    def process_view(
-        self, request: HttpRequest, view_func: Callable[..., HttpResponse], args: tuple, kwargs: dict
-    ) -> None:
-        match = match_spa_path(request.path)  # the React path table, not Django's resolver (config/spa_match.py)
-        if match is None:
-            return None
-        module = module_of_view(f"{match.app}:{match.name}", match.app)
-        if module is not None and not enabled(module.key):
-            raise Http404("module off")
-        return None

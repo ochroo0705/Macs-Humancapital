@@ -16,8 +16,8 @@ from config import batching
 from config.numfmt import one_place
 from django.http import QueryDict
 from django.utils import timezone
+from employees.hr_format import mnt, thumb
 from employees.images import attach_photo_digests
-from employees.templatetags.hr import mnt, thumb
 
 from reports import drill, privacy
 from reports import layouts as layouts_mod

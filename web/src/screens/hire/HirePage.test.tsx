@@ -243,7 +243,8 @@ describe("HirePage", () => {
       submission: "",
       photo: null,
     });
-    await waitFor(() => expect(navSpy).toHaveBeenCalledWith("/leave/new/"));
+    expect(await screen.findByText("other route")).toBeTruthy();
+    expect(navSpy).not.toHaveBeenCalled();
   });
 
   it("a checkbox is sent as \"on\" only when checked", async () => {
@@ -359,11 +360,12 @@ describe("HirePage", () => {
     expect(navSpy).not.toHaveBeenCalled();
   });
 
-  it("a redirect to a page React does not serve, after a hire, goes through the full-page-load helper nav.assign", async () => {
+  it("a redirect to a page React does not serve, after a hire, goes through the router and never a full page load", async () => {
     submitMock.mockResolvedValueOnce(result({ ok: true, pk: 8, redirect: "/leave/new/" }));
     renderPage();
     clickSubmit();
-    await waitFor(() => expect(navSpy).toHaveBeenCalledWith("/leave/new/"));
+    expect(await screen.findByText("other route")).toBeTruthy();
+    expect(navSpy).not.toHaveBeenCalled();
     expect(screen.queryByText("employee page")).toBeNull();
   });
 
@@ -420,17 +422,13 @@ describe("HirePage", () => {
     expect(isUnsaved("hire")).toBe(true);
   });
 
-  it("a successful hire clears the unsaved mark before navigating", async () => {
+  it("a successful hire has cleared the unsaved mark once the redirect has run", async () => {
     submitMock.mockResolvedValueOnce(result({ ok: true, pk: 8, redirect: "/leave/new/" }));
-    let unsavedAtNav: boolean | null = null;
-    navSpy.mockImplementation(() => {
-      unsavedAtNav = isUnsaved("hire");
-    });
     renderPage();
     typeInto("family_name", "Бат");
     clickSubmit();
-    await waitFor(() => expect(navSpy).toHaveBeenCalledWith("/leave/new/"));
-    expect(unsavedAtNav).toBe(false);
+    expect(await screen.findByText("other route")).toBeTruthy();
+    expect(isUnsaved("hire")).toBe(false);
   });
 
   it("beforeunload while the form is dirty is prevented", () => {

@@ -50,8 +50,8 @@ class AuditContextMiddleware:
 class ForcePasswordChangeMiddleware:
     """While `must_change_password` is set, every page redirects to the change form.
 
-    The change form itself, logout and static files stay reachable. htmx requests get an
-    HX-Redirect header instead of a 302, so the whole page moves rather than a fragment.
+    The change form itself, logout and static files stay reachable. API paths get a JSON 403 with the
+    password_change_required code instead of a redirect (the SPA reads it).
     """
 
     def __init__(self, get_response: Callable[[HttpRequest], HttpResponse]) -> None:
@@ -71,12 +71,7 @@ class ForcePasswordChangeMiddleware:
                             {"field_errors": {}, "form_errors": [], "code": "password_change_required"}, status=403
                         )
                     return self.get_response(request)
-                target = paths.password_change()
-                if request.headers.get("HX-Request"):
-                    response = HttpResponse(status=200)
-                    response["HX-Redirect"] = target
-                    return response
-                return HttpResponseRedirect(target)
+                return HttpResponseRedirect(paths.password_change())
         return self.get_response(request)
 
     @staticmethod

@@ -16,9 +16,9 @@ from django.http import Http404, HttpRequest, HttpResponse
 from django.utils import timezone
 from employees import attention
 from employees.access import own_employee
+from employees.hr_format import thumb
 from employees.services import order_files, order_signing
 from employees.services.me_page import decided, me_facts
-from employees.templatetags.hr import thumb
 from leave.models import LeaveRequest, RequestStatus
 from leave.services import requests as request_service
 from leave.services.records import LeaveError

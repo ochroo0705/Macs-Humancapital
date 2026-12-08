@@ -15,20 +15,14 @@ from pathlib import Path
 from tests_guard.layering import APP
 
 SKIP = re.compile(
-    r"(^|[\\/])(tests?|migrations|migrations_fb|retirement_inventory|__pycache__|\.mypy_cache)([\\/]|$)"
+    r"(^|[\\/])(tests?|migrations|migrations_fb|__pycache__|\.mypy_cache)([\\/]|$)"
     r"|test_|tests_|conftest"
 )
 RENDER_CALLS = frozenset({"render_to_string", "get_template", "select_template", "TemplateResponse"})
 
-# file (relative to app/, forward slashes) -> why it is allowed
-ALLOWED: dict[str, str] = {
-    # Template-tag libraries: `from django import template` only to register tags. Their Python functions are
-    # imported by api/* and services (hr.own_record, mnt, thumb, day_label, charts). The inclusion tags name partials
-    # that no page loads any more (base.html went in P5 Task 12): see the stage report.
-    "employees/templatetags/charts.py": "tag library; api/company.py imports its functions",
-    "employees/templatetags/hr.py": "tag library; api/*, reports and services import its functions",
-    "logs/templatetags/log_extras.py": "tag library; api/logs.py imports its label functions",
-}
+# file (relative to app/, forward slashes) -> why it is allowed. Empty since P6 Task 6: the template-tag libraries
+# (employees/templatetags, logs/templatetags) are gone; their helpers are plain modules.
+ALLOWED: dict[str, str] = {}
 
 
 def _python_files() -> list[Path]:

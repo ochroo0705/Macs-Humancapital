@@ -63,14 +63,12 @@ MIDDLEWARE = [
     "config.middleware.SecurityHeadersMiddleware",
     "employees.selfform.middleware.SelfFormHeadersMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
-    "config.middleware.DefaultLanguageMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "accounts.middleware.AuditContextMiddleware",
     "employees.daily_sync.DailySyncMiddleware",
     "accounts.middleware.ForcePasswordChangeMiddleware",
-    "accounts.modules.ModuleGateMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
@@ -263,7 +261,7 @@ CSP_REPORT_ONLY = env.bool("CSP_REPORT_ONLY", default=False)
 CONTENT_SECURITY_POLICY = "; ".join(
     [
         "default-src 'self'",
-        "script-src 'self' 'unsafe-inline' 'unsafe-eval'",  # htmx hx-on/trigger filters and the admin's Alpine eval
+        "script-src 'self' 'unsafe-inline' 'unsafe-eval'",  # the remaining inline handlers and the admin's Alpine eval
         "style-src 'self' 'unsafe-inline'",
         "img-src 'self' data: blob:",
         "font-src 'self' data:",

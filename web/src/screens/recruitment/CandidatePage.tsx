@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useParams } from "react-router";
-import { nav } from "../../api/client";
 import type { ApiFailure } from "../../api/mutate";
 import {
   useCandidate,
@@ -10,7 +9,6 @@ import {
   type RecruitCandidateOut,
 } from "../../api/recruitment";
 import { AppLink } from "../../lib/AppLink";
-import { isPorted } from "../../lib/ported";
 import { useTransitionNavigate } from "../../lib/viewTransition";
 import { Forbidden, NotFound } from "../../routes/ErrorPage";
 import { useMainWidth } from "../../shell/mainWidth";
@@ -98,8 +96,7 @@ function CandidateView({ id }: { id: number }) {
     if (!result.ok) throw new Error(result.error || SAVE_FAILED_TEXT);
   };
 
-  // «Ажилд авах»: the hire form's address comes back; a path the React app serves goes through the router, any other
-  // path is a full page load. A refusal shows its text in the red box.
+  // «Ажилд авах»: the hire form's address comes back and the router opens it. A refusal shows its text in the red box.
   const onConvert = async () => {
     if (inFlight.current) return;
     inFlight.current = true;
@@ -111,8 +108,7 @@ function CandidateView({ id }: { id: number }) {
       const result = await convert.mutateAsync();
       if (result.ok) {
         leaving = true;
-        if (isPorted(result.path)) goTo(result.path);
-        else nav.assign(result.path);
+        goTo(result.path);
         return;
       }
       setNotice(result.error || SAVE_FAILED_TEXT);

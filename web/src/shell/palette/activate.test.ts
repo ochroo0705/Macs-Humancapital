@@ -40,21 +40,18 @@ describe("activateRow", () => {
     expect(calls).toEqual(["close(false)", "goPorted(/employees/today/)"]);
   });
 
-  it("a page row that is not a React page is logged and goes to the home page in-app, never a full page load", () => {
+  it("a page row of any path goes through the router, never a full page load", () => {
     const { deps, calls } = makeDeps();
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const assign = vi.fn();
     const original = window.location;
     Object.defineProperty(window, "location", { value: { assign, href: "" }, writable: true, configurable: true });
     try {
       activateRow(rowWith(pageOpen("/employees/leave/")), deps);
-      expect(calls).toEqual(["close(false)", "goPorted(/)"]);
-      expect(error).toHaveBeenCalledWith(expect.any(String), "/employees/leave/");
+      expect(calls).toEqual(["close(false)", "goPorted(/employees/leave/)"]);
       expect(assign).not.toHaveBeenCalled();
       expect(window.location.href).toBe("");
     } finally {
       Object.defineProperty(window, "location", { value: original, writable: true, configurable: true });
-      error.mockRestore();
     }
   });
 

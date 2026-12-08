@@ -3,7 +3,6 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { components } from "../../api/schema";
-import { openLegacyEmployee } from "../../lib/AppLink";
 import { ConfirmProvider } from "../../widgets/confirm";
 import { PersonalList } from "./PersonalList";
 
@@ -24,11 +23,6 @@ const h = vi.hoisted(() => {
   return { fetchMock };
 });
 const fetchMock = h.fetchMock;
-
-vi.mock("../../lib/AppLink", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../lib/AppLink")>();
-  return { ...actual, openLegacyEmployee: vi.fn() };
-});
 
 type PersonalListOut = components["schemas"]["EmployeePersonalListOut"];
 type FormOut = components["schemas"]["EmployeeFormOut"];
@@ -127,7 +121,6 @@ let writeGate: Promise<void> | null = null;
 
 beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  vi.mocked(openLegacyEmployee).mockClear();
   writeGate = null;
   fetchMock.mockReset();
   fetchMock.mockImplementation(async (input: unknown) => {
@@ -207,7 +200,6 @@ describe("PersonalList", () => {
     expect(fetchMock.mock.calls.map(([input]) => new URL((input as Request).url).pathname)).toEqual([
       "/api/v1/employees/7/personal/education/form",
     ]);
-    expect(openLegacyEmployee).not.toHaveBeenCalled();
   });
 
   it("a pop-up row click opens the edit pop-up with the row's key, and not the Django page", async () => {
@@ -217,7 +209,6 @@ describe("PersonalList", () => {
     await screen.findByRole("heading", { name: "Сурсан сургууль: засах" });
     const request = fetchMock.mock.calls[0][0] as Request;
     expect(new URL(request.url).searchParams.get("key")).toBe("7");
-    expect(openLegacyEmployee).not.toHaveBeenCalled();
   });
 
   it("shows no «+ нэмэх» and opens no row on a click when the inline list is not editable", () => {
@@ -228,7 +219,6 @@ describe("PersonalList", () => {
     expect(row.getAttribute("class")).toBe("");
     fireEvent.click(row);
     expect(container.querySelector("[data-inline-row]")).toBeNull();
-    expect(openLegacyEmployee).not.toHaveBeenCalled();
   });
 
   it("adds the action column to an editable inline list only", () => {
@@ -253,7 +243,6 @@ describe("PersonalList", () => {
     fireEvent.click(row);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(openLegacyEmployee).not.toHaveBeenCalled();
   });
 
   it("a late answer for a closed pop-up does not close or change the pop-up opened after it", async () => {

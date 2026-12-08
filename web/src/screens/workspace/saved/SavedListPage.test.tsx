@@ -3,7 +3,6 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { SavedListPage } from "./SavedListPage";
-import { isPorted } from "../../../lib/ported";
 
 function ok(data: unknown) {
   return { data, error: undefined, response: { ok: true, status: 200 } };
@@ -21,11 +20,7 @@ vi.mock("../../../api/client", () => ({
   setCsrf: vi.fn(),
   getCsrf: vi.fn(() => "tok"),
   redirectToLogin: vi.fn(),
-  nav: { assign: vi.fn() },
 }));
-
-// The saved table's page is a ported path in these tests, so a row click goes through the router.
-vi.mock("../../../lib/ported", () => ({ isPorted: vi.fn(() => true) }));
 
 const HOSTILE = "<img src=x onerror=alert(1)>";
 
@@ -186,26 +181,6 @@ describe("SavedListPage", () => {
     const row = (await screen.findByRole("link", { name: "Жилийн тайлан" })).closest("tr") as HTMLElement;
     fireEvent.click(row);
     expect(await screen.findByText("страница")).toBeTruthy();
-  });
-
-  it("a row whose page is not a React page is logged and the page stays, with no full page load", async () => {
-    const assign = vi.fn();
-    const original = window.location;
-    Object.defineProperty(window, "location", { value: { href: "", assign }, writable: true, configurable: true });
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    try {
-      renderAt("/assistant/saved/");
-      const row = (await screen.findByRole("link", { name: "Жилийн тайлан" })).closest("tr") as HTMLElement;
-      vi.mocked(isPorted).mockReturnValueOnce(false);
-      fireEvent.click(row);
-      expect(error).toHaveBeenCalledWith(expect.any(String), expect.stringMatching(/^\/assistant\/saved\/\d+\/$/));
-      expect(assign).not.toHaveBeenCalled();
-      expect(window.location.href).toBe("");
-      expect(screen.queryByText("страница")).toBeNull();
-    } finally {
-      error.mockRestore();
-      Object.defineProperty(window, "location", { value: original, writable: true, configurable: true });
-    }
   });
 
   it("shows the no-table text when nothing is saved", async () => {

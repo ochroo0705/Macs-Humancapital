@@ -1,7 +1,6 @@
 import type { ChangeEvent } from "react";
 import type { components } from "../../api/schema";
 import { AppLink } from "../../lib/AppLink";
-import { isPorted } from "../../lib/ported";
 import { TLink, useTransitionNavigate } from "../../lib/viewTransition";
 import { ColumnsModal } from "./popups/ColumnsModal";
 import { FormatModal } from "./popups/FormatModal";
@@ -55,7 +54,7 @@ const RESET_MODIFIED_CLASS =
   "relative flex h-9 w-9 items-center justify-center rounded-lg border border-violet-600 bg-surface text-violet-700 hover:bg-slate-50";
 
 // The saved-view select: the «—» entry is the plain address, then the saved views and the starter templates. Choosing
-// one opens its address in-app; an address that is not a React page is logged and the page stays. «Хадгалах» and «Засах»
+// one opens its address through the router; an address React does not serve shows its NotFound screen. «Хадгалах» and «Засах»
 // report the saved-view pop-up they want.
 function SavedViews({
   saved,
@@ -68,9 +67,7 @@ function SavedViews({
   const chosen = [...saved.options, ...saved.templates].find((option) => option.selected)?.url ?? saved.plain_url;
 
   function onChange(event: ChangeEvent<HTMLSelectElement>) {
-    const url = event.target.value;
-    if (isPorted(url)) go(url);
-    else console.error("The saved view is not a React page, the page stays:", url);
+    go(event.target.value);
   }
 
   return (

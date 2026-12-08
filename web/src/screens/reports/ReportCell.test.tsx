@@ -72,19 +72,17 @@ describe("ReportCell", () => {
     expect(moneyText("")).toBe("—");
   });
 
-  it("cell_href_unported_stays_in_the_app", () => {
-    vi.stubEnv("VITE_LEGACY_ORIGIN", "https://legacy.test");
-
-    const unported = renderCell({ text: "Бат", href: "/hire/5/" });
-    const link = unported.container.querySelector("a")!;
-    // A path React does not serve is a router link (React's own not-found screen), never a page load into Django.
+  it("a cell href is a router link that keeps its path, whether or not React serves the path", () => {
+    const unserved = renderCell({ text: "Бат", href: "/hire/5/" });
+    const link = unserved.container.querySelector("a")!;
+    // A path React does not serve is a router link too (React's own not-found screen), never a full page load.
     expect(link.getAttribute("href")).toBe("/hire/5/");
     expect(link.className).toBe("text-violet-700 hover:underline");
     expect(link.textContent).toBe("Бат");
-    unported.unmount();
+    unserved.unmount();
 
-    const ported = renderCell({ text: "Бат", href: "/employees/7/" });
-    expect(ported.container.querySelector("a")!.getAttribute("href")).toBe("/employees/7/");
+    const served = renderCell({ text: "Бат", href: "/employees/7/" });
+    expect(served.container.querySelector("a")!.getAttribute("href")).toBe("/employees/7/");
   });
 
   it("inline style accepts only a pinned left offset in rem", () => {

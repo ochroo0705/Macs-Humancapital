@@ -2,7 +2,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
-import { nav } from "../../api/client";
 import type { RecruitCandidateOut, RecruitWriteResultOut } from "../../api/recruitment";
 import { endNavBar } from "../../lib/navBar";
 import { CandidatePage } from "./CandidatePage";
@@ -115,7 +114,6 @@ beforeEach(() => {
   h.confirm.mockReset();
   h.confirm.mockResolvedValue(true);
   h.post.mockImplementation(async () => ok(SAVED));
-  vi.mocked(nav.assign).mockReset();
 });
 
 afterEach(() => {
@@ -283,7 +281,7 @@ describe("CandidatePage: convert", () => {
     expect(where()).toBe("/recruitment/candidates/11/");
   });
 
-  it("hands a path the React app does not serve to a full page load", async () => {
+  it("routes the hire address through the router, even a path the React app does not serve", async () => {
     h.post.mockImplementation(async () => ok({ ok: true, path: "/recruitment/vacancies/5/edit/", error: "" }));
     setCandidate(candidate({ can_convert: true }));
     renderPage();
@@ -291,7 +289,7 @@ describe("CandidatePage: convert", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Ажилд авах" }));
 
-    await waitFor(() => expect(nav.assign).toHaveBeenCalledWith("/recruitment/vacancies/5/edit/"));
+    await waitFor(() => expect(where()).toBe("/recruitment/vacancies/5/edit/"));
   });
 });
 

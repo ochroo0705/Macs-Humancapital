@@ -20,6 +20,15 @@
       "port": 8001
     },
     {
+      "name": "front-8090",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "set FRONT_PORT=8090&& set DJANGO_URL=http://127.0.0.1:8002&& .venv\\Scripts\\python -m front_server"
+      ],
+      "port": 8090
+    },
+    {
       "name": "selfform-demo-8031",
       "runtimeExecutable": "cmd",
       "runtimeArgs": [

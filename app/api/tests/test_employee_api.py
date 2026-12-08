@@ -12,7 +12,7 @@ from django.contrib.auth.models import Group
 from django.test import Client
 from django.utils import timezone
 from employees.listing import row_for
-from employees.models import Employee
+from employees.models import ActivityEntry, ActivityKind, Employee
 from employees.services import history, macs_writes
 from employees.services.session_flash import ONE_TIME_LOGIN_KEY
 from employees.tests.conftest import hire_values, link_login
@@ -197,3 +197,11 @@ def test_no_job_gives_an_empty_position_line() -> None:
     facts = _facts_out(employee, None)
     assert facts["position"] == ""
     assert facts["position_line"] == ""
+
+SYSTEM_LABEL = "\u0421\u0438\u0441\u0442\u0435\u043c"  # the label of an activity line with no user (Систем)
+
+
+def test_latest_activity_without_a_user_is_labelled_system(hr_user: User, hired: Employee) -> None:
+    ActivityEntry.objects.create(employee=hired, by=None, kind=ActivityKind.NOTE, message="auto")
+    body = _client(hr_user).get(f"/api/v1/employees/{hired.pk}").json()
+    assert body["latest_activity"]["by"] == SYSTEM_LABEL

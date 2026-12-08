@@ -1,8 +1,7 @@
 import pytest
-from django.template import Context, Template
 
+from employees.charts_geometry import bar_chart, line_chart, line_geometry
 from employees.company_stats import Bar, Point
-from employees.templatetags.charts import line_geometry
 
 pytestmark = pytest.mark.django_db
 
@@ -37,33 +36,32 @@ def test_line_geometry_empty_returns_no_runs() -> None:
 
 def test_line_chart_has_aria_label_with_first_and_last_value() -> None:
     points = [Point("2026-09", 214), Point("2026-10", 230), Point("2026-11", 240)]
-    html = Template("{% load charts %}{% line_chart points '' 'Ажилтны тоо' %}").render(Context({"points": points}))
-    assert 'role="img"' in html
-    assert 'aria-label="Ажилтны тоо: 214 → 240"' in html
+    chart = line_chart(points, "", "Ажилтны тоо")
+    assert chart["label"] == "Ажилтны тоо: 214 → 240"
+    assert chart["no_data"] is False
 
 
 def test_line_chart_empty_shows_no_data_line() -> None:
-    html = Template("{% load charts %}{% line_chart points '%' 'Эргэлт' %}").render(Context({"points": []}))
-    assert "Мэдээлэл алга" in html
-    assert "<svg" not in html
+    chart = line_chart([], "%", "Эргэлт")
+    assert chart["no_data"] is True
+    assert chart["no_data_text"] == "Мэдээлэл алга"
+    assert chart["polylines"] == []
 
 
-def test_bar_chart_prints_label_value_and_pct_width() -> None:
+def test_bar_chart_keeps_label_value_and_pct() -> None:
     bars = [Bar("Нягтлан", 4, 40), Bar("Бусад", 10, 100)]
-    html = Template("{% load charts %}{% bar_chart bars 'Хэлтэс' %}").render(Context({"bars": bars}))
-    assert "Нягтлан" in html
-    assert ">4<" in html
-    assert 'style="width: 40%"' in html
-    assert 'role="img"' in html
+    chart = bar_chart(bars, "Хэлтэс")
+    assert chart["bars"] == bars
+    assert chart["no_data"] is False
 
 
 def test_bar_chart_empty_shows_no_data_line() -> None:
-    html = Template("{% load charts %}{% bar_chart bars 'Хэлтэс' %}").render(Context({"bars": []}))
-    assert "Мэдээлэл алга" in html
+    chart = bar_chart([], "Хэлтэс")
+    assert chart["no_data"] is True
+    assert chart["no_data_text"] == "Мэдээлэл алга"
 
 
-def test_bar_chart_aria_label_lists_every_bar_and_is_escaped() -> None:
+def test_bar_chart_summary_lists_every_bar() -> None:
     bars = [Bar("Нягтлан", 4, 40), Bar('A"<b>', 10, 100)]
-    html = Template("{% load charts %}{% bar_chart bars 'Хэлтэс' %}").render(Context({"bars": bars}))
-    assert 'aria-label="Хэлтэс: Нягтлан 4, A&quot;&lt;b&gt; 10"' in html
-    assert "<b>" not in html
+    chart = bar_chart(bars, "Хэлтэс")
+    assert chart["summary"] == 'Хэлтэс: Нягтлан 4, A"<b> 10'

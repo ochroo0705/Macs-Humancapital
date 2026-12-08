@@ -5,13 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setCsrf } from "../../api/client";
 import type { EmployeeWorkOut } from "../../api/employee";
-import { openLegacyEmployee } from "../../lib/AppLink";
 import { ChecklistPanels } from "./ChecklistPanels";
-
-vi.mock("../../lib/AppLink", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../lib/AppLink")>();
-  return { ...actual, openLegacyEmployee: vi.fn() };
-});
 
 const NO_CONTENT = () => new Response(null, { status: 204 });
 
@@ -84,13 +78,11 @@ beforeEach(() => {
   setCsrf("tok");
   client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   fetchMock.mockImplementation(async () => NO_CONTENT());
-  vi.mocked(openLegacyEmployee).mockClear();
 });
 
 afterEach(() => {
   cleanup();
   resetObservers();
-  expect(openLegacyEmployee).not.toHaveBeenCalled();
 });
 
 describe("ChecklistPanels", () => {

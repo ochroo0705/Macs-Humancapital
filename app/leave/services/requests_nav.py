@@ -1,7 +1,7 @@
 """The «Хүсэлт» (requests) nav link: whether it shows, and the count of requests waiting for the user.
 
 Plain function, not a template tag: the React nav (`api/nav.py`) and the accounts nav tag both call it with a context
-mapping that holds the `request`. Moved here from `leave/templatetags/leave_tags.py` (P5 stage 11b)."""
+mapping that holds the `request`. Moved here from the retired leave template-tag library (P5 stage 11b)."""
 
 from typing import Any
 

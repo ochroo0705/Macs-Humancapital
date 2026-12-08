@@ -11,7 +11,7 @@ def test_api_response_has_the_security_headers(client: Any) -> None:
     policy = response["Content-Security-Policy"]
     assert "default-src 'self'" in policy
     assert "object-src 'none'" in policy or "object-src 'self'" in policy
-    assert "'unsafe-eval'" in policy  # htmx hx-on handlers and the admin's Alpine need it
+    assert "'unsafe-eval'" in policy  # the admin's Alpine needs it
     assert "frame-ancestors 'self'" in policy
     assert "form-action 'self'" in policy
     assert "base-uri 'self'" in policy

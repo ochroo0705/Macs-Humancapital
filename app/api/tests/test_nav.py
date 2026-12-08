@@ -8,7 +8,7 @@ from accounts.roles import HR
 from config.spa_match import match_spa_path
 from django.contrib.auth.models import Group, Permission
 from django.test import Client, RequestFactory
-from employees.templatetags.hr import own_record
+from employees.hr_format import own_record
 from leave.services.requests_nav import requests_nav
 
 pytestmark = pytest.mark.django_db

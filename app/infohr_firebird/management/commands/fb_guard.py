@@ -35,7 +35,7 @@ HR_TABLE_RIGHTS: dict[str, str] = {
     # Append-only logs: the app only inserts. SELECT is kept because the log screens and the admin history read them.
     "accounts.systemlogentry": "SELECT, INSERT",
     "employees.activityentry": "SELECT, INSERT",
-    "admin.logentry": "SELECT, INSERT",
+    "adminpanel.adminaction": "SELECT, INSERT",
     # Permissions and content types are created by migrations (SYSDBA); no runtime code writes them.
     "auth.permission": "SELECT",
     "contenttypes.contenttype": "SELECT",
@@ -48,6 +48,7 @@ HR_TABLE_RIGHTS: dict[str, str] = {
 HR_COLUMN_UPDATE: dict[str, str] = {
     "accounts.systemlogentry": "actor",
     "employees.activityentry": "by",
+    "adminpanel.adminaction": "user",
 }
 
 # Task 1 (docs/migration/runtime-user-spike.md, "Final minimal GRANT list"): the MACS objects the HR write paths
@@ -192,9 +193,10 @@ GRANTS_HEADER = """-- Grants for the limited Firebird runtime user of Info HR (p
 -- WHAT IS GRANTED
 --   1. Every IHR_ table of the installed HR apps: SELECT, INSERT, UPDATE, DELETE, and USAGE on
 --      each of their generators, except: the append-only logs (system log, activity log, admin
---      log) get SELECT and INSERT only; permissions and content types get SELECT only; the
+--      panel log) get SELECT and INSERT only; permissions and content types get SELECT only; the
 --      role-group membership and group-permission tables get SELECT, INSERT, DELETE.
---      The system log and the activity log also get UPDATE on one column each (see below).
+--      The system log, the activity log and the admin panel log also get UPDATE on one column
+--      each (see below).
 --   1c. Read only (SELECT): the unmanaged MACS lookup and history tables the screens read (those
 --      not named in items 2 and 4), and the migration history IHR_DJANGO_MIGRATIONS. Migrations run
 --      as SYSDBA, so the runtime user never writes the history.
@@ -209,15 +211,11 @@ GRANTS_HEADER = """-- Grants for the limited Firebird runtime user of Info HR (p
 --
 -- USER DELETION
 --   An administrator can delete a user. Django then sets the user reference to NULL in the
---   audit rows that point at that user: the actor of a system-log row (ACTOR_ID) and the "by"
---   of an activity-log row (BY_ID). The runtime user therefore gets UPDATE on those two columns
---   only. It cannot change any other column of those logs, and it cannot delete any log row.
---   The admin's own log (IHR_DJANGO_ADMIN_LOG) is different: Django deletes a user's rows in it
---   with the user (CASCADE). The runtime user has NO delete right on that log, on purpose: it
---   would let the app wipe the admin history. So a user who has admin-log entries is deleted only
---   by an administrator as SYSDBA. The app's normal route is to deactivate the user instead.
---   A user with no admin-log rows can be deleted by the runtime user (its system-log and
---   activity-log references are set to NULL under the column grants above).
+--   audit rows that point at that user: the actor of a system-log row (ACTOR_ID), the "by" of an
+--   activity-log row (BY_ID) and the user of an admin-panel log row (USER_ID). The runtime user
+--   therefore gets UPDATE on those three columns only. It cannot change any other column of those
+--   logs, and it cannot delete any log row. The admin panel log keeps its rows when the user goes,
+--   with the user reference empty, so a user can be deleted by the runtime user.
 --
 -- WHAT IS NEVER GRANTED
 --   ALL, ALTER, DROP, CREATE, REFERENCES, and any right to create or change users or the

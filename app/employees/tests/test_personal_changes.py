@@ -7,7 +7,6 @@ from typing import Any
 import pytest
 from accounts.models import User
 from django.db import connection
-from django.template.loader import render_to_string
 from django.test.utils import CaptureQueriesContext
 from macs.models import FamilyRelation
 
@@ -36,20 +35,14 @@ def _mentions(sql: str, table: str) -> bool:
     return re.search(rf"(?<!\w){re.escape(connection.ops.quote_name(table))}(?!\w)", sql) is not None
 
 
-def _header(entry: ActivityEntry) -> str:
-    return render_to_string("employees/_activity_latest.html", {"latest_activity": entry, "today": TODAY})
-
-
 def test_header_keeps_the_first_change_for_field_and_salary_edits(hired: Employee, actor: User) -> None:
     records.update_employee(hired, {"clan_name": "Хонгор"}, actor)
     field_entry = _latest(hired)
     assert field_entry.header_change == field_entry.changes[0]
-    assert f"{field_entry.changes[0]['field']}: " in _header(field_entry)
 
     records.update_salary_insurance(hired, {"social_insurance_no": "НД-1234"}, actor)
     salary_entry = _latest(hired)
     assert salary_entry.header_change == salary_entry.changes[0]
-    assert f"{salary_entry.changes[0]['field']}: " in _header(salary_entry)
 
 
 def test_changed_list_name_costs_one_query_per_list(hired: Employee, lists: dict[str, Any], actor: User) -> None:

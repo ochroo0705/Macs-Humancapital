@@ -360,7 +360,7 @@ def _cell(value: object, fmt: str) -> str:
     if fmt == "date" and isinstance(value, date):
         return value.isoformat()
     if fmt == "money":
-        from employees.templatetags.hr import mnt
+        from employees.hr_format import mnt
 
         return mnt(value)  # type: ignore[arg-type]
     return str(value)

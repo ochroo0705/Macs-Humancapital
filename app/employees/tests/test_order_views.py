@@ -7,7 +7,6 @@ import pytest
 from accounts.models import User
 from django.contrib.auth.models import Group, Permission
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.template.loader import render_to_string
 from django.test import Client
 from macs.models import Command
 
@@ -131,12 +130,3 @@ def _removable_attachment(hr: Client, hired: Employee, actor: User, name: str, n
     hr.post(url(hired, "promotion"), promote_data(hired, **{"order-number": number, "order-date": "2026-02-01"}))
     order = order_of(hired)
     return order, orders.add_attachment(order, SimpleUploadedFile(name, PDF), by=actor)
-
-
-def _order_row_html(emp: Employee, order: HrOrder, can_attach: bool) -> str:
-    """The «Бусад тушаал» partial with one row, as the Work tab gets it (the row context from detail_page)."""
-    row = {"order": order, "legacy": None, "cancels": [], "cancelled_by": None, "scan_ok": True}
-    return render_to_string(
-        "employees/_orders.html",
-        {"orders": [row], "employee": emp, "can_manage": True, "can_attach": can_attach},
-    )

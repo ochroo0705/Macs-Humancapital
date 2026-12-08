@@ -5,7 +5,7 @@ import io
 from datetime import date
 from decimal import Decimal
 
-from employees.templatetags.hr import mnt
+from employees.hr_format import mnt
 
 from reports.table import Cell, Table
 

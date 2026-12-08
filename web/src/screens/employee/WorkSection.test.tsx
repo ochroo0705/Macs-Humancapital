@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type EmployeeWorkOut, useEmployeeWork } from "../../api/employee";
-import { openLegacyEmployee } from "../../lib/AppLink";
 import { WorkSection } from "./WorkSection";
 
 // fetch is stubbed before the api client is imported (openapi-fetch captures fetch when it is created), as in
@@ -41,11 +40,6 @@ function reportingLine() {
   };
   return { day: "", employee, levels: [] };
 }
-
-vi.mock("../../lib/AppLink", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../lib/AppLink")>();
-  return { ...actual, openLegacyEmployee: vi.fn(), legacyOrigin: () => "http://legacy.test" };
-});
 
 vi.mock("../../api/employee", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../api/employee")>();
@@ -221,7 +215,6 @@ function renderSection(ui: ReactNode) {
 
 beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  vi.mocked(openLegacyEmployee).mockClear();
   fetchMock.mockReset();
   fetchMock.mockImplementation(async (input: unknown) => {
     const request = input as Request;
@@ -407,7 +400,6 @@ describe("WorkSection", () => {
     expect(document.querySelector("span.text-emerald-700")?.textContent).toBe("Хийгдсэн");
     expect(screen.getByText("Заавал биш")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Хийгдсэн" }));
-    expect(openLegacyEmployee).not.toHaveBeenCalled();
   });
 
   it("shows the start form for an offboarding panel that can start, and does not open the Django page on submit", () => {
@@ -431,7 +423,6 @@ describe("WorkSection", () => {
     const input = container.querySelector('input[name="anchor_day"]') as HTMLInputElement;
     expect(input.value).toBe("2026-11-17");
     fireEvent.click(screen.getByRole("button", { name: "Ажлаас гарах жагсаалт эхлүүлэх" }));
-    expect(openLegacyEmployee).not.toHaveBeenCalled();
   });
 
   it("shows the badges: Одоо on the current year, Ирэх on the next one", () => {
@@ -526,7 +517,6 @@ describe("WorkSection", () => {
     renderSection(<WorkSection pk={7} setup={null} />);
     fireEvent.click(screen.getByRole("button", { name: "Чөлөө бүртгэх" }));
     expect(popups.openLeaveAdd).toHaveBeenCalledWith(7, true);
-    expect(openLegacyEmployee).not.toHaveBeenCalled();
   });
 
   it("links «Бүх чөлөө» to the leave list", () => {
@@ -541,7 +531,6 @@ describe("WorkSection", () => {
     renderSection(<WorkSection pk={7} setup={null} />);
     expect(screen.getByRole("button", { name: "Цуцлах" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Цуцлах" }));
-    expect(openLegacyEmployee).not.toHaveBeenCalled();
   });
 
   it("adds the «Дууссан» note to the caption of a completed checklist", () => {

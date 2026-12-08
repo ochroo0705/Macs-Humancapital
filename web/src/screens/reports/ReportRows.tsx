@@ -1,6 +1,5 @@
 import { Fragment, memo, useMemo, type MouseEvent, type ReactNode } from "react";
 import type { ReportCellOut, ReportGroupOut } from "../../api/reports";
-import { isPorted } from "../../lib/ported";
 import { useTransitionNavigate } from "../../lib/viewTransition";
 import { cellText, gridTdProps, inlineStyle, ReportCell, type GridCell } from "./ReportCell";
 import type { CheckColumn } from "./HeaderRow";
@@ -30,15 +29,13 @@ function within(target: EventTarget, selector: string): boolean {
   return target instanceof Element && target.closest(selector) !== null;
 }
 
-// Opens a record's link: in-app for a ported path. A path that is not a React page is logged and the page stays. The
-// grid's Enter uses it too.
+// Opens a record's link in-app through the router. The grid's Enter uses it too.
 export function openRecord(href: string, go: (to: string) => void) {
-  if (isPorted(href)) go(href);
-  else console.error("The record link is not a React page, the page stays:", href);
+  go(href);
 }
 
 // The link the row opens is the first cell's link, as the document handler did (`td a[href]`). Ctrl, Cmd or a middle click
-// opens a new tab; a plain click goes to the record (in-app for a ported path, else a full load). A text selection is not a
+// opens a new tab; a plain click goes to the record through the router. A text selection is not a
 // click. A click inside a <table data-grid> is left to the grid's cursor (grid_nav.js), as the document handler did.
 function openRowLink(event: MouseEvent<HTMLTableRowElement>, go: (to: string) => void) {
   if (event.defaultPrevented) return;

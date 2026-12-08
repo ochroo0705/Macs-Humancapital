@@ -12,11 +12,9 @@ const here = dirname(fileURLToPath(import.meta.url));
 const srcRoot = join(here, "..");
 
 // The helpers that build an address on the Django origin.
-const HANDOFF = /\b(legacyOrigin|openLegacyEmployee|legacyReportAddress)\b/;
+const HANDOFF = /\b(legacyOrigin|openLegacyEmployee)\b/;
 
-const ALLOWED: string[] = [
-  "lib/AppLink.tsx", // defines the helpers; legacyOrigin() serves the /admin/ branch until P4
-];
+const ALLOWED: string[] = [];
 
 function isSkipped(name: string, relPath: string): boolean {
   if (name.endsWith(".test.ts") || name.endsWith(".test.tsx")) return true;
@@ -55,7 +53,6 @@ const RAW_ALLOWED: string[] = [
   "screens/orders/OrdersPage.tsx", // plain anchor to /reports/orders/, a ported page (full load, no router link)
   "screens/reports/SelectionBar.tsx", // fills the print pop-up window
   "api/client.ts", // the injectable redirect used after a 401 (goes to /login, a React page)
-  "lib/AppLink.tsx", // the one place that may hand off (see ALLOWED above)
   "screens/workspace/ToolRow.tsx", // print link to the Django print page of a saved table; P5 item
 ];
 

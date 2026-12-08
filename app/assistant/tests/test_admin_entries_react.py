@@ -3,7 +3,7 @@
 Django serves no page for these screens (the test client gets the SPA shell or a 404), so test_reach cannot read their
 labels. This test checks the two things that can be checked from Python:
 
-1. every such address matches a route of web/src/lib/ported.ts (PORTED) and names a model the admin panel registers;
+1. every such address matches a React route of web/src/App.tsx (the /admin-app/ Route paths) and names a model the admin panel registers;
 2. every label of the entry is written in the admin screens' source (web/src/screens/admin/**/*.tsx), unless EXEMPT
    lists it with the reason.
 """
@@ -20,7 +20,8 @@ from assistant.entries import ENTRIES
 
 REPO = Path(__file__).resolve().parents[3]
 APP_ROOT = REPO / "app"
-PORTED_FILE = REPO / "web" / "src" / "lib" / "ported.ts"
+APP_FILE = REPO / "web" / "src" / "App.tsx"
+ROUTE_PATH_RE = re.compile(r'<Route\s+path="(/admin-app/[^"]*)"')
 ADMIN_SCREENS = REPO / "web" / "src" / "screens" / "admin"
 
 # (entry key, label) -> (Python file under app/ that writes the label, reason). The admin screen gets these labels from
@@ -49,13 +50,17 @@ EXEMPT: dict[tuple[str, str], tuple[str, str]] = {
 }
 
 
-def _ported_patterns() -> list[re.Pattern[str]]:
-    """The regex literals of PORTED in web/src/lib/ported.ts, read from the file (JS `\\/` is `/` in Python)."""
-    text = PORTED_FILE.read_text(encoding="utf-8")
-    block = text.split("const PORTED", 1)[1].split("];", 1)[0]
-    literals = re.findall(r"^\s*/(\^.*)/,\s*$", block, flags=re.MULTILINE)
-    assert literals, "no PORTED patterns found in ported.ts"
-    return [re.compile(literal.replace(r"\/", "/")) for literal in literals]
+def _react_route_patterns() -> list[re.Pattern[str]]:
+    """One regex per /admin-app/ <Route path="..."> in web/src/App.tsx. A :param segment matches one path part; the
+    trailing slash is part of each route path, so it is required in the address too."""
+    text = APP_FILE.read_text(encoding="utf-8")
+    route_paths = ROUTE_PATH_RE.findall(text)
+    assert route_paths, "no /admin-app/ routes found in App.tsx"
+    patterns = []
+    for route_path in route_paths:
+        body = "/".join("[^/]+" if part.startswith(":") else re.escape(part) for part in route_path.split("/"))
+        patterns.append(re.compile("^" + body + "$"))
+    return patterns
 
 
 def _known_slugs() -> set[str]:
@@ -88,14 +93,14 @@ def test_admin_entries_exist() -> None:
 
 
 def test_every_admin_address_is_a_react_route_for_a_registered_model() -> None:
-    patterns = _ported_patterns()
+    patterns = _react_route_patterns()
     slugs = _known_slugs()
     addresses = [(key, url) for key, url, _ in _admin_entries()] + [("runtime", url) for url in RUNTIME_ADDRESSES]
     addresses.append(("palette:admin", palette._url("admin-app:home")))
     problems = []
     for key, url in addresses:
         if not any(pattern.match(url) for pattern in patterns):
-            problems.append(f"{key}: {url} is not a PORTED route")
+            problems.append(f"{key}: {url} is not a React route")
             continue
         if url == paths.admin_home():
             continue  # the admin home has no model slug
