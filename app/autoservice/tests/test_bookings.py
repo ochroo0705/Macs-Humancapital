@@ -52,11 +52,15 @@ def test_earliest_hides_past_starts() -> None:
 
 
 def test_parse_settings() -> None:
-    cols, hours, offs = bookings.parse_settings({
-        "bookable": 1, "slot_minutes": "30", "fee_amount": "5 000",
-        "hours": [{"wday": 1, "open": "14:00", "close": "18:00"}, {"wday": 1, "open": "09:00", "close": "13:00"}],
-        "day_offs": [{"date": "2027-02-07", "note": "Цагаан сар"}],
-    })
+    cols, hours, offs = bookings.parse_settings(
+        {
+            "bookable": 1,
+            "slot_minutes": "30",
+            "fee_amount": "5 000",
+            "hours": [{"wday": 1, "open": "14:00", "close": "18:00"}, {"wday": 1, "open": "09:00", "close": "13:00"}],
+            "day_offs": [{"date": "2027-02-07", "note": "Цагаан сар"}],
+        }
+    )
     assert cols["BOOKABLE"] is True and cols["SLOT_MINUTES"] == 30 and str(cols["FEE_AMOUNT"]) == "5000.00"
     assert hours == [(1, 540, 780), (1, 840, 1080)]
     assert offs is not None and offs[0]["day"] == date(2027, 2, 7) and offs[0]["open"] is None

@@ -48,9 +48,18 @@ SETTING_FIELDS = {
     "note": ("NOTE", "text", 0, 500),
 }
 DEFAULTS = {
-    "bookable": False, "auto_confirm": False, "slot_minutes": 30, "slot_capacity": 1, "lead_minutes": 60,
-    "horizon_days": 30, "cancel_minutes": 60, "fee_amount": 0.0, "public_name": None, "public_phone": None,
-    "address": None, "note": None,
+    "bookable": False,
+    "auto_confirm": False,
+    "slot_minutes": 30,
+    "slot_capacity": 1,
+    "lead_minutes": 60,
+    "horizon_days": 30,
+    "cancel_minutes": 60,
+    "fee_amount": 0.0,
+    "public_name": None,
+    "public_phone": None,
+    "address": None,
+    "note": None,
 }
 
 
@@ -181,8 +190,13 @@ def branches() -> list[dict[str, Any]]:
         )
         return [
             {
-                "id": r[0], "name": clean(r[1]), "phone": clean(r[2]), "address": clean(r[3]),
-                "configured": r[4] is not None, "bookable": bool(r[5]), "public_name": clean(r[6]),
+                "id": r[0],
+                "name": clean(r[1]),
+                "phone": clean(r[2]),
+                "address": clean(r[3]),
+                "configured": r[4] is not None,
+                "bookable": bool(r[5]),
+                "public_name": clean(r[6]),
             }
             for r in c.fetchall()
         ]
@@ -205,7 +219,9 @@ def load_settings(branch: int) -> dict[str, Any] | None:
         if row is not None:
             for key, value in zip(SETTING_FIELDS, row, strict=True):
                 data[key] = bool(value) if SETTING_FIELDS[key][1] == "bool" else clean(value)
-        c.execute("SELECT WDAY, OPEN_MIN, CLOSE_MIN FROM OB_HOURS WHERE BRANCH_IDENT = %s ORDER BY WDAY, OPEN_MIN", [branch])
+        c.execute(
+            "SELECT WDAY, OPEN_MIN, CLOSE_MIN FROM OB_HOURS WHERE BRANCH_IDENT = %s ORDER BY WDAY, OPEN_MIN", [branch]
+        )
         hours = [{"wday": w, "open": hhmm(o), "close": hhmm(cl)} for w, o, cl in c.fetchall()]
         c.execute(
             "SELECT OFF_DATE, OPEN_MIN, CLOSE_MIN, CAPACITY, NOTE FROM OB_DAY_OFF WHERE BRANCH_IDENT = %s "
@@ -215,15 +231,19 @@ def load_settings(branch: int) -> dict[str, Any] | None:
         day_offs = [
             {
                 "date": d.date().isoformat() if isinstance(d, datetime) else str(d)[:10],
-                "open": None if o is None else hhmm(o), "close": None if cl is None else hhmm(cl),
-                "capacity": cap, "note": clean(note),
+                "open": None if o is None else hhmm(o),
+                "close": None if cl is None else hhmm(cl),
+                "capacity": cap,
+                "note": clean(note),
             }
             for d, o, cl, cap, note in c.fetchall()
         ]
     return {"branch_id": branch, "configured": row is not None, **data, "hours": hours, "day_offs": day_offs}
 
 
-def parse_settings(body: dict[str, Any]) -> tuple[dict[str, Any], list[tuple[int, int, int]] | None, list[dict[str, Any]] | None]:
+def parse_settings(
+    body: dict[str, Any],
+) -> tuple[dict[str, Any], list[tuple[int, int, int]] | None, list[dict[str, Any]] | None]:
     """(OB_SETTINGS columns sent, hours or None when not sent, day-offs or None when not sent)."""
     cols: dict[str, Any] = {}
     for key, (col, kind, low, high) in SETTING_FIELDS.items():
@@ -263,11 +283,15 @@ def parse_settings(body: dict[str, Any]) -> tuple[dict[str, Any], list[tuple[int
             cl = None if d.get("close") in (None, "") else minute_of(d.get("close"), "Хаах цаг")
             if (o is None) != (cl is None) or (o is not None and cl is not None and cl <= o):
                 raise BookingError(f"{day}: нээх, хаах цагийг хоёуланг нь зөв оруулна уу (эсвэл хоёуланг хоосон).")
-            day_offs.append({
-                "day": day, "open": o, "close": cl,
-                "capacity": _int(d.get("capacity"), "Багтаамж", 0, 100, required=False),
-                "note": _text(d, "note", 200, "Тайлбар"),
-            })
+            day_offs.append(
+                {
+                    "day": day,
+                    "open": o,
+                    "close": cl,
+                    "capacity": _int(d.get("capacity"), "Багтаамж", 0, 100, required=False),
+                    "note": _text(d, "note", 200, "Тайлбар"),
+                }
+            )
     return cols, hours, day_offs
 
 
@@ -279,21 +303,41 @@ def save_settings(branch: int, user: str, body: dict[str, Any]) -> bool:
         c.execute("SELECT 1 FROM OB_SETTINGS WHERE BRANCH_IDENT = %s WITH LOCK", [branch])
         if c.fetchone() is None:
             row = {"BRANCH_IDENT": branch, "REG_USER": user[:20], **cols}
-            c.execute(f"INSERT INTO OB_SETTINGS ({', '.join(row)}) VALUES ({', '.join(['%s'] * len(row))})", list(row.values()))
+            c.execute(
+                f"INSERT INTO OB_SETTINGS ({', '.join(row)}) VALUES ({', '.join(['%s'] * len(row))})",
+                list(row.values()),
+            )
         elif cols:
             sets = ", ".join(f"{col} = %s" for col in cols)
-            c.execute(f"UPDATE OB_SETTINGS SET {sets}, MODIFIED_USER = %s WHERE BRANCH_IDENT = %s", [*cols.values(), user[:20], branch])
+            c.execute(
+                f"UPDATE OB_SETTINGS SET {sets}, MODIFIED_USER = %s WHERE BRANCH_IDENT = %s",
+                [*cols.values(), user[:20], branch],
+            )
         if hours is not None:
             c.execute("DELETE FROM OB_HOURS WHERE BRANCH_IDENT = %s", [branch])
             for wday, o, cl in hours:
-                c.execute("INSERT INTO OB_HOURS (BRANCH_IDENT, WDAY, OPEN_MIN, CLOSE_MIN) VALUES (%s, %s, %s, %s)", [branch, wday, o, cl])
+                c.execute(
+                    "INSERT INTO OB_HOURS (BRANCH_IDENT, WDAY, OPEN_MIN, CLOSE_MIN) VALUES (%s, %s, %s, %s)",
+                    [branch, wday, o, cl],
+                )
         if day_offs is not None:
-            c.execute("DELETE FROM OB_DAY_OFF WHERE BRANCH_IDENT = %s AND OFF_DATE >= %s", [branch, datetime.combine(date.today(), datetime.min.time())])
+            c.execute(
+                "DELETE FROM OB_DAY_OFF WHERE BRANCH_IDENT = %s AND OFF_DATE >= %s",
+                [branch, datetime.combine(date.today(), datetime.min.time())],
+            )
             for d in day_offs:
                 c.execute(
                     "INSERT INTO OB_DAY_OFF (BRANCH_IDENT, OFF_DATE, OPEN_MIN, CLOSE_MIN, CAPACITY, NOTE, REG_USER) "
                     "VALUES (%s, %s, %s, %s, %s, %s, %s)",
-                    [branch, datetime.combine(d["day"], datetime.min.time()), d["open"], d["close"], d["capacity"], d["note"], user[:20]],
+                    [
+                        branch,
+                        datetime.combine(d["day"], datetime.min.time()),
+                        d["open"],
+                        d["close"],
+                        d["capacity"],
+                        d["note"],
+                        user[:20],
+                    ],
                 )
     return True
 
@@ -307,9 +351,18 @@ SERVICE_SQL = (
 
 def _service(r: tuple[Any, ...]) -> dict[str, Any]:
     return {
-        "id": r[0], "branch_id": r[1], "work_id": r[2], "work_code": clean(r[3]), "work_name": clean(r[4]),
-        "name": clean(r[5]) or clean(r[4]), "display_name": clean(r[5]), "duration_min": r[6],
-        "price_from": clean(r[7]), "work_price": clean(r[8]), "sort_no": r[9], "active": bool(r[10]),
+        "id": r[0],
+        "branch_id": r[1],
+        "work_id": r[2],
+        "work_code": clean(r[3]),
+        "work_name": clean(r[4]),
+        "name": clean(r[5]) or clean(r[4]),
+        "display_name": clean(r[5]),
+        "duration_min": r[6],
+        "price_from": clean(r[7]),
+        "work_price": clean(r[8]),
+        "sort_no": r[9],
+        "active": bool(r[10]),
     }
 
 
@@ -358,7 +411,9 @@ def add_service(branch: int, user: str, body: dict[str, Any]) -> int:
         c.execute("SELECT GEN_ID(GEN_OB_SERVICES_ID, 1) FROM RDB$DATABASE")
         pk = int(c.fetchone()[0])
         row = {"OBS_ID": pk, "BRANCH_IDENT": branch, "WORK_IDENT": work, "REG_USER": user[:20], **cols}
-        c.execute(f"INSERT INTO OB_SERVICES ({', '.join(row)}) VALUES ({', '.join(['%s'] * len(row))})", list(row.values()))
+        c.execute(
+            f"INSERT INTO OB_SERVICES ({', '.join(row)}) VALUES ({', '.join(['%s'] * len(row))})", list(row.values())
+        )
     return pk
 
 
@@ -369,7 +424,9 @@ def update_service(pk: int, body: dict[str, Any]) -> bool:
         if c.fetchone() is None:
             return False
         if cols:
-            c.execute(f"UPDATE OB_SERVICES SET {', '.join(f'{k} = %s' for k in cols)} WHERE OBS_ID = %s", [*cols.values(), pk])
+            c.execute(
+                f"UPDATE OB_SERVICES SET {', '.join(f'{k} = %s' for k in cols)} WHERE OBS_ID = %s", [*cols.values(), pk]
+            )
     return True
 
 
@@ -401,18 +458,24 @@ def _day(c: Any, branch: int, day: date, lock: bool = False) -> Day | None:
     if s is None:
         return None
     step, capacity, lead, horizon, bookable = s
-    c.execute("SELECT OPEN_MIN, CLOSE_MIN, CAPACITY, NOTE FROM OB_DAY_OFF WHERE BRANCH_IDENT = %s AND OFF_DATE = %s",
-              [branch, datetime.combine(day, datetime.min.time())])
+    c.execute(
+        "SELECT OPEN_MIN, CLOSE_MIN, CAPACITY, NOTE FROM OB_DAY_OFF WHERE BRANCH_IDENT = %s AND OFF_DATE = %s",
+        [branch, datetime.combine(day, datetime.min.time())],
+    )
     off = c.fetchone()
     if off is not None:
         o, cl, cap, note = off
         intervals = [] if o is None else [(o, cl)]
         return Day(intervals, capacity if cap is None else cap, step, lead, horizon, bool(bookable), clean(note))
-    c.execute("SELECT OPEN_MIN, CLOSE_MIN FROM OB_HOURS WHERE BRANCH_IDENT = %s AND WDAY = %s", [branch, day.isoweekday()])
+    c.execute(
+        "SELECT OPEN_MIN, CLOSE_MIN FROM OB_HOURS WHERE BRANCH_IDENT = %s AND WDAY = %s", [branch, day.isoweekday()]
+    )
     return Day([(o, cl) for o, cl in c.fetchall()], capacity, step, lead, horizon, bool(bookable), None)
 
 
-def _busy(c: Any, branch: int, start: datetime, end: datetime, skip: int | None = None) -> list[tuple[datetime, datetime]]:
+def _busy(
+    c: Any, branch: int, start: datetime, end: datetime, skip: int | None = None
+) -> list[tuple[datetime, datetime]]:
     marks = ", ".join(["%s"] * len(ACTIVE))
     c.execute(
         f"SELECT START_TIME, END_TIME FROM OB_BOOKINGS WHERE BRANCH_IDENT = %s AND STATUS IN ({marks}) "
@@ -426,7 +489,10 @@ def _duration(c: Any, branch: int, work_ids: list[int]) -> int:
     if not work_ids:
         return 0
     marks = ", ".join(["%s"] * len(work_ids))
-    c.execute(f"SELECT SUM(DURATION_MIN) FROM OB_SERVICES WHERE BRANCH_IDENT = %s AND WORK_IDENT IN ({marks})", [branch, *work_ids])
+    c.execute(
+        f"SELECT SUM(DURATION_MIN) FROM OB_SERVICES WHERE BRANCH_IDENT = %s AND WORK_IDENT IN ({marks})",
+        [branch, *work_ids],
+    )
     return int(c.fetchone()[0] or 0)
 
 
@@ -446,11 +512,19 @@ def slots(branch: int, day: date, work_ids: list[int], minutes: int | None, staf
     if not staff and (not d.bookable or day > now.date() + timedelta(days=d.horizon)):
         grid = []
     return {
-        "date": day.isoformat(), "duration_min": duration, "capacity": d.capacity, "step": d.step,
-        "hours": [{"open": hhmm(o), "close": hhmm(cl)} for o, cl in sorted(d.intervals)], "note": d.note,
+        "date": day.isoformat(),
+        "duration_min": duration,
+        "capacity": d.capacity,
+        "step": d.step,
+        "hours": [{"open": hhmm(o), "close": hhmm(cl)} for o, cl in sorted(d.intervals)],
+        "note": d.note,
         "slots": [
-            {"start": s.start.isoformat(timespec="minutes"), "end": s.end.isoformat(timespec="minutes"),
-             "taken": s.taken, "free": s.free}
+            {
+                "start": s.start.isoformat(timespec="minutes"),
+                "end": s.end.isoformat(timespec="minutes"),
+                "taken": s.taken,
+                "free": s.free,
+            }
             for s in grid
         ],
     }
@@ -468,10 +542,36 @@ BOOKING_FROM = (
     "LEFT JOIN BRANCH br ON br.BRANCH_ID = b.BRANCH_IDENT "
 )
 BOOKING_KEYS = (
-    "id", "doc_no", "branch_id", "start", "end", "status", "source", "customer_id", "customer_name", "phone",
-    "phone_verified", "car_id", "car_no", "car_text", "make_year", "note", "employee_id", "lift_no", "repair_id",
-    "staff_note", "fee_amount", "fee_status", "paid_amount", "cancel_reason", "confirmed_at", "confirmed_by",
-    "created_at", "created_by", "employee_name", "branch_name",
+    "id",
+    "doc_no",
+    "branch_id",
+    "start",
+    "end",
+    "status",
+    "source",
+    "customer_id",
+    "customer_name",
+    "phone",
+    "phone_verified",
+    "car_id",
+    "car_no",
+    "car_text",
+    "make_year",
+    "note",
+    "employee_id",
+    "lift_no",
+    "repair_id",
+    "staff_note",
+    "fee_amount",
+    "fee_status",
+    "paid_amount",
+    "cancel_reason",
+    "confirmed_at",
+    "confirmed_by",
+    "created_at",
+    "created_by",
+    "employee_name",
+    "branch_name",
 )
 
 
@@ -486,7 +586,9 @@ def _works_of(c: Any, ids: list[int]) -> dict[int, list[dict[str, Any]]]:
             chunk,
         )
         for b, w, name, qty, price, dur in c.fetchall():
-            out[b].append({"work_id": w, "name": clean(name), "quantity": clean(qty), "price": clean(price), "duration_min": dur})
+            out[b].append(
+                {"work_id": w, "name": clean(name), "quantity": clean(qty), "price": clean(price), "duration_min": dur}
+            )
     return out
 
 
@@ -499,7 +601,10 @@ def _booking(r: tuple[Any, ...]) -> dict[str, Any]:
 
 def list_bookings(branch: int | None, day_from: date, day_to: date, status: str | None) -> list[dict[str, Any]]:
     where = ["b.START_TIME >= %s", "b.START_TIME < %s"]
-    params: list[Any] = [datetime.combine(day_from, datetime.min.time()), datetime.combine(day_to + timedelta(days=1), datetime.min.time())]
+    params: list[Any] = [
+        datetime.combine(day_from, datetime.min.time()),
+        datetime.combine(day_to + timedelta(days=1), datetime.min.time()),
+    ]
     if branch is not None:
         where.append("b.BRANCH_IDENT = %s")
         params.append(branch)
@@ -507,7 +612,9 @@ def list_bookings(branch: int | None, day_from: date, day_to: date, status: str 
         where.append("b.STATUS = %s")
         params.append(status)
     with connection.cursor() as c:
-        c.execute(f"SELECT FIRST 1000 {BOOKING_COLS} {BOOKING_FROM} WHERE {' AND '.join(where)} ORDER BY b.START_TIME", params)
+        c.execute(
+            f"SELECT FIRST 1000 {BOOKING_COLS} {BOOKING_FROM} WHERE {' AND '.join(where)} ORDER BY b.START_TIME", params
+        )
         rows = [_booking(r) for r in c.fetchall()]
         works = _works_of(c, [r["id"] for r in rows])
     for r in rows:
@@ -523,8 +630,14 @@ def load_booking(pk: int) -> dict[str, Any] | None:
             return None
         row = _booking(r)
         row["works"] = _works_of(c, [pk])[pk]
-        c.execute("SELECT OLD_STATUS, NEW_STATUS, CHANGED_DATE, CHANGED_BY FROM OB_STATUS_LOG WHERE BOOKING_IDENT = %s ORDER BY OBL_ID", [pk])
-        row["history"] = [{"from": clean(a), "to": clean(b), "at": clean(t), "by": clean(u)} for a, b, t, u in c.fetchall()]
+        c.execute(
+            "SELECT OLD_STATUS, NEW_STATUS, CHANGED_DATE, CHANGED_BY FROM OB_STATUS_LOG "
+            "WHERE BOOKING_IDENT = %s ORDER BY OBL_ID",
+            [pk],
+        )
+        row["history"] = [
+            {"from": clean(a), "to": clean(b), "at": clean(t), "by": clean(u)} for a, b, t, u in c.fetchall()
+        ]
     return row
 
 
@@ -582,18 +695,34 @@ def create_booking(user: str, body: dict[str, Any], staff: bool = True) -> int:
         c.execute("SELECT GEN_ID(GEN_OB_BOOKINGS_ID, 1) FROM RDB$DATABASE")
         pk = int(c.fetchone()[0])
         row = {
-            "BOOKING_ID": pk, "BRANCH_IDENT": branch, "START_TIME": start, "END_TIME": end, "STATUS": status,
-            "SOURCE": source, "CUST_NAME": _text(body, "customer_name", 80, "Нэр"), "PHONE": phone,
-            "CARS_IDENT": cars_id, "CAR_NO": car_no.upper() if car_no else None, "CAR_TEXT": car_text,
+            "BOOKING_ID": pk,
+            "BRANCH_IDENT": branch,
+            "START_TIME": start,
+            "END_TIME": end,
+            "STATUS": status,
+            "SOURCE": source,
+            "CUST_NAME": _text(body, "customer_name", 80, "Нэр"),
+            "PHONE": phone,
+            "CARS_IDENT": cars_id,
+            "CAR_NO": car_no.upper() if car_no else None,
+            "CAR_TEXT": car_text,
             "MAKE_YEAR": _int(body.get("make_year"), "Он", 1900, 2100, required=False),
-            "NOTE": _text(body, "note", 800, "Тэмдэглэл"), "STAFF_NOTE": _text(body, "staff_note", 500, "Дотоод тэмдэглэл"),
-            "FEE_AMOUNT": fee, "FEE_STATUS": "unpaid" if fee > 0 else "none", "REG_USER": user[:20],
+            "NOTE": _text(body, "note", 800, "Тэмдэглэл"),
+            "STAFF_NOTE": _text(body, "staff_note", 500, "Дотоод тэмдэглэл"),
+            "FEE_AMOUNT": fee,
+            "FEE_STATUS": "unpaid" if fee > 0 else "none",
+            "REG_USER": user[:20],
             "CONFIRMED_USER": user[:20] if status == "confirmed" else None,
         }
-        c.execute(f"INSERT INTO OB_BOOKINGS ({', '.join(row)}) VALUES ({', '.join(['%s'] * len(row))})", list(row.values()))
+        c.execute(
+            f"INSERT INTO OB_BOOKINGS ({', '.join(row)}) VALUES ({', '.join(['%s'] * len(row))})", list(row.values())
+        )
         for w in work_ids:
             dur, price = offered[w]
-            c.execute("INSERT INTO OB_BOOKING_WORKS (BOOKING_IDENT, WORK_IDENT, PRICE, DURATION_MIN) VALUES (%s, %s, %s, %s)", [pk, w, price, dur])
+            c.execute(
+                "INSERT INTO OB_BOOKING_WORKS (BOOKING_IDENT, WORK_IDENT, PRICE, DURATION_MIN) VALUES (%s, %s, %s, %s)",
+                [pk, w, price, dur],
+            )
     return pk
 
 
@@ -631,7 +760,10 @@ def change_booking(pk: int, user: str, body: dict[str, Any]) -> bool:
             return True
         cols["MODIFIED_USER"] = user[:20]
         try:
-            c.execute(f"UPDATE OB_BOOKINGS SET {', '.join(f'{k} = %s' for k in cols)} WHERE BOOKING_ID = %s", [*cols.values(), pk])
+            c.execute(
+                f"UPDATE OB_BOOKINGS SET {', '.join(f'{k} = %s' for k in cols)} WHERE BOOKING_ID = %s",
+                [*cols.values(), pk],
+            )
         except DatabaseError:
             raise BookingError("Захиалгыг хадгалж чадсангүй.") from None
     return True

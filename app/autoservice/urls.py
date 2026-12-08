@@ -5,6 +5,7 @@ from autoservice import (
     views,
     views_bookings,
     views_cards,
+    views_diagnosis,
     views_dirs,
     views_discounts,
     views_promotions,
@@ -71,4 +72,10 @@ urlpatterns = [
     path("bookings/services/<int:pk>", views_bookings.service_item, name="booking-service"),
     path("bookings/slots", views_bookings.slot_list, name="booking-slots"),
     path("bookings/<int:pk>", views_bookings.booking_item, name="booking"),
+    path("diag/templates", views_diagnosis.template_list, name="diag-templates"),
+    path("diag/templates/<int:pk>", views_diagnosis.template_item, name="diag-template"),
+    path("diag/templates/<int:pk>/duplicate", views_diagnosis.template_duplicate, name="diag-template-duplicate"),
+    path("diag/reports", views_diagnosis.report_list, name="diag-reports"),
+    path("diag/reports/<int:pk>", views_diagnosis.report_item, name="diag-report"),
+    path("diag/reports/<int:pk>/finish", views_diagnosis.report_finish, name="diag-report-finish"),
 ]
