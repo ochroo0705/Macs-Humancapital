@@ -16,7 +16,7 @@ from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from autoservice import passwords, throttle, tokens
+from autoservice import passwords, rights, throttle, tokens
 from autoservice.registry import DEFAULT_LIMIT, DIRECTORIES, MAX_LIMIT, Directory
 
 View = Callable[..., HttpResponse]
@@ -75,18 +75,33 @@ def _body(request: HttpRequest) -> dict[str, Any]:
     return data if isinstance(data, dict) else {}
 
 
-def _find_login(username: str) -> tuple[str, str, str, int | None, str] | None:
-    """(user name, password, rights, branch id, email) of the SECURITY row for this name, case-insensitive."""
+def _find_login(username: str) -> tuple[str, str, str, int | None, str, str] | None:
+    """(user name, password, rights, branch id, email, service rights) of the SECURITY row for this name,
+    case-insensitive. Service rights is RGHT_SERV, the desktop AutoService program's rights (see rights.py)."""
     with connection.cursor() as c:
         c.execute(
-            "SELECT USER_NAME, PASSW, RGHT, BRANCH_IDENT, EMAIL FROM SECURITY WHERE UPPER(USER_NAME) = UPPER(%s)",
+            "SELECT USER_NAME, PASSW, RGHT, BRANCH_IDENT, EMAIL, RGHT_SERV FROM SECURITY "
+            "WHERE UPPER(USER_NAME) = UPPER(%s)",
             [username],
         )
         row = c.fetchone()
     if row is None:
         return None
-    name, passw, rights, branch, email = row
-    return str(name).strip(), str(passw or ""), str(rights or "").strip(), branch, str(email or "").strip()
+    name, passw, rights_, branch, email, serv = row
+    return (
+        str(name).strip(),
+        str(passw or ""),
+        str(rights_ or "").strip(),
+        branch,
+        str(email or "").strip(),
+        str(serv or "").strip(),
+    )
+
+
+def _service_rights(username: str, rights_serv: str | None) -> dict[str, Any]:
+    """The `rights_serv` string the desktop would use for this user and what it allows (rights.permissions)."""
+    serv = rights.effective(username, rights_serv)
+    return {"rights_serv": serv, "permissions": rights.permissions(serv)}
 
 
 @csrf_exempt
@@ -104,15 +119,16 @@ def login(request: HttpRequest) -> JsonResponse:
     if found is None or not passwords.matches(found[1], password):
         throttle.record_failure(request, username)
         return error(401, "Нэвтрэх нэр эсвэл нууц үг буруу байна.")
-    name, _, rights, branch, email = found
+    name, _, rights_, branch, email, serv = found
     throttle.reset(request, username)
-    token, expires_at = tokens.issue(name, rights)
+    service = _service_rights(name, serv)
+    token, expires_at = tokens.issue(name, rights_, service["rights_serv"])
     return ok(
         {
             "accessToken": token,
             "tokenType": "Bearer",
             "expiresAt": expires_at,
-            "user": {"username": name, "rights": rights, "email": email, "branch_id": branch},
+            "user": {"username": name, "rights": rights_, "email": email, "branch_id": branch, **service},
         }
     )
 
@@ -129,7 +145,12 @@ def logout(request: HttpRequest) -> HttpResponse:
 @token_required
 def me(request: HttpRequest) -> JsonResponse:
     u: tokens.TokenUser = request.autoservice_user  # type: ignore[attr-defined]
-    return ok({"username": u.username, "rights": u.rights, "expiresAt": u.expires_at})
+    serv = u.rights_serv
+    if serv is None:  # a token issued before it carried RGHT_SERV: read the row (the user may since have gone)
+        found = _find_login(u.username)
+        serv = found[5] if found else ""
+    service = _service_rights(u.username, serv)
+    return ok({"username": u.username, "rights": u.rights, "expiresAt": u.expires_at, **service})
 
 
 @require_GET

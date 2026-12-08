@@ -1,0 +1,117 @@
+"""The desktop AutoService program's user rights (SECURITY.RGHT_SERV), read the way the desktop reads them.
+
+Source: the desktop program (github infosystems-mn/autoservice, Source_XData/Source_Service). Each rule below names
+the file and line it copies.
+
+- A right is a short code; a user holds it when the code occurs anywhere in RGHT_SERV: a plain substring test,
+  `Pos(CheckRight, dm1.UserRight) > 0` (dm.pas:1149 ChkMACSRight). So "allain1kin" holds all, ai, n1 and ki.
+- The codes (AccInit.pas:478-505): g general accountant, j boss (read only), all every right, ai / n1 aggregate
+  repair engineer / accountant, ki / n2 body repair engineer / accountant, tt / tm teller / teller manager.
+- SYSDBA is given g + n1 + n2 + tm + all whatever its row says (car_main.pas:1303).
+
+Step 2 of the alignment plan only *reports* these rights (login, /me) so the web can hide what a user may not do;
+the API does not refuse anything on them yet.
+"""
+
+from typing import Any
+
+GENERAL = "g"
+BOSS = "j"
+ALL = "all"
+AGGREG = "ai"
+AGGREG_ACNT = "n1"
+KUZOV = "ki"
+KUZOV_ACNT = "n2"
+TELLER = "tt"
+TELLER_MGR = "tm"
+
+# Any one of these lets a user into the program at all (car_main.pas:1315-1328).
+APP_CODES = (GENERAL, AGGREG, AGGREG_ACNT, KUZOV, KUZOV_ACNT, TELLER, TELLER_MGR, BOSS, ALL)
+
+SYSDBA_RIGHTS = GENERAL + AGGREG_ACNT + KUZOV_ACNT + TELLER_MGR + ALL  # car_main.pas:1304
+
+
+def effective(username: str, rights_serv: str | None) -> str:
+    """The rights string the desktop works with for this user: SYSDBA's fixed set, otherwise RGHT_SERV trimmed."""
+    if username.strip().upper() == "SYSDBA":
+        return SYSDBA_RIGHTS
+    return (rights_serv or "").strip()
+
+
+def has(rights: str, code: str) -> bool:
+    """ChkMACSRight: the code occurs in the rights string. An empty code is never held (Delphi Pos('', s) = 0)."""
+    return bool(code) and code in rights
+
+
+def any_of(rights: str, *codes: str) -> bool:
+    return any(has(rights, c) for c in codes)
+
+
+def same_user(a: str | None, b: str | None) -> bool:
+    """The desktop compares UpperCase(REG_USER) with the logged-in name (order_aggreg.pas:1625)."""
+    return bool((a or "").strip()) and (a or "").strip().upper() == (b or "").strip().upper()
+
+
+def permissions(rights: str) -> dict[str, Any]:
+    """What this rights string allows, by screen, as the desktop decides it.
+
+    A repair card is edited (header, works, parts, finish, delete) by its shop's accountant, or by its engineer
+    when they registered the card: `n1 or (ai and REG_USER = me)` (order_aggreg.pas:1624, 1798, 1812, 2521, 2879,
+    2900, 2916, 3174, 3187, 3203). The body-repair unit checks its menu and view with ki / n2 (car_main.pas:1662,
+    order_kuzov.pas:1000) but its edit checks with the aggregate codes n1 / ai (order_kuzov.pas, 31 places), an
+    oversight: the web accepts either pair on a body card, so nobody loses what the desktop lets them do.
+    """
+
+    def can(*codes: str) -> bool:
+        return any_of(rights, *codes)
+
+    return {
+        "use_app": can(*APP_CODES),
+        "aggregate": {
+            # mnAggregCards (car_main.pas:1643) and EnterServCard1 (order_aggreg.pas:1052)
+            "view": can(ALL, GENERAL, BOSS, AGGREG, AGGREG_ACNT),
+            "edit_any": can(AGGREG_ACNT),
+            "edit_own": can(AGGREG),
+        },
+        "body": {
+            # mnKuzovCards (car_main.pas:1662) and order_kuzov.pas:1000
+            "view": can(ALL, GENERAL, BOSS, KUZOV, KUZOV_ACNT),
+            "edit_any": can(KUZOV_ACNT, AGGREG_ACNT),
+            "edit_own": can(KUZOV, AGGREG),
+        },
+        # The payment window itself (FinTrns_Srv.pas:174); the card's edit right is needed too (order_aggreg.pas:1624).
+        "pay": can(GENERAL, AGGREG_ACNT, KUZOV_ACNT, BOSS, ALL),
+        # Changing or deleting someone else's payment line (order_aggreg.pas:2401, 3865); one's own needs no right.
+        "payments_any_user": can(ALL),
+        # "Буцаах": reopen a finished card (order_aggreg.pas:4445, order_kuzov.pas:3992).
+        "undo": can(ALL),
+        # The card's discount field (order_aggreg.pas:1105).
+        "card_discount": can(ALL, AGGREG_ACNT),
+        # The internal-expense account of a card (order_aggreg.pas:1312).
+        "expense_account": can(GENERAL, AGGREG_ACNT),
+        # Teller module menu (car_main.pas:1683).
+        "teller": can(ALL, BOSS, TELLER_MGR, TELLER),
+        # User rights, password and configuration buttons (car_main.pas:1639-1641).
+        "admin": can(ALL),
+    }
+
+
+def _shop(kind: int) -> str:
+    return "body" if kind == 2 else "aggregate"  # SERVCARDS.SERVCARD_TYPE: 1 aggregate, 2 body (repairs.py)
+
+
+def can_edit_card(rights: str, kind: int, reg_user: str | None, username: str) -> bool:
+    """May this user change (or delete, finish) a repair card registered by `reg_user`? A new card is the user's own."""
+    p = permissions(rights)[_shop(kind)]
+    return p["edit_any"] or (p["edit_own"] and (reg_user is None or same_user(reg_user, username)))
+
+
+def can_pay(rights: str, kind: int, reg_user: str | None, username: str) -> bool:
+    """May this user take a payment on the card: the card's edit right (order_aggreg.pas:1624) and the payment
+    window's (FinTrns_Srv.pas:174)."""
+    return can_edit_card(rights, kind, reg_user, username) and permissions(rights)["pay"]
+
+
+def can_change_payment(rights: str, payment_user: str | None, username: str) -> bool:
+    """May this user change or delete a payment line written by `payment_user` (order_aggreg.pas:2401, 3865)."""
+    return has(rights, ALL) or same_user(payment_user, username)

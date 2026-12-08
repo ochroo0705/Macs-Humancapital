@@ -20,23 +20,29 @@ class TokenUser:
     username: str
     rights: str
     expires_at: int  # seconds since the epoch
+    # SECURITY.RGHT_SERV as the desktop applies it (rights.effective); None in a token issued before it was carried.
+    rights_serv: str | None = None
 
 
 def ttl() -> int:
     return int(getattr(settings, "AUTOSERVICE_TOKEN_TTL", DEFAULT_TTL))
 
 
-def issue(username: str, rights: str) -> tuple[str, int]:
+def issue(username: str, rights: str, rights_serv: str | None = None) -> tuple[str, int]:
     """A signed token for this user and the time (epoch seconds) it stops working."""
     expires_at = int(time.time()) + ttl()
-    return signing.dumps({"u": username, "r": rights, "x": expires_at}, salt=SALT, compress=True), expires_at
+    data: dict[str, object] = {"u": username, "r": rights, "x": expires_at}
+    if rights_serv is not None:
+        data["s"] = rights_serv
+    return signing.dumps(data, salt=SALT, compress=True), expires_at
 
 
 def read(token: str) -> TokenUser | None:
     """The user a token was issued for, or None when it is forged, damaged or expired."""
     try:
         data = signing.loads(token, salt=SALT, max_age=ttl())
-        user = TokenUser(str(data["u"]), str(data["r"]), int(data["x"]))
+        serv = data.get("s")
+        user = TokenUser(str(data["u"]), str(data["r"]), int(data["x"]), None if serv is None else str(serv))
     except (signing.BadSignature, KeyError, TypeError, ValueError):
         return None
     return user if user.expires_at > time.time() else None

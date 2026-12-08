@@ -8,7 +8,7 @@ import pytest
 from django.test import Client
 from pytest import MonkeyPatch
 
-from autoservice import passwords, throttle, tokens, views
+from autoservice import passwords, rights, throttle, tokens, views
 from autoservice.registry import DIRECTORIES
 
 LOGIN = "/api/autoservice/login"
@@ -40,7 +40,7 @@ def test_token_expires(monkeypatch: MonkeyPatch) -> None:
 
 @pytest.fixture
 def fake_login(monkeypatch: MonkeyPatch) -> None:
-    rows = {"DASHNYAM": ("dashnyam", "123", "gicrpasall", 7, "")}
+    rows = {"DASHNYAM": ("dashnyam", "123", "gicrpasall", 7, "", "ain1")}
     monkeypatch.setattr(views, "_find_login", lambda name: rows.get(name.upper()))
 
 
@@ -57,8 +57,28 @@ def test_login_ok_returns_token_and_user(fake_login: None) -> None:
         "rights": "gicrpasall",
         "email": "",
         "branch_id": 7,
+        "rights_serv": "ain1",
+        "permissions": rights.permissions("ain1"),
     }
-    assert tokens.read(data["accessToken"]) is not None
+    user = tokens.read(data["accessToken"])
+    assert user is not None and user.rights_serv == "ain1"
+
+
+def test_me_reports_the_service_rights_of_the_token(fake_login: None) -> None:
+    token = _post(Client(), {"username": "dashnyam", "password": "123"}).json()["accessToken"]
+    data = Client().get("/api/autoservice/me", HTTP_AUTHORIZATION=f"Bearer {token}").json()
+    assert data["rights_serv"] == "ain1"
+    assert data["permissions"]["aggregate"] == {"view": True, "edit_any": True, "edit_own": True}
+    assert data["permissions"]["undo"] is False
+
+
+def test_me_reads_the_row_for_a_token_without_service_rights(fake_login: None) -> None:
+    old = tokens.issue("dashnyam", "gicrpasall")[0]  # issued the way tokens were before RGHT_SERV was carried
+    assert tokens.read(old).rights_serv is None  # type: ignore[union-attr]
+    data = Client().get("/api/autoservice/me", HTTP_AUTHORIZATION=f"Bearer {old}").json()
+    assert data["rights_serv"] == "ain1"
+    gone = tokens.issue("nobody", "")[0]
+    assert Client().get("/api/autoservice/me", HTTP_AUTHORIZATION=f"Bearer {gone}").json()["rights_serv"] == ""
 
 
 def test_login_wrong_and_unknown_look_the_same(fake_login: None) -> None:
