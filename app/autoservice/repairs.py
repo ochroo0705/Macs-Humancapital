@@ -17,7 +17,7 @@ from typing import Any
 from django.conf import settings
 from django.db import DatabaseError, connection
 
-from autoservice import line_checks, pricing
+from autoservice import line_checks, pay_accounts, pricing
 from autoservice.quotes import (
     QuoteError,
     _clean_lines,
@@ -893,9 +893,8 @@ def payment_lines(body: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def pay(pk: int, body: dict[str, Any], user: str, kind: int = AGGREGATE) -> int:
-    """Record a payment as the desktop program does: one JOURNAL row, debit the payment method's account
-    (BANKS.RECACC), credit the receivable account (settings.AUTOSERVICE_RECEIVABLE_ACCOUNT), both for the
-    card's customer."""
+    """Record a payment as the desktop program does (FinTrns_Srv.pas btnPostClick): one JOURNAL row 'GEN', the
+    accounts and customers picked by pay_accounts."""
     amount = _number(body, "amount", 0.01, 1_000_000_000, "Төлбөрийн дүн")
     try:
         bank_id = int(str(body.get("bank_id")))
@@ -907,15 +906,11 @@ def pay(pk: int, body: dict[str, Any], user: str, kind: int = AGGREGATE) -> int:
             raise RepairError("Карт олдсонгүй.")
         if status == FINISHED:
             raise RepairLocked(DB_MESSAGES["SERVCARD_CANNOTDELETE"])
-        c.execute("SELECT RECACC FROM BANKS WHERE BANK_ID = %s", [bank_id])
-        bank = c.fetchone()
-        if bank is None or not (bank[0] or "").strip():
-            raise RepairError("Төлбөрийн төрөл олдсонгүй эсвэл данс нь тохируулаагүй байна.")
+        setup = pay_accounts.load(c, user, kind)
+        debit = pay_accounts.method(setup, bank_id)
         c.execute("SELECT DOC_NO, REQCUST_IDENT FROM SERVCARDS WHERE SERVCARD_ID = %s", [pk])
-        doc_no, customer = c.fetchone()
-        if customer is None:  # the desktop falls back to the company-wide customer of the shop
-            c.execute("SELECT KUZOV_CUST FROM INFO" if kind == BODY else "SELECT AGGREG_CUST FROM INFO")
-            customer = c.fetchone()[0]
+        doc_no, card_customer = c.fetchone()
+        credit_account, credit_customer = pay_accounts.credit(setup, card_customer)
         due = balance(pk)["due"]
         if amount > due + 0.01:
             raise RepairError(f"Төлбөр үлдэгдлээс ({due:,.2f}) их байна.")
@@ -927,11 +922,12 @@ def pay(pk: int, body: dict[str, Any], user: str, kind: int = AGGREGATE) -> int:
                 "JOURNAL_ID": jid,
                 "JNUMBER": cut((doc_no or "").strip(), "doc_no"),
                 "JDATE": datetime.now().replace(microsecond=0),
-                "DBACC_NUM": bank[0].strip(),
-                "CRACC_NUM": getattr(settings, "AUTOSERVICE_RECEIVABLE_ACCOUNT", "1207-001"),
-                "DBCUST_IDENT": customer,
-                "CRCUST_IDENT": customer,
+                "DBACC_NUM": debit.account,
+                "CRACC_NUM": credit_account,
+                "DBCUST_IDENT": debit.customer,
+                "CRCUST_IDENT": credit_customer,
                 "JAMOUNT": amount,
+                "JRATE": 0,
                 "JTYPE": 1,
                 "JOURNALCODE": "GEN",
                 "SERVCARD_IDENT": pk,
@@ -957,8 +953,16 @@ def remove_payment(pk: int, journal_id: int, kind: int = AGGREGATE) -> bool:
     return True
 
 
+def pay_methods(user: str) -> list[dict[str, Any]]:
+    """The payment methods this user may take money with (the payment dialog's rows), each with the account it
+    debits; raises pay_accounts.AccountError when the user's cash account is missing."""
+    with connection.cursor() as c:
+        setup = pay_accounts.load(c, user)
+    return [{"id": m.id, "name": m.name, "account": m.account} for m in pay_accounts.methods(setup)]
+
+
 def banks() -> list[dict[str, Any]]:
-    """Payment methods (BANKS rows that have an account): the choices of the payment dialog."""
+    """BANKS rows that have an account (the settings page's list of payment methods)."""
     with connection.cursor() as c:
         c.execute("SELECT BANK_ID, DESCRIPTION, RECACC FROM BANKS WHERE RECACC IS NOT NULL ORDER BY BANK_ID")
         return [

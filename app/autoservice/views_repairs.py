@@ -8,7 +8,7 @@ POST      repairs/<id>/finish           set the exit date and finish (the databa
 POST      repairs/<id>/payments         record a payment;  DELETE repairs/<id>/payments/<journal id>
 GET/PUT   repairs/<id>/act              the vehicle handover act (acts.py);  GET .../act/template  the car type's
                                         usual items;  POST .../act/accept  approve it (no changes after that)
-GET       payment-methods               the BANKS rows a payment can use
+GET       payment-methods               the payment methods of the user (pay_accounts.py)
 """
 
 import json
@@ -19,7 +19,7 @@ from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from autoservice import acts, repairs, tokens
+from autoservice import acts, pay_accounts, repairs, tokens
 from autoservice.quotes import QuoteError
 from autoservice.registry import DEFAULT_LIMIT, MAX_LIMIT
 from autoservice.views import _int, error, ok, token_required
@@ -170,7 +170,12 @@ def repair_journal(request: HttpRequest, kind: int = repairs.AGGREGATE) -> HttpR
 @require_GET
 @token_required
 def payment_methods(request: HttpRequest) -> JsonResponse:
-    return ok({"results": repairs.banks()})
+    """The user's payment methods (pay_accounts). A user without a cash account gets none and the reason, not an
+    error: the card screen loads this with everything else and must still open."""
+    try:
+        return ok({"results": repairs.pay_methods(_user(request))})
+    except pay_accounts.AccountError as e:
+        return ok({"results": [], "problem": str(e)})
 
 
 # ---- the vehicle handover act of a card (Машин хүлээлцэх акт), see acts.py ----
