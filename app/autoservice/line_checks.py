@@ -25,7 +25,7 @@ The pure functions take plain data so they can be tested without a database; `co
 from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from django.conf import settings
@@ -166,8 +166,8 @@ def stock_needs(
 
 
 def check_stock(need: StockNeed, balance: float) -> None:
-    """`balance` is C2QTY as of need.when with none of this card's lines in it (they are deleted first, in the
-    same transaction: the desktop likewise leaves the line's own movement out, TransID of CALC_ITEMPRICEBAL)."""
+    """`balance` is C2QTY as of need.when with none of this card's lines in it (the desktop likewise leaves the
+    line's own movement out, TransID of CALC_ITEMPRICEBAL)."""
     if need.wanted - balance > QTY_TOLERANCE:
         raise LineError(
             f"«{need.name}» барааны үлдэгдэл {_qty(balance)} байна: {_qty(need.wanted)}-г картад бичих боломжгүй."
@@ -297,8 +297,8 @@ def balance(c: Any, ref: int, when: datetime) -> tuple[bool, float]:
 
 
 def check_card(c: Any, pk: int | None, data: dict[str, Any], user: str) -> list[StockNeed]:
-    """Parts and price checks for a card about to be written (pk None = a new card); call it before the card's
-    lines are deleted. Returns the stock to check with check_stock_now once they are gone."""
+    """Parts and price checks for a card about to be written (pk None = a new card); call it before its lines are
+    written. Returns the stock to check with check_stock_written once they are."""
     now = datetime.now().replace(microsecond=0)
     old_works, old_parts = existing_lines(c, pk) if pk is not None else ([], [])
     opts = load_options()
@@ -311,9 +311,19 @@ def check_card(c: Any, pk: int | None, data: dict[str, Any], user: str) -> list[
     return stock_needs(data["parts"], old_parts, now, item_names) if stock_check_on() else []
 
 
-def check_stock_now(c: Any, needs: list[StockNeed]) -> None:
-    """The stock check, once none of the card's own part lines are left in the database (same transaction)."""
+def check_stock_written(c: Any, pk: int, needs: list[StockNeed]) -> None:
+    """The stock check once the card's part lines are written (same transaction; a refusal rolls them back). The
+    card's lines of the item are in the balance by then (their TRANSAC rows), so they are added back: the balance
+    without them, as of the item's latest line on the card, must cover what the card holds. A second is added to
+    that moment so that the lines of that very second are in the balance too."""
     for need in needs:
-        stocked, bal = balance(c, need.ref, need.when)
+        c.execute(
+            "SELECT MAX(TRANSDATE), SUM(QUANTITY) FROM SERV_TRANS WHERE SERVCARD_IDENT = %s AND ITEM_IDENT = %s",
+            [pk, need.ref],
+        )
+        latest, held = c.fetchone() or (None, None)
+        when = (latest or need.when) + timedelta(seconds=1)
+        stocked, after = balance(c, need.ref, when)
         if stocked:
-            check_stock(need, bal)
+            held_qty = float(held or 0)
+            check_stock(StockNeed(need.ref, need.name, held_qty, when), after + held_qty)

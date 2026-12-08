@@ -174,7 +174,7 @@ def _work_lines(pks: list[int]) -> dict[int, list[dict[str, Any]]]:
             c.execute(  # noqa: S608 - the f-string only holds %s marks
                 "SELECT j.SERVCARD_IDENT, j.WORK_IDENT, w.CODE, w.DESCRIPTION, j.QUANTITY, j.PRICE, j.DISC_PERCENT, "
                 "j.CARD_PERCENT, j.PRICE_NT, j.BASEPRICE, j.PROC_N, j.EMP_IDENT, e.DESCRIPTION, e.CODE, "
-                "j.STARTDATE, j.ENDDATE, j.DUEDATE, w.WORK_TYPE "
+                "j.STARTDATE, j.ENDDATE, j.DUEDATE, w.WORK_TYPE, j.SERVJOB_ID "
                 "FROM SERVJOBS j JOIN WORKS w ON w.WORK_ID = j.WORK_IDENT "
                 "LEFT JOIN CUSTOMER e ON e.CUST_ID = j.EMP_IDENT "
                 f"WHERE j.SERVCARD_IDENT IN ({_marks(chunk)}) ORDER BY j.SERVJOB_ID",  # noqa: S608 - only %s marks
@@ -184,10 +184,11 @@ def _work_lines(pks: list[int]) -> dict[int, list[dict[str, Any]]]:
                 card, ref, code, name, qty, price, disc, cardpct, price_nt, base, rate, emp, emp_name, emp_code = row[
                     :14
                 ]
-                started, ended, due, work_kind = row[14:]
+                started, ended, due, work_kind, job_id = row[14:]
                 # `vat` follows the line's own rate: SERVJOBS has no VAT_AMOUNT column.
                 line = pricing.line_from_db(qty, price, disc, cardpct, rate, price_nt, base, rate)
                 line.update(
+                    line_id=job_id,  # SERVJOB_ID: sent back, the line is changed in place (replace)
                     ref=ref,
                     code=_text(code) or "",
                     name=_text(name) or "",
@@ -232,15 +233,18 @@ def _part_lines(pks: list[int]) -> dict[int, list[dict[str, Any]]]:
         with connection.cursor() as c:
             c.execute(  # noqa: S608 - the f-string only holds %s marks
                 "SELECT t.SERVCARD_IDENT, t.ITEM_IDENT, i.ITEMCODE, i.DESCRIPTION, i.BARCODE, t.TRANSDATE, t.QUANTITY, "
-                "t.PRICE, t.DISCOUNT, t.CARD_PERCENT, t.VAT_AMOUNT, t.PRICE_NT, t.PROC_N, t.BAL_QTY "
+                "t.PRICE, t.DISCOUNT, t.CARD_PERCENT, t.VAT_AMOUNT, t.PRICE_NT, t.PROC_N, t.BAL_QTY, t.TRANS_ID "
                 "FROM SERV_TRANS t JOIN ITEM i ON i.ITEM_ID = t.ITEM_IDENT "
                 f"WHERE t.SERVCARD_IDENT IN ({_marks(chunk)}) ORDER BY t.TRANS_ID",  # noqa: S608 - only %s marks
                 chunk,
             )
             for row in c.fetchall():
-                card, ref, code, name, barcode, when, qty, price, disc, cardpct, vat_amount, price_nt, rate, bal = row
+                card, ref, code, name, barcode, when, qty, price, disc, cardpct, vat_amount, price_nt, rate, bal = row[
+                    :14
+                ]
                 line = pricing.line_from_db(qty, price, disc, cardpct, vat_amount, price_nt, price_nt, rate)
                 line.update(
+                    line_id=row[14],  # TRANS_ID: sent back, the line is changed in place (replace)
                     ref=ref,
                     code=_text(code) or "",
                     barcode=_text(barcode) or "",
@@ -469,6 +473,7 @@ def _employee(c: Any, emp_id: int) -> None:
 def _clean_works(raw: Any) -> list[dict[str, Any]]:
     lines = _clean_lines(raw, "work_id", "Ажил")
     for line, src in zip(lines, raw or [], strict=True):
+        line["line_id"] = _line_id(src)
         line["mech_id"] = _optional_id(src.get("mech_id"), "Засварчин")
         line["started_on"] = _opt_when(src.get("started_on"))
         line["done_on"] = _opt_when(src.get("done_on"))
@@ -479,8 +484,15 @@ def _clean_works(raw: Any) -> list[dict[str, Any]]:
 def _clean_parts(raw: Any) -> list[dict[str, Any]]:
     lines = _clean_lines(raw, "item_id", "Сэлбэг")
     for line, src in zip(lines, raw or [], strict=True):
+        line["line_id"] = _line_id(src)
         line["date"] = _when(src.get("date")) if src.get("date") else None
     return lines
+
+
+def _line_id(src: Any) -> int | None:
+    """The id of the line as loaded (SERVJOB_ID / TRANS_ID); anything else is a new line."""
+    v = src.get("line_id") if isinstance(src, dict) else None
+    return v if isinstance(v, int) and not isinstance(v, bool) and v > 0 else None
 
 
 def _opt_when(value: Any) -> datetime | None:
@@ -631,113 +643,212 @@ def _header_values(c: Any, data: dict[str, Any], user: str) -> dict[str, Any]:
     }
 
 
+def plan_lines(existing: list[int], incoming: list[int | None]) -> tuple[dict[int, int], list[int]]:
+    """How to turn the card's stored lines (their ids) into the incoming ones: {incoming index: id to update} and
+    the ids to delete; every other incoming line is inserted. An id the card does not hold, or one already used by
+    an earlier line (a copied line), makes a new line."""
+    held = set(existing)
+    updates: dict[int, int] = {}
+    used: set[int] = set()
+    for i, line_id in enumerate(incoming):
+        if line_id is not None and line_id in held and line_id not in used:
+            updates[i] = line_id
+            used.add(line_id)
+    return updates, [x for x in existing if x not in used]
+
+
+def _job_values(line: dict[str, Any], db: dict[str, float], body: bool) -> dict[str, Any]:
+    return {
+        "WORK_IDENT": line["ref"],
+        "QUANTITY": db["QUANTITY"],
+        "PRICE": db["PRICE"],
+        "TOTAL": db["TOTAL"],
+        "PRICE_NT": db["PRICE_NT"],
+        "TOTAL_NT": db["TOTAL_NT"],
+        "DISC_PERCENT": db["DISCOUNT"],
+        "CARD_PERCENT": db["CARD_PERCENT"],
+        "PROC_N": db["PROC_N"],
+        "BASEPRICE": db["BASEPRICE"],
+        # Body: the mechanics are paid by share (EMP_WORKPERCENT), not per work, and the desktop starts WTOTAL at
+        # the full price (FINISH_SERVCARDS recalculates it).
+        "EMP_IDENT": None if body else line["mech_id"],
+        "WTOTAL": db["PRICE_NT"] if body else 0.0,
+        "STARTDATE": line["started_on"],
+        "ENDDATE": line["done_on"],
+        "DUEDATE": line["due"],
+    }
+
+
+def _trans_values(c: Any, line: dict[str, Any], db: dict[str, float]) -> dict[str, Any]:
+    item = _item(c, line["ref"])
+    return {
+        "ITEM_IDENT": line["ref"],
+        "QUANTITY": db["QUANTITY"],
+        "PRICE": db["PRICE"],
+        "TOTAL": db["TOTAL"],
+        "PRICE_NT": db["PRICE_NT"],
+        "TOTAL_NT": db["TOTAL_NT"],
+        "PROC_N": db["PROC_N"],
+        "DISCOUNT": db["DISCOUNT"],
+        "CARD_PERCENT": db["CARD_PERCENT"],
+        # SERV_TRANS keeps the VAT of ONE unit (card 19315: quantity 4, 1075.14 = 10751.44 x 10 %)
+        "VAT_AMOUNT": round(db["PRICE"] * db["PROC_N"] / 100, 6),
+        "PRICE2": db["PRICE_NT"],
+        "CRACC_NUM": item["income"],  # the item's income account (checked: all 270 existing rows)
+        "DESCRIPTION": item["name"][: LIMITS["desc"]],
+        "BARCODE_IDENT": item["barcode_id"],
+        "TAXTYPE": 1 if db["PROC_N"] else None,  # 1 on every line the desktop wrote with VAT
+    }
+
+
+def _update(c: Any, table: str, key: str, line_id: int, values: dict[str, Any]) -> None:
+    sets = ", ".join(f"{col} = %s" for col in values)
+    c.execute(f"UPDATE {table} SET {sets} WHERE {key} = %s", [*values.values(), line_id])  # noqa: S608 - constants
+
+
+def _ids(c: Any, table: str, key: str, pk: int) -> list[int]:
+    c.execute(f"SELECT {key} FROM {table} WHERE SERVCARD_IDENT = %s ORDER BY {key}", [pk])  # noqa: S608 - constants
+    return [int(r[0]) for r in c.fetchall()]
+
+
 def _write_lines(c: Any, pk: int, data: dict[str, Any]) -> None:
+    """Bring the card's lines to `data`, changing the stored ones in place (the desktop edits its grids' rows): a
+    line sent back with its id is updated, a new one inserted, one no longer sent deleted. So a part keeps its
+    TRANS_ID and its TRANSAC row, which SERV_TRANS_BU0 updates, instead of being marked deleted ('D') and written
+    anew. Then the mechanics' rows: EMP_WORKS (aggregate) or EMP_WORKPERCENT (body)."""
     now = datetime.now().replace(microsecond=0)
     body = data["kind"] == BODY
     for line in data["works"]:
-        db = pricing.line_to_db(line, data["vat_on"])
-        _insert(
-            c,
-            "SERVJOBS",
-            {
-                "SERVJOB_ID": _next_id(c, "GEN_SERVJOBS_ID"),
-                "SERVCARD_IDENT": pk,
-                "WORK_IDENT": line["ref"],
-                "QUANTITY": db["QUANTITY"],
-                "PRICE": db["PRICE"],
-                "TOTAL": db["TOTAL"],
-                "PRICE_NT": db["PRICE_NT"],
-                "TOTAL_NT": db["TOTAL_NT"],
-                "DISC_PERCENT": db["DISCOUNT"],
-                "CARD_PERCENT": db["CARD_PERCENT"],
-                "PROC_N": db["PROC_N"],
-                "BASEPRICE": db["BASEPRICE"],
-                "IS_OTHER": "no",
-                # Body: the mechanics are paid by share (EMP_WORKPERCENT), not per work, and the desktop starts
-                # WTOTAL at the full price (FINISH_SERVCARDS recalculates it).
-                "EMP_IDENT": None if body else line["mech_id"],
-                "WTOTAL": db["PRICE_NT"] if body else 0.0,
-                "STARTDATE": line["started_on"],
-                "ENDDATE": line["done_on"],
-                "DUEDATE": line["due"],
-                "IS_PEOPLETIME": 0,
-                "CITYTAX": 0.0,
-            },
-        )
         if not body and line["mech_id"]:
             _employee(c, line["mech_id"])
-            rate = db["PROC_N"]
-            _insert(
-                c,
-                "EMP_WORKS",
-                {
-                    # the mechanic's share is the whole undiscounted work (CALC_SERVCARDREP sums TOTAL_NT)
-                    "EMP_IDENT": line["mech_id"],
-                    "WORK_IDENT": line["ref"],
-                    "MYEAR": now.year,
-                    "MMONTH": now.month,
-                    "SALTYPE": 1 if now.day > 15 else 0,  # second half of the month (FINISH_SERVCARDS does the same)
-                    "DISC_PERCENT": 0.0,
-                    "QUANTITY": db["QUANTITY"],
-                    "PRICE": round(db["PRICE_NT"] / (1 + rate / 100), 6),
-                    "TOTAL": round(db["TOTAL_NT"] / (1 + rate / 100), 6),
-                    "PRICE_NT": db["PRICE_NT"],
-                    "TOTAL_NT": db["TOTAL_NT"],
-                    "PROC_N": rate,
-                    "BASEPRICE": db["BASEPRICE"],
-                    "SERVCARD_IDENT": pk,
-                    "WDATE": now,
-                    "FINISHED": "no",
-                },
-            )
-    for line in data["parts"]:
-        db = pricing.line_to_db(line, data["vat_on"])
-        item = _item(c, line["ref"])
-        _insert(
-            c,
-            "SERV_TRANS",
-            {
+    for share in data["shares"]:
+        _employee(c, share["mech_id"])
+
+    updates, gone = plan_lines(_ids(c, "SERVJOBS", "SERVJOB_ID", pk), [w["line_id"] for w in data["works"]])
+    for job_id in gone:  # SERVJOBS_BD0 removes the work's EMP_WORKS rows; they are rebuilt below
+        c.execute("DELETE FROM SERVJOBS WHERE SERVJOB_ID = %s", [job_id])
+    for i, line in enumerate(data["works"]):
+        values = _job_values(line, pricing.line_to_db(line, data["vat_on"]), body)
+        if i in updates:
+            _update(c, "SERVJOBS", "SERVJOB_ID", updates[i], values)
+        else:
+            values |= {
+                "SERVJOB_ID": _next_id(c, "GEN_SERVJOBS_ID"),
+                "SERVCARD_IDENT": pk,
+                "IS_OTHER": "no",
+                "IS_PEOPLETIME": 0,
+                "CITYTAX": 0.0,
+            }
+            _insert(c, "SERVJOBS", values)
+
+    updates, gone = plan_lines(_ids(c, "SERV_TRANS", "TRANS_ID", pk), [p["line_id"] for p in data["parts"]])
+    for trans_id in gone:  # SERV_TRANS_BD0 marks its TRANSAC rows deleted ('D'), as the desktop's delete does
+        c.execute("DELETE FROM SERV_TRANS WHERE TRANS_ID = %s", [trans_id])
+    for i, line in enumerate(data["parts"]):
+        values = _trans_values(c, line, pricing.line_to_db(line, data["vat_on"]))
+        if i in updates:
+            if line["date"]:
+                values["TRANSDATE"] = line["date"]  # otherwise the line keeps its date
+            _update(c, "SERV_TRANS", "TRANS_ID", updates[i], values)
+        else:
+            values |= {
                 "TRANS_ID": _next_id(c, "GEN_SERV_TRANS_ID"),
                 "SERVCARD_IDENT": pk,
-                "ITEM_IDENT": line["ref"],
                 "TRANSDATE": line["date"] or now,
-                "QUANTITY": db["QUANTITY"],
-                "PRICE": db["PRICE"],
-                "TOTAL": db["TOTAL"],
-                "PRICE_NT": db["PRICE_NT"],
-                "TOTAL_NT": db["TOTAL_NT"],
-                "PROC_N": db["PROC_N"],
-                "DISCOUNT": db["DISCOUNT"],
-                "CARD_PERCENT": db["CARD_PERCENT"],
-                # SERV_TRANS keeps the VAT of ONE unit (card 19315: quantity 4, 1075.14 = 10751.44 x 10 %)
-                "VAT_AMOUNT": round(db["PRICE"] * db["PROC_N"] / 100, 6),
-                "PRICE2": db["PRICE_NT"],
                 "WHOLE_PRICE": 0.0,
                 # Not a stock figure: SERV_TRANS_BI copies it to TRANSAC.KG_QTY. The desktop never sets it (271 of
                 # the 274 rows hold 0; the 3 others came from the browser's stock figure, which this replaces).
                 "BAL_QTY": 0.0,
-                "CRACC_NUM": item["income"],  # the item's income account (checked: all 270 existing rows)
-                "DESCRIPTION": item["name"][: LIMITS["desc"]],
-                "BARCODE_IDENT": item["barcode_id"],
                 "CITYTAX": 0.0,
-                "TAXTYPE": 1 if db["PROC_N"] else None,  # 1 on every line the desktop wrote with VAT
-            },
-        )
-    for share in data["shares"]:
-        _employee(c, share["mech_id"])
-        w1, w2, w3, w4 = share["pct"]
-        _insert(
-            c,
-            "EMP_WORKPERCENT",
-            {
-                "SERVCARD_IDENT": pk,
-                "EMP_IDENT": share["mech_id"],
-                "WPERCENT1": w1,
-                "WPERCENT2": w2,
-                "WPERCENT3": w3,
-                "WPERCENT4": w4,
-            },
-        )
+            }
+            _insert(c, "SERV_TRANS", values)
+
+    if body:
+        _write_shares(c, pk, data["shares"])
+    else:
+        _write_emp_works(c, pk, data["date_in"])
+
+
+def emp_work_rows(groups: list[tuple[Any, ...]]) -> dict[tuple[int, int], dict[str, float]]:
+    """The EMP_WORKS values per (work, mechanic) from the card's works grouped as the desktop's qryServJobList groups
+    them (work, mechanic, VAT rate, discount, card %, price, base price, price with VAT -> summed quantity, total,
+    total with VAT). The desktop then finds the row by work and mechanic only, so two groups of one work and mechanic
+    (the same work twice at different prices) overwrite each other there and the card can no longer be finished
+    (EMPJOB_NOT_EQUAL: CALC_SERVCARDREP compares the sums of TOTAL_NT); here they are added up instead."""
+    out: dict[tuple[int, int], dict[str, float]] = {}
+    for work, emp, rate, disc, card, price, base, price_nt, qty, total, total_nt in groups:
+        key = (int(work), int(emp))
+        q, t, tn = float(qty or 0), float(total or 0), float(total_nt or 0)
+        before = out.get(key)
+        if before is not None:
+            q, t, tn = q + before["QUANTITY"], t + before["TOTAL"], tn + before["TOTAL_NT"]
+        out[key] = {
+            "QUANTITY": q,
+            "DISC_PERCENT": float(disc or 0) + float(card or 0),
+            "PRICE": float(price or 0),
+            "PROC_N": float(rate or 0),
+            "TOTAL": t,
+            "PRICE_NT": float(price_nt or 0),
+            "TOTAL_NT": tn,
+            "BASEPRICE": float(base or 0),
+        }
+    return out
+
+
+def _write_emp_works(c: Any, pk: int, entry_date: datetime) -> None:
+    """The mechanics' pay rows of an aggregate card, as the desktop's UpdateCurrentEmpWork (order_aggreg.pas:2263):
+    rows whose work and mechanic no card line has any more go (qryEmpWorksClear), the others are updated in place,
+    new ones added (SALTYPE 1, qryEmpWorksNewRecord); MYEAR / MMONTH from the card's entry date
+    (qryEmpWorksBeforePost). FINISH_SERVCARDS later sets the month, day and half-month of the exit."""
+    c.execute(
+        "SELECT WORK_IDENT, EMP_IDENT, PROC_N, DISC_PERCENT, CARD_PERCENT, PRICE, BASEPRICE, PRICE_NT, "
+        "SUM(QUANTITY), SUM(TOTAL), SUM(TOTAL_NT) FROM SERVJOBS WHERE SERVCARD_IDENT = %s AND EMP_IDENT IS NOT NULL "
+        "GROUP BY WORK_IDENT, EMP_IDENT, PROC_N, DISC_PERCENT, CARD_PERCENT, PRICE, BASEPRICE, PRICE_NT "
+        "HAVING SUM(QUANTITY) > 0.001",
+        [pk],
+    )
+    rows = emp_work_rows(c.fetchall())
+    if not rows:
+        return  # the desktop clears only when the card has such works
+    c.execute(
+        "DELETE FROM EMP_WORKS WHERE SERVCARD_IDENT = %s AND NOT EXISTS (SELECT j.SERVJOB_ID FROM SERVJOBS j "
+        "WHERE j.SERVCARD_IDENT = EMP_WORKS.SERVCARD_IDENT AND j.WORK_IDENT = EMP_WORKS.WORK_IDENT "
+        "AND j.QUANTITY > 0 AND (j.EMP_IDENT = EMP_WORKS.EMP_IDENT OR j.EMP_IDENT IS NULL))",
+        [pk],
+    )
+    c.execute(
+        "SELECT EMPWORK_ID, WORK_IDENT, EMP_IDENT FROM EMP_WORKS WHERE SERVCARD_IDENT = %s ORDER BY EMPWORK_ID", [pk]
+    )
+    found: dict[tuple[int, int], int] = {}
+    for emp_work, work, emp in c.fetchall():
+        if work is not None and emp is not None:
+            found.setdefault((int(work), int(emp)), int(emp_work))
+    month = {"MYEAR": entry_date.year, "MMONTH": entry_date.month}
+    for (work, emp), values in rows.items():
+        if (work, emp) in found:
+            _update(c, "EMP_WORKS", "EMPWORK_ID", found[(work, emp)], values | month)
+        else:
+            new = {"SERVCARD_IDENT": pk, "WORK_IDENT": work, "EMP_IDENT": emp, "SALTYPE": 1}
+            _insert(c, "EMP_WORKS", values | month | new)
+
+
+def _write_shares(c: Any, pk: int, shares: list[dict[str, Any]]) -> None:
+    """Body cards: each mechanic's share per work type (EMP_WORKPERCENT), one row per mechanic, changed in place."""
+    c.execute("SELECT EMP_IDENT FROM EMP_WORKPERCENT WHERE SERVCARD_IDENT = %s", [pk])
+    held = {int(r[0]) for r in c.fetchall()}
+    wanted = {share["mech_id"]: share["pct"] for share in shares}  # a mechanic twice: the last row counts
+    for emp in held - wanted.keys():
+        c.execute("DELETE FROM EMP_WORKPERCENT WHERE SERVCARD_IDENT = %s AND EMP_IDENT = %s", [pk, emp])
+    for emp, (w1, w2, w3, w4) in wanted.items():
+        values = {"WPERCENT1": w1, "WPERCENT2": w2, "WPERCENT3": w3, "WPERCENT4": w4}
+        if emp in held:
+            c.execute(
+                "UPDATE EMP_WORKPERCENT SET WPERCENT1 = %s, WPERCENT2 = %s, WPERCENT3 = %s, WPERCENT4 = %s "
+                "WHERE SERVCARD_IDENT = %s AND EMP_IDENT = %s",
+                [w1, w2, w3, w4, pk, emp],
+            )
+        else:
+            _insert(c, "EMP_WORKPERCENT", values | {"SERVCARD_IDENT": pk, "EMP_IDENT": emp})
 
 
 def registered_by(pk: int, kind: int = AGGREGATE) -> tuple[bool, str | None]:
@@ -788,7 +899,7 @@ def _claim_doc_no(c: Any, kind: int) -> str:
 def create(data: dict[str, Any], user: str) -> int:
     """Insert a not-started card with its lines (call inside a transaction), numbered like the desktop program."""
     with connection.cursor() as c:
-        line_checks.check_stock_now(c, line_checks.check_card(c, None, data, user))
+        stock = line_checks.check_card(c, None, data, user)
         doc_no = _claim_doc_no(c, data["kind"])
         pk = _next_id(c, "GEN_SERVCARDS_ID")
         values = {
@@ -808,11 +919,13 @@ def create(data: dict[str, Any], user: str) -> int:
         } | _header_values(c, data, user)
         _insert(c, "SERVCARDS", values)
         _write_lines(c, pk, data)
+        line_checks.check_stock_written(c, pk, stock)
     return pk
 
 
 def replace(pk: int, data: dict[str, Any], user: str) -> bool:
-    """Rewrite a card (header and all lines). False when there is no such card; refused once it is finished."""
+    """Rewrite a card: the header, and the lines in place (_write_lines). False when there is no such card; refused
+    once it is finished."""
     kind = data["kind"]
     with connection.cursor() as c:
         status = _status(c, pk, kind)
@@ -820,18 +933,12 @@ def replace(pk: int, data: dict[str, Any], user: str) -> bool:
             return False
         if status == FINISHED:
             raise RepairLocked(DB_MESSAGES["SERVCARD_CANNOTEDIT"])
-        stock = line_checks.check_card(c, pk, data, user)  # against the lines as they are now, before the rewrite
+        stock = line_checks.check_card(c, pk, data, user)  # against the lines as they are now, before the change
         header = _header_values(c, data, user)
         sets = ", ".join(f"{col} = %s" for col in header)
         c.execute(f"UPDATE SERVCARDS SET {sets} WHERE SERVCARD_ID = %s", [*header.values(), pk])  # noqa: S608 - constants
-        # Removing a part makes its trigger mark the TRANSAC rows deleted (status 'D'), as the desktop program does;
-        # the new parts below get fresh rows. Works are removed together with their EMP_WORKS.
-        c.execute("DELETE FROM SERV_TRANS WHERE SERVCARD_IDENT = %s", [pk])
-        c.execute("DELETE FROM SERVJOBS WHERE SERVCARD_IDENT = %s", [pk])
-        c.execute("DELETE FROM EMP_WORKS WHERE SERVCARD_IDENT = %s", [pk])
-        c.execute("DELETE FROM EMP_WORKPERCENT WHERE SERVCARD_IDENT = %s", [pk])
-        line_checks.check_stock_now(c, stock)  # the card's own parts are out of the balance now
         _write_lines(c, pk, data)
+        line_checks.check_stock_written(c, pk, stock)
     return True
 
 
