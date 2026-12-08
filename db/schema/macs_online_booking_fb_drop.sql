@@ -3,6 +3,11 @@
 SET SQL DIALECT 1;
 SET AUTODDL ON;
 
+-- Work bays (macs_online_booking_bays_fb.sql); run these alone to undo only that file.
+DROP TRIGGER OB_BAYS_BI;
+DROP TABLE OB_BAYS;
+DROP GENERATOR GEN_OB_BAYS_ID;
+
 -- Triggers first: OB_BOOKINGS_AI/AU write to OB_STATUS_LOG and use the generators.
 DROP TRIGGER OB_BOOKINGS_AI;
 DROP TRIGGER OB_BOOKINGS_AU;

@@ -238,7 +238,15 @@ def load_settings(branch: int) -> dict[str, Any] | None:
             }
             for d, o, cl, cap, note in c.fetchall()
         ]
-    return {"branch_id": branch, "configured": row is not None, **data, "hours": hours, "day_offs": day_offs}
+        bays = _bays(c, branch)
+    return {
+        "branch_id": branch,
+        "configured": row is not None,
+        **data,
+        "hours": hours,
+        "day_offs": day_offs,
+        "bays": bays,
+    }
 
 
 def parse_settings(
@@ -295,8 +303,60 @@ def parse_settings(
     return cols, hours, day_offs
 
 
+MAX_BAYS = 100  # = the highest SLOT_CAPACITY
+
+
+def parse_bays(body: dict[str, Any]) -> list[dict[str, Any]] | None:
+    """The work bays (ажлын талбар) sent, or None when not sent. A bay without a number gets the next free one."""
+    if "bays" not in body:
+        return None
+    raw = body["bays"] or []
+    if not isinstance(raw, list):
+        raise BookingError("Ажлын талбарын жагсаалт буруу байна.")
+    if len(raw) > MAX_BAYS:
+        raise BookingError(f"{MAX_BAYS}-аас олон ажлын талбар байж болохгүй.")
+    out: list[dict[str, Any]] = []
+    numbers: set[int] = set()
+    names: set[str] = set()
+    for b in raw:
+        if not isinstance(b, dict):
+            raise BookingError("Ажлын талбарын бүтэц буруу байна.")
+        name = _text(b, "name", 60, "Ажлын талбарын нэр", required=True)
+        assert name is not None
+        if name.lower() in names:
+            raise BookingError(f"«{name}» нэртэй ажлын талбар давхардсан байна.")
+        names.add(name.lower())
+        no = _int(b.get("no"), "Талбарын дугаар", 1, 999, required=False)
+        if no is not None and no in numbers:
+            raise BookingError(f"{no} дугаартай ажлын талбар давхардсан байна.")
+        if no is not None:
+            numbers.add(no)
+        out.append(
+            {
+                "no": no,
+                "name": name,
+                "note": _text(b, "note", 200, "Тайлбар"),
+                "active": b.get("active", True) is not False,
+            }
+        )
+    for b in out:
+        if b["no"] is None:
+            b["no"] = next(n for n in range(1, 1000) if n not in numbers)
+            numbers.add(b["no"])
+    return sorted(out, key=lambda b: b["no"])
+
+
+def _bays(c: Any, branch: int) -> list[dict[str, Any]]:
+    c.execute("SELECT BAY_NO, NAME, NOTE, ISACTIVE FROM OB_BAYS WHERE BRANCH_IDENT = %s ORDER BY BAY_NO", [branch])
+    return [{"no": n, "name": clean(name), "note": clean(note), "active": bool(a)} for n, name, note, a in c.fetchall()]
+
+
 def save_settings(branch: int, user: str, body: dict[str, Any]) -> bool:
     cols, hours, day_offs = parse_settings(body)
+    bays = parse_bays(body)
+    active_bays = sum(1 for b in bays or [] if b["active"])
+    if active_bays:
+        cols["SLOT_CAPACITY"] = active_bays  # with bays, the capacity is their number
     with connection.cursor() as c:
         if not _branch_exists(c, branch):
             return False
@@ -338,6 +398,14 @@ def save_settings(branch: int, user: str, body: dict[str, Any]) -> bool:
                         d["note"],
                         user[:20],
                     ],
+                )
+        if bays is not None:
+            c.execute("DELETE FROM OB_BAYS WHERE BRANCH_IDENT = %s", [branch])
+            for b in bays:
+                c.execute(
+                    "INSERT INTO OB_BAYS (BRANCH_IDENT, BAY_NO, NAME, NOTE, ISACTIVE, REG_USER) "
+                    "VALUES (%s, %s, %s, %s, %s, %s)",
+                    [branch, b["no"], b["name"], b["note"], b["active"], user[:20]],
                 )
     return True
 
@@ -535,11 +603,12 @@ BOOKING_COLS = (
     "b.BOOKING_ID, b.DOC_NO, b.BRANCH_IDENT, b.START_TIME, b.END_TIME, b.STATUS, b.SOURCE, b.CUST_IDENT, b.CUST_NAME, "
     "b.PHONE, b.PHONE_VERIFIED, b.CARS_IDENT, b.CAR_NO, b.CAR_TEXT, b.MAKE_YEAR, b.NOTE, b.EMP_IDENT, b.LIFT_NO, "
     "b.SERVCARD_IDENT, b.STAFF_NOTE, b.FEE_AMOUNT, b.FEE_STATUS, b.PAID_AMOUNT, b.CANCEL_REASON, b.CONFIRMED_DATE, "
-    "b.CONFIRMED_USER, b.REG_DATE, b.REG_USER, e.NAME, br.DESCRIPTION"
+    "b.CONFIRMED_USER, b.REG_DATE, b.REG_USER, e.NAME, br.DESCRIPTION, y.NAME"
 )
 BOOKING_FROM = (
     "FROM OB_BOOKINGS b LEFT JOIN EMPLOYEE e ON e.EMPLOYEE_ID = b.EMP_IDENT "
     "LEFT JOIN BRANCH br ON br.BRANCH_ID = b.BRANCH_IDENT "
+    "LEFT JOIN OB_BAYS y ON y.BRANCH_IDENT = b.BRANCH_IDENT AND y.BAY_NO = b.LIFT_NO "
 )
 BOOKING_KEYS = (
     "id",
@@ -572,6 +641,7 @@ BOOKING_KEYS = (
     "created_by",
     "employee_name",
     "branch_name",
+    "bay_name",
 )
 
 
@@ -726,14 +796,37 @@ def create_booking(user: str, body: dict[str, Any], staff: bool = True) -> int:
     return pk
 
 
+def _check_bay(c: Any, pk: int, branch: int, bay: int, start: datetime, end: datetime) -> None:
+    """A branch with bays: the bay must be one of its active ones and free (no other active booking overlaps)."""
+    bays = _bays(c, branch)
+    if not bays:
+        return  # no bays listed: lift_no is a free number, as before
+    found = next((b for b in bays if b["no"] == bay), None)
+    if found is None or not found["active"]:
+        raise BookingError("Ийм идэвхтэй ажлын талбар алга.")
+    marks = ", ".join(["%s"] * len(ACTIVE))
+    c.execute(
+        f"SELECT FIRST 1 DOC_NO, START_TIME FROM OB_BOOKINGS WHERE BRANCH_IDENT = %s AND LIFT_NO = %s "
+        f"AND BOOKING_ID <> %s AND STATUS IN ({marks}) AND START_TIME < %s AND END_TIME > %s",
+        [branch, bay, pk, *ACTIVE, end, start],
+    )
+    other = c.fetchone()
+    if other is not None:
+        at = other[1].strftime("%H:%M") if isinstance(other[1], datetime) else str(other[1])[11:16]
+        raise BookingError(f"«{found['name']}» тухайн цагт {clean(other[0])} захиалгад ({at}) оноогдсон байна.")
+
+
 def change_booking(pk: int, user: str, body: dict[str, Any]) -> bool:
-    """Status (only the moves in NEXT), the assigned master and lift, the staff note."""
+    """Status (only the moves in NEXT), the assigned master and work bay (lift_no), the staff note."""
     with connection.cursor() as c:
-        c.execute("SELECT STATUS FROM OB_BOOKINGS WHERE BOOKING_ID = %s WITH LOCK", [pk])
+        c.execute(
+            "SELECT STATUS, BRANCH_IDENT, START_TIME, END_TIME FROM OB_BOOKINGS WHERE BOOKING_ID = %s WITH LOCK", [pk]
+        )
         r = c.fetchone()
         if r is None:
             return False
         current = str(r[0]).strip()
+        branch, start, end = r[1], r[2], r[3]
         cols: dict[str, Any] = {}
         if body.get("status") and body["status"] != current:
             new = str(body["status"])
@@ -753,7 +846,10 @@ def change_booking(pk: int, user: str, body: dict[str, Any]) -> bool:
                     raise BookingError("Ийм ажилтан олдсонгүй.")
             cols["EMP_IDENT"] = emp
         if "lift_no" in body:
-            cols["LIFT_NO"] = _int(body["lift_no"], "Лифт", 0, 999, required=False)
+            lift = _int(body["lift_no"], "Ажлын талбар", 0, 999, required=False) or None
+            if lift is not None:
+                _check_bay(c, pk, branch, lift, start, end)
+            cols["LIFT_NO"] = lift
         if "staff_note" in body:
             cols["STAFF_NOTE"] = _text(body, "staff_note", 500, "Дотоод тэмдэглэл")
         if not cols:

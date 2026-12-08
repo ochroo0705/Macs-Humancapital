@@ -18,6 +18,7 @@
 --   OB_BOOKING_WORKS  the works chosen for a booking.
 --   OB_STATUS_LOG     status history, written by a trigger.
 --   OB_OTP            SMS one-time codes for confirming the phone number (hash only, never the code).
+--   OB_BAYS           the branch's work bays (ажлын талбар); in macs_online_booking_bays_fb.sql, run after this.
 --
 -- CONVENTIONS (the MACS ones)
 --   Integer ids from generators GEN_<TABLE>_ID, filled by a BEFORE INSERT trigger when the id is NULL

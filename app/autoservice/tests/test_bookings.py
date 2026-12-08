@@ -82,6 +82,41 @@ def test_bad_settings_are_refused(body: dict[str, Any]) -> None:
         bookings.parse_settings(body)
 
 
+def test_bays_are_numbered_and_checked() -> None:
+    assert bookings.parse_bays({}) is None
+    assert bookings.parse_bays({"bays": None}) == []
+    bays = bookings.parse_bays(
+        {
+            "bays": [
+                {"name": "Дугуйн талбар", "no": 3},
+                {"name": " 1-р лифт ", "note": "4 тн"},
+                {"name": "2-р лифт", "active": False},
+            ]
+        }
+    )
+    assert bays == [
+        {"no": 1, "name": "1-р лифт", "note": "4 тн", "active": True},
+        {"no": 2, "name": "2-р лифт", "note": None, "active": False},
+        {"no": 3, "name": "Дугуйн талбар", "note": None, "active": True},
+    ]
+
+
+@pytest.mark.parametrize(
+    "bays",
+    [
+        [{"name": ""}],
+        [{"name": "A"}, {"name": "a"}],
+        [{"name": "A", "no": 2}, {"name": "B", "no": 2}],
+        [{"name": "A", "no": 0}],
+        [{"name": str(i)} for i in range(101)],
+        "1-р лифт",
+    ],
+)
+def test_bad_bays_are_refused(bays: Any) -> None:
+    with pytest.raises(bookings.BookingError):
+        bookings.parse_bays({"bays": bays})
+
+
 def test_only_allowed_status_moves() -> None:
     assert "done" not in bookings.NEXT["pending"]
     assert bookings.NEXT["cancelled"] == () and bookings.NEXT["done"] == ()
