@@ -887,6 +887,46 @@ def finish(pk: int, when: datetime | None = None, kind: int = AGGREGATE) -> bool
     return True
 
 
+EBARIMT_ISSUED = "Засварын хуудасны <иБаримт> хэвлэж гаргасан тул БУЦААХ БОЛОМЖГҮЙ"
+CHECKED_CARD = "Засварын хуудас хянагдсан тул буцаах боломжгүй."
+NOT_FINISHED = "Карт дуусаагүй байна."
+
+
+def undo_refusal(status: int, checked: int | None, posapi_success: str | None, bill_id: str | None) -> str | None:
+    """Why a card cannot be reopened, or None (order_aggreg.pas:4441-4487 btnUndoClick, order_kuzov.pas:3988):
+    only a finished card (the button shows only then), not one marked CHECKED, and not one with an e-barimt. The
+    desktop first returns the e-barimt through the POS API (with UsePosApi3) and refuses when it cannot; the web has
+    no POS API, so a card with an e-barimt (POSAPI_SUCCESS = 'yes' or a BILLID) is always refused."""
+    if status != FINISHED:
+        return NOT_FINISHED
+    if checked:
+        return CHECKED_CARD
+    if (posapi_success or "").strip().lower() == "yes" or (bill_id or "").strip():
+        return EBARIMT_ISSUED
+    return None
+
+
+def undo(pk: int, kind: int = AGGREGATE) -> bool:
+    """ "Буцаах": reopen a finished card with the desktop's own statement (qryServCardUndo). The SERVCARDS_AU0 trigger
+    then removes the card's journal rows ('SRV') that finishing posted; the exit date stays, as on the desktop."""
+    with connection.cursor() as c:
+        c.execute(
+            "SELECT COALESCE(SERV_STATUS, 0), CHECKED, POSAPI_SUCCESS, BILLID FROM SERVCARDS "
+            "WHERE SERVCARD_ID = %s AND SERVCARD_TYPE = %s",
+            [pk, kind],
+        )
+        row = c.fetchone()
+        if row is None:
+            return False
+        reason = undo_refusal(int(row[0]), row[1], _text(row[2]), _text(row[3]))
+        if reason == NOT_FINISHED:
+            raise RepairError(reason)
+        if reason:
+            raise RepairLocked(reason)
+        c.execute("UPDATE SERVCARDS SET SERV_STATUS = 1 WHERE SERVCARD_ID = %s", [pk])
+    return True
+
+
 def payment_lines(body: dict[str, Any]) -> list[dict[str, Any]]:
     """The payments of one request. The desktop's "Мөнгөн орлого бүртгэх" splits one income over several payment
     methods (a grid with an amount per method), so a request is either one payment `{amount, bank_id}` or

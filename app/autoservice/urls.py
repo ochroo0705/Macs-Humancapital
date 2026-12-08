@@ -27,6 +27,7 @@ def _shop(prefix: str, kind: int, tag: str) -> list:  # type: ignore[type-arg]
         path(f"{prefix}/<int:pk>", views_repairs.repair_detail, k, name=f"{tag}-detail"),
         path(f"{prefix}/<int:pk>/start", views_repairs.repair_start, k, name=f"{tag}-start"),
         path(f"{prefix}/<int:pk>/finish", views_repairs.repair_finish, k, name=f"{tag}-finish"),
+        path(f"{prefix}/<int:pk>/undo", views_repairs.repair_undo, k, name=f"{tag}-undo"),
         path(f"{prefix}/<int:pk>/payments", views_repairs.repair_pay, k, name=f"{tag}-pay"),
         path(f"{prefix}/<int:pk>/payments/<int:journal_id>", views_repairs.repair_payment, k, name=f"{tag}-payment"),
         path(f"{prefix}/<int:pk>/act", views_repairs.repair_act, k, name=f"{tag}-act"),

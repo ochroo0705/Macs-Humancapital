@@ -5,6 +5,7 @@ GET/POST  repairs                       list (filters: status, mode, plate, org,
 GET/PUT/DELETE  repairs/<id>            open / rewrite / delete (refused once finished or paid)
 POST      repairs/<id>/start            not started -> started
 POST      repairs/<id>/finish           set the exit date and finish (the database checks mechanics and payment)
+POST      repairs/<id>/undo             reopen a finished card (Буцаах; the `all` right, no e-barimt)
 POST      repairs/<id>/payments         record a payment;  DELETE repairs/<id>/payments/<journal id>
 GET/PUT   repairs/<id>/act              the vehicle handover act (acts.py);  GET .../act/template  the car type's
                                         usual items;  POST .../act/accept  approve it (no changes after that)
@@ -164,6 +165,16 @@ def repair_finish(request: HttpRequest, pk: int, kind: int = repairs.AGGREGATE) 
         return _full(pk, 200, kind) if repairs.finish(pk, when, kind) else error(404, NOT_FOUND)
 
     return _run(action)
+
+
+@csrf_exempt
+@require_POST
+@token_required
+def repair_undo(request: HttpRequest, pk: int, kind: int = repairs.AGGREGATE) -> HttpResponse:
+    """ "Буцаах": reopen a finished card; the desktop allows it with the `all` right only (order_aggreg.pas:4445)."""
+    if not (_may_view(request, kind) and allowed(request, lambda p: p["undo"])):
+        return forbidden()
+    return _run(lambda: _full(pk, 200, kind) if repairs.undo(pk, kind) else error(404, NOT_FOUND))
 
 
 @csrf_exempt
