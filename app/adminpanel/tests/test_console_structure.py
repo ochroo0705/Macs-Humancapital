@@ -20,7 +20,7 @@ def test_home_groups_follow_the_order(db: None) -> None:
     assert listed == [label for label in GROUP_ORDER if label in labels]
     assert labels[: len(listed)] == listed  # no unlisted group slips in front of a listed one
     assert "MACS өгөгдөл" not in labels and "Ажилтан" not in labels  # app names are regrouped by what they hold
-    assert "Тохиргоо" in labels and "Туслах ба MCP" in labels  # the settings are together, the assistant too
+    assert "Тохиргоо" in labels and "Туслах ба AI холболт" in labels  # the settings are together, the assistant too
 
 
 def test_every_permission_in_the_role_form_has_a_help_line(db: None) -> None:

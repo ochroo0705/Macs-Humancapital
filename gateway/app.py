@@ -16,6 +16,7 @@ Bodies, headers and query strings are never logged.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 from collections.abc import AsyncIterator, Sequence
@@ -32,6 +33,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from gateway.builds import pick_build
 from gateway.csp import PAGE_CSP, csp_for
+from gateway.entitlements import EntitlementCache
 from gateway.forward import forward
 from gateway.pages import not_found_page, update_pending_page
 from gateway.ratelimit import FixedWindowLimiter
@@ -299,19 +301,32 @@ def create_app(
     *,
     mcp_limiter: FixedWindowLimiter | None = None,
     mcp_client_limiter: FixedWindowLimiter | None = None,
+    entitlements: EntitlementCache | None = None,
 ) -> ASGIApp:
     """Build the public gateway for every tenant in ``registry``.
 
     ``mcp_limiter`` (None = no limit) counts a tenant's ``/api/mcp`` calls, keyed by tenant slug.
     ``mcp_client_limiter`` (None = no limit) counts them per tenant and TCP peer, and is checked first.
     A refused call is answered 429 and never forwarded.
+    ``entitlements`` (None = not enforced) is the MCP switch from the AI proxy. A tenant it does not allow gets
+    403 {"code": "mcp_not_in_plan"} on any method, before the limiters, and is never forwarded. Its first
+    snapshot is loaded at startup; the background refresh is started and stopped with the app.
     """
 
     @asynccontextmanager
     async def lifespan(app: Starlette) -> AsyncIterator[None]:
+        refresher: asyncio.Task[None] | None = None
+        if entitlements is not None:
+            # Loaded before the first request, so the first MCP calls are not all refused. A failed load is only
+            # logged: startup goes on, and everything stays off until a refresh works.
+            await asyncio.to_thread(entitlements.refresh)
+            refresher = asyncio.create_task(entitlements.run())
         try:
             yield
         finally:
+            if refresher is not None:
+                refresher.cancel()
+                await asyncio.gather(refresher, return_exceptions=True)
             await app.state.client.aclose()
 
     async def answer(request: Request) -> Response:
@@ -326,6 +341,9 @@ def create_app(
         path = request.url.path
         # Counted on the path the tenant will see too, so '/api/./mcp' cannot skip the limit.
         is_mcp = path in MCP_PATHS or _path_as_tenant_sees_it(request.scope) in MCP_PATHS
+        if is_mcp and entitlements is not None and not entitlements.allowed(tenant.slug):
+            # Before the limiters, so a refused call uses neither bucket; the body is never read.
+            return JSONResponse({"code": "mcp_not_in_plan"}, status_code=403)
         if is_mcp and request.method in MCP_METHODS:
             # The per-client bucket goes first, so a flooding client is refused without using the tenant's bucket.
             # Its key is the TCP peer, the same address the forwarder sends as X-HC-Client-IP.

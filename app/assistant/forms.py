@@ -8,7 +8,7 @@ from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
 
 from assistant import learning
-from assistant.catalog import MODELS
+from assistant.catalog import MODELS, visible_provider_choices
 from assistant.entries import ENTRIES, ENTRY_BY_KEY
 from assistant.models import AssistantSettings, HelpExample, HelpQuestion
 
@@ -109,6 +109,11 @@ class AssistantSettingsForm(forms.ModelForm):  # type: ignore[type-arg]
             if self.instance.api_key
             else "Түлхүүр хадгалагдаагүй."
         )
+        # Only the visible providers, plus the instance's current one if it is hidden
+        # (see catalog.visible_provider_choices). The blank choice keeps the label the field already has.
+        provider_field = self.fields["provider"]
+        blank_label = next((label for value, label in provider_field.choices if value == ""), "---------")
+        provider_field.choices = [("", blank_label), *visible_provider_choices(self.instance.provider)]
         self.fields["provider"].help_text = "Хоосон бол туслах унтарна."
         self.fields["proxy_url"].required = False
         self.fields["proxy_url"].help_text = (

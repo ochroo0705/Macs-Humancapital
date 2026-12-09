@@ -2,8 +2,10 @@
 admin screen reads them. The rules come from adminpanel.mcp and hr_mcp; this module reads the request and presents
 the answer.
 
-GET /admin-mcp/tokens/form (the users a token can be issued to), POST /admin-mcp/tokens (JSON {user_id, name}: issue
-one token). The raw token appears in the issue answer once, and that answer is Cache-Control no-store. It is never
+GET /admin-mcp/plan ({"in_plan": bool}: the tenant's AI plan includes the MCP connection), GET /admin-mcp/tokens/form
+(the users a token can be issued to), POST /admin-mcp/tokens (JSON {user_id, name}: issue one token; 403 with code
+"not_in_plan" while the plan does not include the MCP connection). The raw token appears in the issue answer once, and
+that answer is Cache-Control no-store. It is never
 logged, and the token list and the call log carry only its prefix. There is no delete route: a token is revoked from
 the review list (adminpanel.review), which keeps its call log.
 
@@ -12,14 +14,17 @@ not view the MCP screens is 404 on every route. A refused issue (an invalid form
 nothing. The rights are checked by the services, never here.
 """
 
-from adminpanel.mcp import issue_mcp_token, load_token_form
+from adminpanel.mcp import check_issue_rights, ensure_can_view, issue_mcp_token, load_token_form
 from django.http import HttpRequest, HttpResponse
+from hr_mcp.plan import ai_connection_in_plan
 from ninja import Router, Schema
 from ninja.security import django_auth
 
+from api.errors import ApiError
 from api.popups import service_errors, staff_user
 
 admin_mcp_router = Router(tags=["admin-mcp"])
+NOT_IN_PLAN = "Таны багцад AI холболт багтаагүй."  # the plan does not include the MCP connection
 
 
 class McpUserChoiceOut(Schema):
@@ -30,6 +35,10 @@ class McpUserChoiceOut(Schema):
 class McpTokenFormOut(Schema):
     users: list[McpUserChoiceOut]  # the active users the token may be issued to, by username
     can_add: bool
+
+
+class McpPlanOut(Schema):
+    in_plan: bool  # the tenant's AI plan includes the MCP connection (a display gate; the gateway is the lock)
 
 
 class McpTokenIn(Schema):
@@ -55,9 +64,21 @@ def token_form(request: HttpRequest, response: HttpResponse) -> dict:  # type: i
     return form
 
 
+@admin_mcp_router.get("/plan", response=McpPlanOut, auth=django_auth)
+def token_plan(request: HttpRequest) -> dict:  # type: ignore[type-arg]
+    user = staff_user(request)
+    with service_errors():
+        ensure_can_view(user)
+    return {"in_plan": ai_connection_in_plan()}
+
+
 @admin_mcp_router.post("/tokens", response=McpIssuedOut, auth=django_auth)
 def token_issue(request: HttpRequest, response: HttpResponse, payload: McpTokenIn) -> dict:  # type: ignore[type-arg]
     user = staff_user(request)
     response["Cache-Control"] = "no-store"  # the answer carries the one-time raw token
+    with service_errors():
+        check_issue_rights(user)  # the rights first: a user who may not issue gets 404 or 403, as before
+    if not ai_connection_in_plan():
+        raise ApiError(403, [NOT_IN_PLAN], code="not_in_plan")
     with service_errors():
         return issue_mcp_token(user, payload.user_id, payload.name)

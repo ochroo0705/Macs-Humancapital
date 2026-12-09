@@ -362,3 +362,136 @@ def test_redirect_is_not_followed(monkeypatch: pytest.MonkeyPatch, status: int) 
     assert KEY not in str(info.value)
     assert len(fake.requests) == 1
     assert fake.requests[0].full_url == f"{URL}/v1/complete"
+
+
+# ---- entitlements(): GET {url}/v1/me -------------------------------------------------------------------------------
+
+
+class FakeGet:
+    """A stand-in for the get seam: returns the canned answer or raises the canned error, and records each call."""
+
+    def __init__(self, answer: tuple[int, bytes] | None = None, error: BaseException | None = None) -> None:
+        self.answer = answer
+        self.error = error
+        self.calls: list[tuple[str, dict[str, str], int]] = []
+
+    def __call__(self, url: str, headers: dict[str, str], timeout: int) -> tuple[int, bytes]:
+        self.calls.append((url, headers, timeout))
+        if self.error is not None:
+            raise self.error
+        assert self.answer is not None
+        return self.answer
+
+
+def _entitlements(get: FakeGet) -> bool:
+    return ProxyClient(URL, KEY, 9, get=get).entitlements()
+
+
+def test_entitlements_true_and_false() -> None:
+    assert _entitlements(FakeGet(answer=_reply(200, {"mcp": True}))) is True
+    assert _entitlements(FakeGet(answer=_reply(200, {"mcp": False}))) is False
+
+
+def test_entitlements_is_one_get_to_v1_me_with_bearer_and_no_body() -> None:
+    get = FakeGet(answer=_reply(200, {"mcp": True}))
+    _entitlements(get)
+    assert len(get.calls) == 1
+    url, headers, timeout = get.calls[0]
+    assert url == f"{URL}/v1/me"
+    assert headers["Authorization"] == f"Bearer {KEY}"
+    assert headers["User-Agent"] == "MACSHumanCapital-ai-client/1"
+    assert timeout == 9
+
+
+def test_entitlements_url_trailing_slash_is_not_doubled() -> None:
+    get = FakeGet(answer=_reply(200, {"mcp": True}))
+    ProxyClient(URL + "/", KEY, 9, get=get).entitlements()
+    assert get.calls[0][0] == f"{URL}/v1/me"
+
+
+@pytest.mark.parametrize(
+    ("status", "payload", "code"),
+    [
+        (401, {"code": "bad_key"}, "bad_key"),
+        (403, {"code": "tenant_disabled"}, "tenant_disabled"),
+        (500, {"code": "server_error", "message": "x"}, "server_error"),
+        (500, "<html>oops</html>", "bad_reply"),
+        (301, {"code": "moved"}, "moved"),
+    ],
+)
+def test_entitlements_non_200_is_proxy_error_with_code(status: int, payload: Any, code: str) -> None:
+    raw = payload.encode() if isinstance(payload, str) else json.dumps(payload).encode()
+    with pytest.raises(ProxyError) as info:
+        _entitlements(FakeGet(answer=(status, raw)))
+    assert info.value.code == code
+    assert info.value.status == status
+    assert not isinstance(info.value, ProxyUnavailable)
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [b"not json", b"[]", b"null", b"{}", b'{"mcp": "yes"}', b'{"mcp": 1}', b'{"mcp": null}', b'{"enabled": true}'],
+    ids=["not-json", "list", "null", "missing", "string", "int", "null-value", "other-key"],
+)
+def test_entitlements_bad_200_reply_is_bad_reply(raw: bytes) -> None:
+    with pytest.raises(ProxyError) as info:
+        _entitlements(FakeGet(answer=(200, raw)))
+    assert info.value.code == "bad_reply"
+    assert info.value.status == 200
+
+
+@pytest.mark.parametrize("error", [OSError("refused"), TimeoutError("slow"), ValueError(f"bad header {KEY}")])
+def test_entitlements_transport_error_is_unavailable_without_key(error: BaseException) -> None:
+    with pytest.raises(ProxyUnavailable) as info:
+        _entitlements(FakeGet(error=error))
+    assert KEY not in str(info.value)
+    assert KEY not in repr(info.value)
+    assert info.value.__cause__ is None
+    assert info.value.__context__ is None
+
+
+def test_entitlements_key_never_in_message_even_if_echoed() -> None:
+    raw = json.dumps({"code": "bad_key", "message": f"key {KEY} is wrong"}).encode()
+    with pytest.raises(ProxyError) as info:
+        _entitlements(FakeGet(answer=(401, raw)))
+    assert KEY not in str(info.value)
+    assert info.value.__cause__ is None
+    assert info.value.__context__ is None
+
+
+def test_entitlements_never_retries() -> None:
+    get = FakeGet(error=TimeoutError("slow"))
+    with pytest.raises(ProxyUnavailable):
+        _entitlements(get)
+    assert len(get.calls) == 1
+
+
+def test_entitlements_default_get_path_sends_get_and_returns_status(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = FakeHTTPS(200, b'{"mcp": false}')
+    _route_https(monkeypatch, fake)
+    assert ProxyClient(URL, KEY, 7).entitlements() is False
+    assert len(fake.requests) == 1
+    req = fake.requests[0]
+    assert req.get_method() == "GET"
+    assert req.full_url == f"{URL}/v1/me"
+    assert req.data is None
+    assert _header(req, "Authorization") == f"Bearer {KEY}"
+
+
+def test_entitlements_default_get_path_does_not_follow_redirect(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = FakeHTTPS(302, b"", location="https://elsewhere.example.test/steal")
+    _route_https(monkeypatch, fake)
+    with pytest.raises(ProxyError) as info:
+        ProxyClient(URL, KEY, 5).entitlements()
+    assert info.value.code == "bad_reply"
+    assert info.value.status == 302
+    assert len(fake.requests) == 1
+    assert KEY not in str(info.value)
+
+
+def test_entitlements_default_get_transport_error_is_unavailable(monkeypatch: pytest.MonkeyPatch) -> None:
+    _route_https(monkeypatch, FakeHTTPS(error=urllib.error.URLError("connection refused")))
+    with pytest.raises(ProxyUnavailable) as info:
+        ProxyClient(URL, KEY, 5).entitlements()
+    assert KEY not in str(info.value)
+    assert info.value.__cause__ is None

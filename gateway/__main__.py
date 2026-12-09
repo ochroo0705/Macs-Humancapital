@@ -19,6 +19,10 @@ MCP limits (/api/mcp only, POST, GET and DELETE). Two buckets. Both answer 429
 - GATEWAY_MCP_PER_MINUTE (default 600) limits all of one tenant's /api/mcp calls together.
 0 turns either limit off. An empty value means the default. A value that is not a whole number, or is negative,
 stops the start.
+
+MCP switch (/api/mcp, all methods). ENTITLEMENTS_URL (the AI proxy's base URL) and ENTITLEMENTS_TOKEN (the bearer
+token the proxy expects) must be set together, or neither. Both set: a tenant the proxy does not allow for MCP gets
+403 {"code": "mcp_not_in_plan"} and is never forwarded. Neither set: no enforcement. Only one set stops the start.
 """
 
 from __future__ import annotations
@@ -27,12 +31,15 @@ import ipaddress
 import logging
 import os
 from collections.abc import Mapping
+from functools import partial
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import uvicorn
 
 from gateway.app import create_app, quiet_client_loggers
+from gateway.entitlements import ENTITLEMENTS_PATH, EntitlementCache, http_fetch
 from gateway.frp_plugin import create_plugin_app
 from gateway.ratelimit import FixedWindowLimiter
 from gateway.registry import Registry
@@ -49,6 +56,8 @@ DEFAULT_MCP_PER_MINUTE = "600"
 DEFAULT_MCP_PER_IP_PER_MINUTE = "120"
 MCP_CLIENT_MAX_KEYS = 10_000
 LOOPBACK_NAMES = ("localhost",)
+# Hosts where ENTITLEMENTS_URL may be plain http (the test environment). urlsplit gives [::1] as '::1'.
+PLAIN_HTTP_HOSTS = ("localhost", "127.0.0.1", "::1")
 
 
 def _required(name: str) -> str:
@@ -149,6 +158,50 @@ def mcp_per_ip_per_minute(env: Mapping[str, str]) -> int:
     return per_minute_setting(env, "GATEWAY_MCP_PER_IP_PER_MINUTE", DEFAULT_MCP_PER_IP_PER_MINUTE)
 
 
+def _require_secure_url(url: str) -> None:
+    """ENTITLEMENTS_URL must be https. Plain http is allowed only for local test hosts (localhost, 127.0.0.1, [::1]).
+
+    The token travels in this request, so a plain-http address to anywhere else is refused. The message names the
+    variable and never the value.
+    """
+    try:
+        parts = urlsplit(url)
+        host = parts.hostname or ""
+    except ValueError:
+        host = ""
+    if host and parts.scheme == "https":
+        return
+    if host and parts.scheme == "http" and host in PLAIN_HTTP_HOSTS:
+        return
+    raise SystemExit(
+        "ENTITLEMENTS_URL must be an https:// address. http:// is allowed only for localhost, 127.0.0.1 or [::1]."
+    )
+
+
+def entitlements_from_env(env: Mapping[str, str]) -> EntitlementCache | None:
+    """The MCP switch from ENTITLEMENTS_URL (the AI proxy's base URL) and ENTITLEMENTS_TOKEN.
+
+    Both empty = None (not enforced). Both set = a cache that fetches <URL>/v1/entitlements. Exactly one set stops
+    the start, so a half-set config cannot leave MCP open. The messages name the variables, never their values.
+    No network call happens here.
+    """
+    url = env.get("ENTITLEMENTS_URL", "").strip()
+    token = env.get("ENTITLEMENTS_TOKEN", "").strip()
+    if not url and not token:
+        return None
+    if not url:
+        raise SystemExit(
+            "ENTITLEMENTS_URL is not set. Set ENTITLEMENTS_URL and ENTITLEMENTS_TOKEN together, or neither."
+        )
+    if not token:
+        raise SystemExit(
+            "ENTITLEMENTS_TOKEN is not set. Set ENTITLEMENTS_URL and ENTITLEMENTS_TOKEN together, or neither."
+        )
+    _require_secure_url(url)
+    endpoint = url.rstrip("/") + ENTITLEMENTS_PATH
+    return EntitlementCache(fetch=partial(http_fetch, endpoint, token))
+
+
 def main() -> None:
     """Read the GATEWAY_* variables and serve until stopped. GATEWAY_BASE_DOMAIN and GATEWAY_REGISTRY are required."""
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -172,6 +225,7 @@ def main() -> None:
     mcp_limiter = FixedWindowLimiter(mcp_limit) if mcp_limit > 0 else None
     client_limit = mcp_per_ip_per_minute(os.environ)
     mcp_client_limiter = FixedWindowLimiter(client_limit, max_keys=MCP_CLIENT_MAX_KEYS) if client_limit > 0 else None
+    entitlements = entitlements_from_env(os.environ)
 
     app = create_app(
         Registry(registry_path),
@@ -182,6 +236,7 @@ def main() -> None:
         base_domain,
         mcp_limiter=mcp_limiter,
         mcp_client_limiter=mcp_client_limiter,
+        entitlements=entitlements,
     )
     uvicorn.run(app, **run_kwargs)
 

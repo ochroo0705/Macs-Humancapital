@@ -23,8 +23,8 @@ class McpToken(models.Model):
     revoked_at = models.DateTimeField(null=True, blank=True, verbose_name="Цуцалсан")
 
     class Meta:
-        verbose_name = "MCP токен"
-        verbose_name_plural = "MCP токенууд"
+        verbose_name = "AI холболтын токен"
+        verbose_name_plural = "AI холболтын токенууд"
 
     def __str__(self) -> str:
         return f"{self.name} ({self.prefix}…)"
@@ -48,8 +48,8 @@ class McpCall(models.Model):
     at = models.DateTimeField(auto_now_add=True, db_index=True, verbose_name="Огноо")
 
     class Meta:
-        verbose_name = "MCP дуудлага"
-        verbose_name_plural = "MCP дуудлагын түүх"
+        verbose_name = "AI холболтын дуудлага"
+        verbose_name_plural = "AI холболтын дуудлагын түүх"
 
     def __str__(self) -> str:
         return f"{self.tool} {'ok' if self.ok else 'refused'} ({self.at:%Y-%m-%d %H:%M})"

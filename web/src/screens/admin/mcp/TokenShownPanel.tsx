@@ -10,7 +10,7 @@ export interface TokenShownPanelProps {
   onDone: () => void;
 }
 
-const TITLE = "MCP токен";
+const TITLE = "AI холболтын токен";
 const NOTE = "Энэ токен зөвхөн нэг удаа харагдана. Одоо хуулж аваарай, дараа нь дахин харуулахгүй.";
 const FALLBACK = "Хуулж чадсангүй, текстийг сонгож хуулна уу.";
 const BUTTON =

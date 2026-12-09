@@ -8,7 +8,7 @@ echoes it."""
 from typing import Any, Literal, TypedDict
 
 from accounts.models import User
-from assistant.catalog import MODELS, PROVIDER_CHOICES
+from assistant.catalog import MODELS, PROVIDER_CHOICES, visible_provider_choices
 from assistant.check import check_connection
 from assistant.forms import AssistantSettingsForm
 from assistant.models import AssistantSettings
@@ -75,7 +75,7 @@ def load_assistant_settings(user: User) -> AssistantSettingsOut:
         is_new=row is None,
         providers=[
             ProviderInfo(value=value, label=label, models=[model for model, _ in MODELS.get(value, [])])
-            for value, label in PROVIDER_CHOICES
+            for value, label in visible_provider_choices(instance.provider)
         ],
     )
 

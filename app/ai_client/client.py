@@ -19,6 +19,7 @@ from typing import Any
 
 USER_AGENT = "MACSHumanCapital-ai-client/1"
 PostFn = Callable[[str, bytes, dict[str, str], int], tuple[int, bytes]]
+GetFn = Callable[[str, dict[str, str], int], tuple[int, bytes]]
 # ValueError covers what http.client raises for a bad header (for example a CR or LF in the key) and the UnicodeError
 # of a header that cannot be encoded. Those messages can hold the header value, so only the class name is kept.
 TRANSPORT_ERRORS = (OSError, http.client.HTTPException, ValueError)
@@ -74,6 +75,17 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 def _http_post(url: str, body: bytes, headers: dict[str, str], timeout: int) -> tuple[int, bytes]:
     """One HTTPS POST. Returns (status, body) for any HTTP status; transport errors propagate to complete()."""
     req = urllib.request.Request(url, data=body, headers=headers, method="POST")  # noqa: S310 fixed https URL
+    opener = urllib.request.build_opener(_NoRedirect)
+    try:
+        with opener.open(req, timeout=timeout) as resp:
+            return int(resp.status), bytes(resp.read())
+    except urllib.error.HTTPError as exc:
+        return exc.code, bytes(exc.read())
+
+
+def _http_get(url: str, headers: dict[str, str], timeout: int) -> tuple[int, bytes]:
+    """One HTTPS GET, with the same no-redirect opener as the POST. Any HTTP status comes back as (status, body)."""
+    req = urllib.request.Request(url, headers=headers, method="GET")  # noqa: S310 fixed https URL
     opener = urllib.request.build_opener(_NoRedirect)
     try:
         with opener.open(req, timeout=timeout) as resp:
@@ -146,7 +158,14 @@ def _failure(status: int, raw: bytes, key: str) -> ProxyError:
 class ProxyClient:
     """Calls the central AI proxy with one tenant key. One attempt per call; see the module docstring."""
 
-    def __init__(self, url: str, key: str, timeout: int, post: PostFn | None = None) -> None:
+    def __init__(
+        self,
+        url: str,
+        key: str,
+        timeout: int,
+        post: PostFn | None = None,
+        get: GetFn | None = None,
+    ) -> None:
         # The messages below never repeat the URL or the key. A control character (CR, LF) in the key would make
         # http.client refuse the header and echo it in its own message, so it is refused here instead.
         key = key.strip()
@@ -159,6 +178,7 @@ class ProxyClient:
         self._key = key
         self._timeout = timeout
         self._post: PostFn = post if post is not None else _http_post
+        self._get: GetFn = get if get is not None else _http_get
 
     def complete(
         self,
@@ -195,6 +215,26 @@ class ProxyClient:
                 raise ProxyError("bad_reply", status) from None
             return reply
         raise _failure(status, raw, self._key) from None
+
+    def entitlements(self) -> bool:
+        """Whether the tenant's plan includes the MCP connection: one GET to {url}/v1/me with the tenant's key.
+        Any other answer, a bad reply or a transport failure raises (ProxyError or ProxyUnavailable); the message never
+        holds the key or the URL."""
+        headers = {"Authorization": "Bearer " + self._key, "User-Agent": USER_AGENT}
+        outcome: tuple[int, bytes] | None
+        try:
+            outcome = self._get(f"{self._url}/v1/me", headers, self._timeout)
+        except TRANSPORT_ERRORS:
+            outcome = None
+        if outcome is None:
+            raise ProxyUnavailable() from None
+        status, raw = outcome
+        if status != 200:
+            raise _failure(status, raw, self._key) from None
+        data = _load(raw)
+        if not isinstance(data, dict) or not isinstance(data.get("mcp"), bool):
+            raise ProxyError("bad_reply", status) from None
+        return bool(data["mcp"])
 
     def _send(self, body: bytes, headers: dict[str, str]) -> tuple[int, bytes] | None:
         """One attempt. None on a transport failure; the caller raises after this returns."""

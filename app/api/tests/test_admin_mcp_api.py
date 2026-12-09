@@ -40,6 +40,12 @@ def _post(client: Client, path: str, body: dict[str, Any]) -> Any:
     return client.post(path, data=json.dumps(body), content_type="application/json")
 
 
+@pytest.fixture(autouse=True)
+def _plan_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The plan check asks the AI proxy; these tests run with the plan on. The plan tests below set it themselves."""
+    monkeypatch.setattr("api.admin_mcp.ai_connection_in_plan", lambda: True)
+
+
 @pytest.fixture
 def superuser() -> User:
     return _user("mcp_api_super", superuser=True)
@@ -113,3 +119,93 @@ def test_non_superuser_with_mcp_perms_issue_404_and_no_token_written() -> None:
     assert response.status_code == 404
     assert response.json() == NOT_FOUND
     assert McpToken.objects.count() == 0
+
+
+# ---- the AI plan: GET /plan, and the issue refused when the plan does not include the MCP connection -----------------
+
+NOT_IN_PLAN = {
+    "field_errors": {},
+    "form_errors": ["Таны багцад AI холболт багтаагүй."],
+    "code": "not_in_plan",
+}
+ROUTE_PLAN = "api.admin_mcp.ai_connection_in_plan"
+
+
+def _in_plan(monkeypatch: pytest.MonkeyPatch, answer: bool) -> None:
+    monkeypatch.setattr(ROUTE_PLAN, lambda: answer)
+
+
+def test_plan_requires_login_401() -> None:
+    response = Client().get(f"{MCP}/plan")
+    assert response.status_code == 401
+    assert response.json() == NOT_LOGGED_IN
+
+
+def test_plan_non_staff_403_and_plain_staff_404(monkeypatch: pytest.MonkeyPatch) -> None:
+    _in_plan(monkeypatch, True)
+    outsider = _user("mcp_plan_outsider", superuser=True, staff=False)
+    assert _client(outsider).get(f"{MCP}/plan").json() == FORBIDDEN
+    plain_staff = _user("mcp_plan_plain")
+    response = _client(plain_staff).get(f"{MCP}/plan")
+    assert response.status_code == 404
+    assert response.json() == NOT_FOUND
+
+
+@pytest.mark.parametrize("answer", [True, False])
+def test_plan_answers_in_plan(monkeypatch: pytest.MonkeyPatch, superuser: User, answer: bool) -> None:
+    _in_plan(monkeypatch, answer)
+    response = _client(superuser).get(f"{MCP}/plan")
+    assert response.status_code == 200
+    assert response.json() == {"in_plan": answer}
+
+
+def test_issue_refused_with_not_in_plan_when_off_and_nothing_written(
+    monkeypatch: pytest.MonkeyPatch, superuser: User
+) -> None:
+    _in_plan(monkeypatch, False)
+    owner = _user("mcp_plan_owner", roles.HR)
+    response = _post(_client(superuser), f"{MCP}/tokens", {"user_id": owner.pk, "name": "Тест токен"})
+    assert response.status_code == 403
+    assert response.json() == NOT_IN_PLAN
+    assert McpToken.objects.count() == 0
+
+
+def test_issue_works_when_in_plan(monkeypatch: pytest.MonkeyPatch, superuser: User) -> None:
+    _in_plan(monkeypatch, True)
+    owner = _user("mcp_plan_owner_on", roles.HR)
+    response = _post(_client(superuser), f"{MCP}/tokens", {"user_id": owner.pk, "name": "Тест токен"})
+    assert response.status_code == 200
+    assert response.json()["ok"] is True
+    assert McpToken.objects.count() == 1
+
+
+def test_unauthorized_users_are_refused_as_before_even_when_off(monkeypatch: pytest.MonkeyPatch) -> None:
+    _in_plan(monkeypatch, False)
+    outsider = _user("mcp_plan_outsider2", superuser=True, staff=False)
+    response = _post(_client(outsider), f"{MCP}/tokens", {"user_id": outsider.pk, "name": "x"})
+    assert response.status_code == 403
+    assert response.json() == FORBIDDEN
+    plain_staff = _user("mcp_plan_plain2")
+    response = _post(_client(plain_staff), f"{MCP}/tokens", {"user_id": plain_staff.pk, "name": "x"})
+    assert response.status_code == 404
+    assert response.json() == NOT_FOUND
+    assert McpToken.objects.count() == 0
+
+
+def test_list_and_revoke_still_work_when_off(monkeypatch: pytest.MonkeyPatch, superuser: User) -> None:
+    from hr_mcp.tokens import issue_token
+
+    _in_plan(monkeypatch, False)
+    owner = _user("mcp_plan_holder", roles.HR)
+    row, _raw = issue_token(owner, "Старый токен")
+    client = _client(superuser)
+    listed = client.get("/api/v1/admin-review/mcp-tokens")
+    assert listed.status_code == 200
+    response = client.post(
+        "/api/v1/admin-review/mcp-tokens/actions",
+        data=json.dumps({"action": "revoke", "ids": [row.pk]}),
+        content_type="application/json",
+    )
+    assert response.status_code == 200
+    row.refresh_from_db()
+    assert row.revoked_at is not None

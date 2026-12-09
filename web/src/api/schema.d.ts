@@ -160,6 +160,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin-mcp/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Token Plan */
+        get: operations["api_admin_mcp_token_plan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin-mcp/tokens": {
         parameters: {
             query?: never;
@@ -7720,6 +7737,11 @@ export interface components {
             /** Token */
             token: string | null;
         };
+        /** McpPlanOut */
+        McpPlanOut: {
+            /** In Plan */
+            in_plan: boolean;
+        };
         /** McpTokenFormOut */
         McpTokenFormOut: {
             /** Can Add */
@@ -12214,6 +12236,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CompanySaveOut"];
+                };
+            };
+        };
+    };
+    api_admin_mcp_token_plan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpPlanOut"];
                 };
             };
         };

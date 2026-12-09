@@ -269,8 +269,8 @@ NEW_TILES = {
     "Туслахын сургалтын жишээ": "/admin-app/help-examples/",
     "Баталгаажуулсан асуултууд": "/admin-app/verified-queries/",
     "Хадгалсан хүснэгтүүд": "/admin-app/saved-tables/",
-    "MCP токенууд": "/admin-app/mcp-tokens/",
-    "MCP дуудлагын түүх": "/admin-app/mcp-calls/",
+    "AI холболтын токенууд": "/admin-app/mcp-tokens/",
+    "AI холболтын дуудлагын түүх": "/admin-app/mcp-calls/",
     "Туслахын тохиргоо": "/admin-app/assistant-settings/",
 }
 
@@ -286,8 +286,8 @@ def test_home_has_seven_new_tiles_for_superuser_and_none_of_mcp_for_staff(superu
         assert matches[0]["external"] is False
     plain_staff = _user("home_staff_plain")
     labels = set(_tiles(home_page(plain_staff)))
-    assert "MCP токенууд" not in labels
-    assert "MCP дуудлагын түүх" not in labels
+    assert "AI холболтын токенууд" not in labels
+    assert "AI холболтын дуудлагын түүх" not in labels
 
 
 TEMPLATES_LABEL = str(ChecklistTemplate._meta.verbose_name_plural)

@@ -47,6 +47,19 @@ def _check_view(user: User) -> None:
         raise Http404(NOT_FOUND_MESSAGE)
 
 
+def ensure_can_view(user: User) -> None:
+    """Raises 404 (Http404) unless the user may view the MCP tokens. The API uses it before answering the plan."""
+    _check_view(user)
+
+
+def check_issue_rights(user: User) -> None:
+    """Raises 404 unless the user may view the MCP tokens, and PermissionDenied unless the user may add one. The same
+    checks issue_mcp_token makes; the API calls it first so the plan check comes after the rights."""
+    _check_view(user)
+    if not can(user, McpToken, "add"):
+        raise PermissionDenied
+
+
 def load_token_form(user: User) -> TokenFormOut:
     """The choices for the issue form: the active users, ordered by username as the form's queryset orders them.
     A user without the add right gets no choices and can_add false."""
@@ -66,9 +79,7 @@ def issue_mcp_token(user: User, user_id: int, name: str) -> IssuedToken:
     """Issue one token for the user `user_id` (an active user, through the form) and answer the raw token once.
     A refused form answers its errors and issues nothing. One audit row (ADDITION) is written for the acting user,
     with the token's name as object_repr and no raw value anywhere in it."""
-    _check_view(user)
-    if not can(user, McpToken, "add"):
-        raise PermissionDenied
+    check_issue_rights(user)
     form = McpTokenAddForm(data={"user": str(user_id), "name": name})
     if not form.is_valid():
         return IssuedToken(

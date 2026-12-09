@@ -316,6 +316,7 @@ ROUTE_RIGHTS: dict[tuple[str, str], str] = {
     ("POST", "/api/v1/admin-assistant/settings/test"): STAFF,
     ("GET", "/api/v1/admin-assistant/examples/form"): STAFF,
     ("POST", "/api/v1/admin-assistant/examples/save"): STAFF,
+    ("GET", "/api/v1/admin-mcp/plan"): STAFF,  # admin_mcp.py staff_user, then the token view right
     ("GET", "/api/v1/admin-mcp/tokens/form"): STAFF,  # admin_mcp.py staff_user
     ("POST", "/api/v1/admin-mcp/tokens"): STAFF,
     ("GET", "/api/v1/admin-roles"): STAFF,  # admin_roles.py staff_user

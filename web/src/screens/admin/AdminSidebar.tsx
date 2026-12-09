@@ -10,40 +10,15 @@ import { AppLink } from "../../lib/AppLink";
 
 const HOME_URL = "/admin-app/";
 // 44 px rows on touch, 36 px with a pointer wide enough for the column (lg). The outline is drawn inside the row, so the
-// scrolling column never clips it.
+// scrolling column never clips it. Rows carry no counts (counts belong to the list pages). Colours are the shared
+// scales, which the dark theme remaps, so no dark: classes are needed.
 const LINK_BASE =
-  "flex min-h-11 items-center justify-between gap-2 rounded-lg px-3 text-sm focus-visible:outline-offset-[-2px] lg:min-h-9";
+  "flex min-h-11 items-center justify-between gap-2 rounded-lg px-3 py-1.5 text-sm leading-snug transition-colors duration-150 focus-visible:outline-offset-[-2px] lg:min-h-9";
 const LINK_OFF = `${LINK_BASE} text-slate-700 hover:bg-slate-100`;
-const LINK_ON = `${LINK_BASE} bg-violet-50 font-semibold text-violet-700 shadow-[inset_3px_0_0_currentColor]`;
-// A small line icon per group so the groups can be told apart at a glance; an unknown group gets the dot.
-const ICONS: Record<string, string> = {
-  "Хэрэглэгч ба эрх": "M10 9a3 3 0 100-6 3 3 0 000 6zM4 17a6 6 0 0112 0",
-  Тохиргоо: "M4 6h12M4 10h12M4 14h12M7 4v4M13 8v4M9 12v4",
-  "Туслах ба MCP": "M4 5h12v8H9l-4 3v-3H4z",
-  Загвар: "M5 3h7l3 3v11H5zM12 3v3h3",
-  Бүтэц: "M10 3v4M5 13v-3h10v3M5 13v3M15 13v3M10 7v3",
-  "Ажилтны өгөгдөл": "M3 5h14v10H3zM3 9h14M8 9v6",
-};
-const DEFAULT_ICON = "M10 10m-1 0a1 1 0 102 0 1 1 0 10-2 0";
-
-function GroupIcon({ label }: { label: string }): ReactNode {
-  return (
-    <svg
-      viewBox="0 0 20 20"
-      width="16"
-      height="16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.6}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      className="shrink-0"
-    >
-      <path d={ICONS[label] ?? DEFAULT_ICON} />
-    </svg>
-  );
-}
+const LINK_ON = `${LINK_BASE} bg-violet-50 font-medium text-violet-700 shadow-[inset_2px_0_0_currentColor]`;
+// Group headings: sentence case, no icon, no line above. Groups are separated by space (mt-6), not by borders.
+const GROUP_GAP = "mt-6";
+const HEADING = "px-3 text-xs font-medium text-slate-500";
 
 const DJANGO_NOTE = "Django админ дээр нээгдэнэ";
 
@@ -95,7 +70,7 @@ export function AdminSidebar({ groups, idPrefix, collapsible = false }: SidebarP
   }, [pathname]);
 
   return (
-    <nav ref={root} aria-label="Админ хэсгийн цэс" className="space-y-1">
+    <nav ref={root} aria-label="Админ хэсгийн цэс">
       <AppLink to={HOME_URL} className={onHome ? LINK_ON : LINK_OFF} aria-current={onHome ? "page" : undefined}>
         <span>Нүүр</span>
       </AppLink>
@@ -105,7 +80,7 @@ export function AdminSidebar({ groups, idPrefix, collapsible = false }: SidebarP
         const listId = `${headingId}-list`;
         const isOpen = !collapsible || open.has(group.label);
         return (
-          <div key={group.label} className="mt-4 border-t border-slate-100 pt-3">
+          <div key={group.label} className={GROUP_GAP}>
             {collapsible ? (
               <button
                 type="button"
@@ -113,19 +88,16 @@ export function AdminSidebar({ groups, idPrefix, collapsible = false }: SidebarP
                 aria-expanded={isOpen}
                 aria-controls={listId}
                 onClick={() => toggle(group.label)}
-                className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 hover:bg-slate-100 focus-visible:outline-offset-[-2px]"
+                className={`flex min-h-11 w-full items-center justify-between gap-2 mb-1 rounded-lg text-left ${HEADING} transition-colors duration-150 hover:bg-slate-100 focus-visible:outline-offset-[-2px]`}
               >
-                <span className="flex items-center gap-2">
-                  <GroupIcon label={group.label} />
-                  {group.label}
-                </span>
+                <span>{group.label}</span>
                 <svg
                   viewBox="0 0 20 20"
                   width="14"
                   height="14"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth={1.8}
+                  strokeWidth={1.6}
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   aria-hidden="true"
@@ -135,11 +107,7 @@ export function AdminSidebar({ groups, idPrefix, collapsible = false }: SidebarP
                 </svg>
               </button>
             ) : (
-              <p
-                id={headingId}
-                className="flex items-center gap-2 px-3 pb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500"
-              >
-                <GroupIcon label={group.label} />
+              <p id={headingId} className={`${HEADING} pb-1`}>
                 {group.label}
               </p>
             )}
@@ -163,11 +131,6 @@ export function AdminSidebar({ groups, idPrefix, collapsible = false }: SidebarP
                           </>
                         ) : null}
                       </span>
-                      {tile.count !== null ? (
-                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs tabular-nums text-slate-500">
-                          {tile.count}
-                        </span>
-                      ) : null}
                     </>
                   );
                   if (tile.external) {

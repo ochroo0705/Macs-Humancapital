@@ -39,12 +39,34 @@ describe("isCurrent", () => {
 });
 
 describe("AdminSidebar", () => {
-  it("lists every group as a labelled section with its screens and counts", () => {
+  it("lists every group as a labelled section with its screens", () => {
     renderAt("/admin-app/");
     expect(screen.getByRole("navigation", { name: "Админ хэсгийн цэс" })).toBeTruthy();
     expect(screen.getByRole("list", { name: "Хэрэглэгч ба эрх" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: /Хэрэглэгчид\s*42/ }).getAttribute("href")).toBe("/admin-app/users/");
-    expect(screen.getByRole("link", { name: /Эрхийн бүлгүүд\s*5/ })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Хэрэглэгчид" }).getAttribute("href")).toBe("/admin-app/users/");
+    expect(screen.getByRole("link", { name: "Эрхийн бүлгүүд" })).toBeTruthy();
+  });
+
+  it("renders no count number even when a tile carries one (counts belong to the list pages)", () => {
+    renderAt("/admin-app/");
+    // GROUPS has count 42 and 5; no label has a digit, so any digit in the menu is a count.
+    const nav = screen.getByRole("navigation", { name: "Админ хэсгийн цэс" });
+    expect(nav.textContent).not.toMatch(/\d/);
+    expect(screen.queryByText("42")).toBeNull();
+    expect(screen.queryByText("5")).toBeNull();
+  });
+
+  it("draws group headings in sentence case with no icon, separated by space and not by a line", () => {
+    renderAt("/admin-app/");
+    const heading = screen.getByText("Хэрэглэгч ба эрх");
+    expect(heading.className).not.toMatch(/\buppercase\b/);
+    expect(heading.className).not.toMatch(/\btracking-wide\b/);
+    expect(heading.className).toMatch(/\btext-xs\b/);
+    expect(heading.className).toMatch(/\bpb-1\b/);
+    expect(heading.querySelector("svg")).toBeNull();
+    const group = heading.parentElement as HTMLElement;
+    expect(group.className).toMatch(/\bmt-6\b/);
+    expect(group.className).not.toMatch(/\bborder-t\b/);
   });
 
   it("marks the home link current on the home address only", () => {
@@ -98,5 +120,14 @@ describe("AdminSidebar collapsible (phone)", () => {
     fireEvent.click(other);
     expect(other.getAttribute("aria-expanded")).toBe("true");
     expect(screen.getByRole("link", { name: /Ажилтнууд/ })).toBeTruthy();
+  });
+
+  it("the group heading button is sentence case with no icon, only the chevron", () => {
+    renderCollapsible("/admin-app/users/");
+    const button = screen.getByRole("button", { name: "Ажилтны өгөгдөл" });
+    expect(button.className).not.toMatch(/\buppercase\b/);
+    expect(button.className).not.toMatch(/\btracking-wide\b/);
+    expect(button.querySelectorAll("svg")).toHaveLength(1);
+    expect(button.getAttribute("aria-controls")).toBe("p-1-list");
   });
 });

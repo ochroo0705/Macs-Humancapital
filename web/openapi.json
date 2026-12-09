@@ -8514,6 +8514,19 @@
         "title": "McpIssuedOut",
         "type": "object"
       },
+      "McpPlanOut": {
+        "properties": {
+          "in_plan": {
+            "title": "In Plan",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "in_plan"
+        ],
+        "title": "McpPlanOut",
+        "type": "object"
+      },
       "McpTokenFormOut": {
         "properties": {
           "can_add": {
@@ -20991,6 +21004,33 @@
         "summary": "Company Save",
         "tags": [
           "admin-company"
+        ]
+      }
+    },
+    "/api/v1/admin-mcp/plan": {
+      "get": {
+        "operationId": "api_admin_mcp_token_plan",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpPlanOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Token Plan",
+        "tags": [
+          "admin-mcp"
         ]
       }
     },

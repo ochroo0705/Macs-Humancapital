@@ -50,9 +50,53 @@ def actor() -> User:
 
 
 def _values(**changes: str) -> dict[str, str]:
-    values = {"provider": "claude", "api_key": "", "model": "claude-haiku-5-5", "timeout": "15"}
+    """A valid save for the visible provider (proxy). The other providers are hidden from the page, so a fresh row
+    can no longer be saved with them; a row already set to one keeps it (see test_visible_providers.py)."""
+    values = {
+        "provider": "proxy",
+        "proxy_url": "https://ai.example.mn",
+        "api_key": "",
+        "model": "hc-default",
+        "timeout": "15",
+    }
     values.update(changes)
     return values
+
+
+def test_providers_list_offers_only_proxy_for_a_fresh_row(actor: User, settings: Any) -> None:
+    settings.ASSISTANT_PROVIDER = ""
+
+    out = load_assistant_settings(actor)
+
+    assert [provider["value"] for provider in out["providers"]] == ["proxy"]
+    assert out["providers"][0]["models"] == ["hc-default"]
+
+
+def test_providers_list_offers_only_proxy_for_a_proxy_row(actor: User) -> None:
+    AssistantSettings.objects.create(pk=1, provider="proxy", api_key=SECRET, model="hc-default", timeout=15)
+
+    out = load_assistant_settings(actor)
+
+    assert [provider["value"] for provider in out["providers"]] == ["proxy"]
+
+
+def test_providers_list_keeps_a_hidden_provider_the_row_already_uses(actor: User) -> None:
+    AssistantSettings.objects.create(pk=1, provider="claude", api_key=SECRET, model="claude-haiku-5-5", timeout=15)
+
+    out = load_assistant_settings(actor)
+
+    assert [provider["value"] for provider in out["providers"]] == ["claude", "proxy"]
+    claude = next(provider for provider in out["providers"] if provider["value"] == "claude")
+    assert "claude-haiku-5-5" in claude["models"]
+
+
+def test_providers_list_keeps_a_hidden_env_provider_for_a_fresh_row(actor: User, settings: Any) -> None:
+    settings.ASSISTANT_PROVIDER = "claude"
+    settings.ASSISTANT_API_KEY = ENV_KEY
+
+    out = load_assistant_settings(actor)
+
+    assert [provider["value"] for provider in out["providers"]] == ["claude", "proxy"]
 
 
 def test_no_row_loads_env_values_and_writes_nothing(actor: User, settings: Any) -> None:
