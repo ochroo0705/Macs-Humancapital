@@ -52,3 +52,6 @@ hc_tenant/
 
 # test environment (scripts/testenv.py): tokens, certificate, tenant env files
 testenv_data/
+
+# Claude Code worktrees (each holds its own checkout of a branch)
+.claude/worktrees/
