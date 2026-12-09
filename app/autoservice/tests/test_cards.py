@@ -30,3 +30,11 @@ def test_card_types_follow_the_dcode() -> None:
     # GET_BONUSINFO: -1 bonus collecting, -2 stepped; -3/-4 keep a bonus balance too.
     assert cards.TYPES[-1] == "Бонус цуглуулах карт"
     assert set(cards.TYPES) == {-1, -2, -3, -4}
+
+
+def test_card_type_labels_agree_with_the_discount_window() -> None:
+    # The F9 window's codes (DiscountEnter.pas): -3 the voucher it leaves out, -4 the money-amount card.
+    from autoservice import card_discount as cd
+
+    assert cards.TYPES[cd.VOUCHER] == "Ваучер карт"
+    assert cards.TYPES[cd.MONEY] == "Мөнгөн дүнгээр хөнгөлөх карт"

@@ -12,6 +12,7 @@ from autoservice import (
     views_quotes,
     views_repairs,
     views_settings,
+    views_teller,
     views_vehicles,
 )
 
@@ -47,8 +48,10 @@ urlpatterns = [
     path("quotes", views_quotes.quote_list, name="quotes"),
     path("quotes/<int:pk>", views_quotes.quote_detail, name="quote"),
     *_shop("repairs", repairs.AGGREGATE, "repairs"),
+    path("repairs/<int:pk>/promotions", views_repairs.repair_promotions, name="repairs-promotions"),
     *_shop("body-repairs", repairs.BODY, "body-repairs"),
     path("payment-methods", views_repairs.payment_methods, name="payment-methods"),
+    path("price-lists", views_repairs.price_lists, name="price-lists"),
     path("discount-cards", views_cards.card_list, name="discount-cards"),
     path("vehicles", views_vehicles.vehicle_list, name="vehicles"),
     path("vehicles/hur", views_vehicles.vehicle_hur, name="vehicle-hur"),
@@ -80,4 +83,6 @@ urlpatterns = [
     path("diag/reports", views_diagnosis.report_list, name="diag-reports"),
     path("diag/reports/<int:pk>", views_diagnosis.report_item, name="diag-report"),
     path("diag/reports/<int:pk>/finish", views_diagnosis.report_finish, name="diag-report-finish"),
+    path("teller/codes", views_teller.code_list, name="teller-codes"),
+    path("teller/codes/<str:user_name>", views_teller.code_item, name="teller-code"),
 ]

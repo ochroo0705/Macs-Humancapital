@@ -27,8 +27,8 @@ def test_sysdba_gets_the_fixed_set_whatever_its_row_says() -> None:
 def test_sysdba_can_do_everything() -> None:
     p = rights.permissions(rights.effective("SYSDBA", ""))
     assert p["use_app"] and p["pay"] and p["undo"] and p["admin"] and p["teller"]
-    assert p["aggregate"] == {"view": True, "edit_any": True, "edit_own": False}
-    assert p["body"] == {"view": True, "edit_any": True, "edit_own": False}
+    assert p["aggregate"] == {"view": True, "edit_any": True, "edit_own": False, "garage": True}
+    assert p["body"] == {"view": True, "edit_any": True, "edit_own": False, "garage": True}
     assert rights.can_edit_card("gn1n2tmall", AGG, "OTHER", "SYSDBA")
 
 

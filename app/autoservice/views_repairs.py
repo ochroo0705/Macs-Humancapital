@@ -15,14 +15,15 @@ GET       payment-methods               the payment methods of the user (pay_acc
 """
 
 import json
+from datetime import datetime
 from typing import Any
 
-from django.db import DatabaseError, transaction
+from django.db import DatabaseError, connection, transaction
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from autoservice import acts, card_discount, pay_accounts, repairs, rights, tokens
+from autoservice import acts, card_discount, card_prices, pay_accounts, repairs, rights, tokens
 from autoservice.quotes import QuoteError
 from autoservice.registry import DEFAULT_LIMIT, MAX_LIMIT
 from autoservice.views import _int, allowed, enforced, error, forbidden, ok, rights_of, token_required
@@ -113,6 +114,14 @@ def _save(request: HttpRequest, pk: int | None, kind: int) -> HttpResponse:
 
     def action() -> HttpResponse:
         data = repairs.parse(body, kind)
+        if enforced():
+            stored = None if pk is None else repairs.load(pk, kind)
+            if pk is not None and stored is None:
+                return error(404, NOT_FOUND)
+            default_expense = repairs.default_expense_account(kind) if pk is None and data["internal"] else ""
+            refusal = repairs.header_refusal(data, stored, rights.permissions(rights_of(request)), default_expense)
+            if refusal:
+                return error(403, refusal)
         if pk is None:
             return _full(repairs.create(data, _user(request)), 201, kind)
         return _full(pk, 200, kind) if repairs.replace(pk, data, _user(request)) else error(404, NOT_FOUND)
@@ -214,6 +223,18 @@ def repair_undo(request: HttpRequest, pk: int, kind: int = repairs.AGGREGATE) ->
 @csrf_exempt
 @require_POST
 @token_required
+def repair_promotions(request: HttpRequest, pk: int) -> HttpResponse:
+    """«Урамшуулал»: recount the aggregate card's promotional works (promo_works); its work lines change, so the
+    card's edit right is needed (qryServJobsBeforeInsert / BeforeEdit). Body cards have no such button."""
+    kind = repairs.AGGREGATE
+    if not (_may_view(request, kind) and _may_edit(request, pk, kind)):
+        return forbidden()
+    return _run(lambda: _full(pk, 200, kind) if repairs.refresh_promotions(pk) else error(404, NOT_FOUND))
+
+
+@csrf_exempt
+@require_POST
+@token_required
 def repair_pay(request: HttpRequest, pk: int, kind: int = repairs.AGGREGATE) -> HttpResponse:
     if not (_may_view(request, kind) and _may_edit(request, pk, kind, pay=True)):
         return forbidden()
@@ -266,6 +287,24 @@ def payment_methods(request: HttpRequest) -> JsonResponse:
         return ok({"results": repairs.pay_methods(_user(request))})
     except pay_accounts.AccountError as e:
         return ok({"results": [], "problem": str(e)})
+
+
+@require_GET
+@token_required
+def price_lists(request: HttpRequest) -> HttpResponse:
+    """The customer's price lists a card dated `date` (default today) may use: the card's «Зарах үнэ» choice
+    (card_prices.price_lists). `auto` is the one the desktop picks by itself, when there is only one."""
+    if not (_may_view(request, repairs.AGGREGATE) or _may_view(request, repairs.BODY)):
+        return forbidden()
+    customer = _int(request.GET.get("customer_id"), 0, 0, 2_000_000_000)
+    raw = request.GET.get("date", "").strip()
+    try:
+        when = repairs._when(raw) if raw else datetime.now()
+    except QuoteError as e:
+        return error(400, str(e))
+    with connection.cursor() as c:
+        lists = card_prices.price_lists(c, customer or None, when)
+    return ok({"results": lists, "auto": card_prices.auto_list(lists)})
 
 
 # ---- the vehicle handover act of a card (Машин хүлээлцэх акт), see acts.py ----

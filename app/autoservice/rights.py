@@ -81,12 +81,16 @@ def permissions(rights: str) -> dict[str, Any]:
             "view": can(ALL, GENERAL, BOSS, AGGREG, AGGREG_ACNT),
             "edit_any": can(AGGREG_ACNT),
             "edit_own": can(AGGREG),
+            # The header discount and the garage days / price (order_aggreg.pas:1105, 1113-1114).
+            "garage": can(ALL, AGGREG_ACNT),
         },
         "body": {
             # mnKuzovCards (car_main.pas:1662) and order_kuzov.pas:1000
             "view": can(ALL, GENERAL, BOSS, KUZOV, KUZOV_ACNT),
             "edit_any": can(KUZOV_ACNT, AGGREG_ACNT),
             "edit_own": can(KUZOV, AGGREG),
+            # The body unit checks its own accountant here (order_kuzov.pas:1054-1057).
+            "garage": can(ALL, KUZOV_ACNT),
         },
         # The payment window itself (FinTrns_Srv.pas:174); the card's edit right is needed too (order_aggreg.pas:1624).
         "pay": can(GENERAL, AGGREG_ACNT, KUZOV_ACNT, BOSS, ALL),
@@ -96,10 +100,13 @@ def permissions(rights: str) -> dict[str, Any]:
         "undo": can(ALL),
         # The card's discount field (order_aggreg.pas:1105).
         "card_discount": can(ALL, AGGREG_ACNT),
-        # The internal-expense account of a card (order_aggreg.pas:1312).
+        # The internal-expense account of a card: read-only without g / n1, on body cards too (order_aggreg.pas:1311,
+        # order_kuzov.pas:1237). The card's "settle later" box takes no right (order_aggreg.pas:1302 runs after 1115).
         "expense_account": can(GENERAL, AGGREG_ACNT),
         # Teller module menu (car_main.pas:1683).
         "teller": can(ALL, BOSS, TELLER_MGR, TELLER),
+        # Teller codes (Teller_cod.pas): opened with g / tm / j / all (:53-58), changed by tm only (:65).
+        "teller_codes": {"view": can(GENERAL, TELLER_MGR, BOSS, ALL), "edit": can(TELLER_MGR)},
         # User rights, password and configuration buttons (car_main.pas:1639-1641).
         "admin": can(ALL),
         # Price quotes (EditPriceVote.pas): opened with 525-531, lines changed with 1256-1408.

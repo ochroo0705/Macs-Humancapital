@@ -71,7 +71,7 @@ def test_me_reports_the_service_rights_of_the_token(fake_login: None) -> None:
     token = _post(Client(), {"username": "dashnyam", "password": "123"}).json()["accessToken"]
     data = Client().get("/api/autoservice/me", HTTP_AUTHORIZATION=f"Bearer {token}").json()
     assert data["rights_serv"] == "ain1"
-    assert data["permissions"]["aggregate"] == {"view": True, "edit_any": True, "edit_own": True}
+    assert data["permissions"]["aggregate"] == {"view": True, "edit_any": True, "edit_own": True, "garage": True}
     assert data["permissions"]["undo"] is False
     assert data["lines"] == {"parts": True, "price": True, "discount": False}
 

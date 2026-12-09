@@ -12,12 +12,13 @@ from django.db import connection
 
 from autoservice.views import clean
 
-# The -3 / -4 order follows the desktop menu (Мөнгөн дүнгээр, Ваучер); the data only says both keep a bonus balance.
+# DIS_CARD.DCODE as the desktop's discount-card window reads it (card_discount.py): -3 is the voucher, which
+# qryGetDiscard leaves out (DCODE <> -3), and -4 the money-amount card FindDiscard / Get_DiscountCard look up.
 TYPES = {
     -1: "Бонус цуглуулах карт",
     -2: "Шатлалаар өсөж буурах хөнгөлөх карт",
-    -3: "Мөнгөн дүнгээр хөнгөлөх карт",
-    -4: "Ваучер карт",
+    -3: "Ваучер карт",
+    -4: "Мөнгөн дүнгээр хөнгөлөх карт",
 }
 
 COLUMNS = (
