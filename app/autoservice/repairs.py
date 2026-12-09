@@ -17,7 +17,7 @@ from typing import Any
 from django.conf import settings
 from django.db import DatabaseError, connection
 
-from autoservice import line_checks, pay_accounts, pricing
+from autoservice import card_prices, line_checks, pay_accounts, pricing, promo_works
 from autoservice.quotes import (
     QuoteError,
     _clean_lines,
@@ -83,6 +83,7 @@ HEADER_COLUMNS = (
     ("garage_day", "s.GARAGE_DAY"),
     ("garage_price", "s.GARAGE_PRICE"),
     ("quote_id", "s.PRICEVOTE_IDENT"),
+    ("price_list_id", "s.PRICE_LIST_IDENT"),  # "Зарах үнэ": the customer's price list (card_prices)
     ("user", "s.REG_USER"),
     ("appraiser", "s.ESTIMATED_PERSON"),  # body sheets: who valued the damage, and when
     ("appraisal_date", "s.ESTIMATED_DATE"),
@@ -575,6 +576,9 @@ def parse(body: dict[str, Any], kind: int = AGGREGATE) -> dict[str, Any]:
         "card_no": str(body.get("card_no") or "").strip(),
         "garage": garage,
         "quote_id": _optional_id(body.get("quote_id"), "Үнийн санал"),
+        # Named in the request, or settled by card_prices.resolve_list as the desktop does.
+        "price_list_explicit": "price_list_id" in body,
+        "price_list_id": _optional_id(body.get("price_list_id"), "Үнийн жагсаалт"),
         "works": works,
         "parts": parts,
         "kind": kind,
@@ -646,6 +650,8 @@ def _header_values(c: Any, data: dict[str, Any], user: str) -> dict[str, Any]:
         "VAT_PERCENT": pricing.VAT_RATE if data["vat_on"] else 0.0,
         "BRANCH_IDENT": data["branch_id"],
         "PRICEVOTE_IDENT": data["quote_id"],
+        "PRICE_LIST_IDENT": data["price_list_id"],
+        "USECUST_PRICE": 1 if data["price_list_id"] else 0,
         "ESTIMATED_PERSON": data["appraiser"] or None,
         "ESTIMATED_DATE": data["appraisal_date"],
     }
@@ -749,14 +755,18 @@ def _write_lines(c: Any, pk: int, data: dict[str, Any]) -> None:
             }
             _insert(c, "SERVJOBS", values)
 
-    updates, gone = plan_lines(_ids(c, "SERV_TRANS", "TRANS_ID", pk), [p["line_id"] for p in data["parts"]])
+    stored_parts = _part_keys(c, pk)
+    updates, gone = plan_lines(list(stored_parts), [p["line_id"] for p in data["parts"]])
     for trans_id in gone:  # SERV_TRANS_BD0 marks its TRANSAC rows deleted ('D'), as the desktop's delete does
         c.execute("DELETE FROM SERV_TRANS WHERE TRANS_ID = %s", [trans_id])
+    posted: list[int] = []  # part lines the desktop would post: new ones and changed ones
     for i, line in enumerate(data["parts"]):
         values = _trans_values(c, line, pricing.line_to_db(line, data["vat_on"]))
         if i in updates:
             if line["date"]:
                 values["TRANSDATE"] = line["date"]  # otherwise the line keeps its date
+            if part_key(values) != stored_parts[updates[i]]:
+                posted.append(updates[i])
             _update(c, "SERV_TRANS", "TRANS_ID", updates[i], values)
         else:
             values |= {
@@ -769,12 +779,39 @@ def _write_lines(c: Any, pk: int, data: dict[str, Any]) -> None:
                 "BAL_QTY": 0.0,
                 "CITYTAX": 0.0,
             }
+            if line.get("price_list_id"):  # priced from the customer's list (card_prices.apply)
+                values["DETAILORDER_IDENT"] = line["price_list_id"]
             _insert(c, "SERV_TRANS", values)
+            posted.append(values["TRANS_ID"])
 
     if body:
         _write_shares(c, pk, data["shares"])
     else:
+        # Promotional works, before the mechanics' rows are rebuilt (RefreshItemBonusesLink ends with
+        # UpdateCurrentEmpWork). A deleted part refreshes them all (qryServTransAfterDelete).
+        if gone:
+            promo_works.refresh(c, pk)
+        elif posted:
+            promo_works.after_post(c, pk, posted)
         _write_emp_works(c, pk, data["date_in"])
+
+
+PART_KEY = ("ITEM_IDENT", "QUANTITY", "PRICE_NT", "DISCOUNT", "CARD_PERCENT", "PROC_N")
+
+
+def part_key(values: dict[str, Any] | tuple[Any, ...]) -> tuple[Any, ...]:
+    """What makes a part line changed for the promotions: its item, quantity, price and percents."""
+    raw = [values[k] for k in PART_KEY] if isinstance(values, dict) else list(values)
+    return (int(raw[0]), *(round(float(v or 0), 4) for v in raw[1:]))
+
+
+def _part_keys(c: Any, pk: int) -> dict[int, tuple[Any, ...]]:
+    """The card's part lines as stored, by TRANS_ID (in id order), keyed as part_key."""
+    c.execute(
+        f"SELECT TRANS_ID, {', '.join(PART_KEY)} FROM SERV_TRANS WHERE SERVCARD_IDENT = %s ORDER BY TRANS_ID",  # noqa: S608
+        [pk],
+    )
+    return {int(r[0]): part_key(tuple(r[1:])) for r in c.fetchall()}
 
 
 def emp_work_rows(groups: list[tuple[Any, ...]]) -> dict[tuple[int, int], dict[str, float]]:
@@ -886,6 +923,42 @@ def _status(c: Any, pk: int, kind: int = AGGREGATE) -> int | None:
     return None if row is None else int(row[0])
 
 
+GARAGE_RIGHT = "Гараашийн хоног, үнийг өөрчлөх эрх танд байхгүй байна."
+EXPENSE_RIGHT = "Дотоод зардлын дансыг өөрчлөх эрх танд байхгүй байна."
+
+
+def default_expense_account(kind: int) -> str:
+    """INFO.<SHOP>_EXPACC: the account the desktop puts on a new internal-expense card (order_aggreg.pas:1736,
+    order_kuzov.pas:1648)."""
+    prefix = "KUZOV" if kind == BODY else "AGGREG"
+    with connection.cursor() as c:
+        c.execute(f"SELECT {prefix}_EXPACC FROM INFO")  # noqa: S608 - constant column name
+        row = c.fetchone()
+    return (_text(row[0]) or "").strip() if row else ""
+
+
+def header_refusal(
+    data: dict[str, Any], stored: dict[str, Any] | None, perms: dict[str, Any], default_expense: str
+) -> str | None:
+    """Why this user may not save these header values, or None. The desktop disables the controls a user has no
+    right to, so they keep what the card holds (a new card: what the desktop puts there); a request that changes
+    them is refused. An internal card sent without its account gets the one it would keep.
+
+    `stored` is the card as it is (repairs.load), None for a new card; `perms` is rights.permissions(...).
+    """
+    shop = "body" if data["kind"] == BODY else "aggregate"
+    garage_was = float(stored["garage"]) if stored and stored["garage_on"] else 0.0
+    if not perms[shop]["garage"] and float(data["garage"]) != garage_was:
+        return GARAGE_RIGHT
+    if data["internal"] and not perms["expense_account"]:
+        account_was = (stored.get("expense_acct") or "").strip() if stored else default_expense
+        if not data["expense_acct"]:
+            data["expense_acct"] = account_was
+        if data["expense_acct"] != account_was:
+            return EXPENSE_RIGHT
+    return None
+
+
 def _claim_doc_no(c: Any, kind: int) -> str:
     """The number the desktop program would give the next card: the shop's segment + INFO.<SHOP>_LASTNUMBER + 1
     (225218 = "22" + 5218). Nothing in the database bumps LASTNUMBER, the desktop client does, so we do it too
@@ -904,10 +977,41 @@ def _claim_doc_no(c: Any, kind: int) -> str:
     return cut(f"{segment}{number}", "doc_no")
 
 
+def _settle_prices(c: Any, pk: int | None, data: dict[str, Any]) -> None:
+    """The card's price list (card_prices.resolve_list), then the starting prices of its new lines
+    (card_prices.apply). Call before the line checks, which accept those prices."""
+    stored = stored_customer = None
+    has_lines = False
+    if pk is not None:
+        c.execute("SELECT PRICE_LIST_IDENT, REQCUST_IDENT FROM SERVCARDS WHERE SERVCARD_ID = %s", [pk])
+        stored, stored_customer = c.fetchone() or (None, None)
+        c.execute(
+            "SELECT (SELECT COUNT(*) FROM SERVJOBS WHERE SERVCARD_IDENT = %s) + "
+            "(SELECT COUNT(*) FROM SERV_TRANS WHERE SERVCARD_IDENT = %s) FROM RDB$DATABASE",
+            [pk, pk],
+        )
+        has_lines = int(c.fetchone()[0] or 0) > 0
+    lists = card_prices.price_lists(c, data["customer_id"], data["date_in"])
+    try:
+        data["price_list_id"] = card_prices.resolve_list(
+            lists,
+            data["price_list_id"],
+            data["price_list_explicit"],
+            stored,
+            data["customer_id"] != stored_customer,
+            has_lines,
+            pk is None,
+        )
+    except ValueError as e:
+        raise RepairError(str(e)) from None
+    card_prices.apply(c, data, datetime.now().replace(microsecond=0))
+
+
 def create(data: dict[str, Any], user: str) -> int:
     """Insert a not-started card with its lines (call inside a transaction), numbered like the desktop program."""
     with connection.cursor() as c:
         _check_card_no(c, None, data["card_no"])
+        _settle_prices(c, None, data)
         stock = line_checks.check_card(c, None, data, user)
         doc_no = _claim_doc_no(c, data["kind"])
         pk = _next_id(c, "GEN_SERVCARDS_ID")
@@ -943,6 +1047,7 @@ def replace(pk: int, data: dict[str, Any], user: str) -> bool:
         if status == FINISHED:
             raise RepairLocked(DB_MESSAGES["SERVCARD_CANNOTEDIT"])
         _check_card_no(c, pk, data["card_no"])
+        _settle_prices(c, pk, data)
         stock = line_checks.check_card(c, pk, data, user)  # against the lines as they are now, before the change
         header = _header_values(c, data, user)
         sets = ", ".join(f"{col} = %s" for col in header)
@@ -1021,6 +1126,22 @@ def undo_refusal(status: int, checked: int | None, posapi_success: str | None, b
     if (posapi_success or "").strip().lower() == "yes" or (bill_id or "").strip():
         return EBARIMT_ISSUED
     return None
+
+
+def refresh_promotions(pk: int) -> bool:
+    """The aggregate card's «Урамшуулал» button (btnRefreshBonusesClick, order_aggreg.pas:3597): recount its
+    promotional works from its stock rows (promo_works.refresh), then the mechanics' rows. False when there is no
+    such card; refused once it is finished, when the desktop's work grid no longer edits."""
+    with connection.cursor() as c:
+        status = _status(c, pk, AGGREGATE)
+        if status is None:
+            return False
+        if status == FINISHED:
+            raise RepairLocked(DB_MESSAGES["SERVCARD_CANNOTEDIT"])
+        promo_works.refresh(c, pk)
+        c.execute("SELECT ENTRY_DATE FROM SERVCARDS WHERE SERVCARD_ID = %s", [pk])
+        _write_emp_works(c, pk, c.fetchone()[0])
+    return True
 
 
 def undo(pk: int, kind: int = AGGREGATE) -> bool:

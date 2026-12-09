@@ -13,7 +13,8 @@ Source: the desktop program (github infosystems-mn/autoservice, Source_XData/Sou
   (order_aggreg.pas:3566, 4594-4632) while no discount card is attached.
   Without the right a line keeps the price and discount the program puts there itself: the work's price (or its
   people-time cost, order_aggreg.pas:4666), the item's price and discount (GET_ITEMPRICE, order_aggreg.pas:3332,
-  3401), what a pulled quote says (order_aggreg.pas:2729-2761), or what the line already had on the card.
+  3401), what a pulled quote says (order_aggreg.pas:2729-2761), what the line already had on the card, or the
+  card's own starting price (card_prices: the customer's price list, an internal card's cost).
 - A stock item (ITEMTYP 1) cannot be put on a card in a larger quantity than its balance, C2QTY of
   CALC_ITEMPRICEBAL as of the line's date, the line's own movement left out (order_aggreg.pas:3497-3537,
   SetSerialFilter 3679). The desktop has this behind an INI switch (CheckC2, on by default, dm.pas:1690); here it is
@@ -30,7 +31,7 @@ from typing import Any
 
 from django.conf import settings
 
-from autoservice import pricing
+from autoservice import card_prices, pricing
 from autoservice.quotes import QuoteError
 
 PRICE_TOLERANCE = 0.005  # money: half a möngö
@@ -282,6 +283,7 @@ def known_values(
         price = c.fetchone()
         if price is not None:
             parts.add(ref, price[0], price[1])
+    card_prices.extend_known(c, data, works, parts, now)  # the customer's price list, an internal card's cost
     return works, parts, work_names, item_names
 
 
