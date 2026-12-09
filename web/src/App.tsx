@@ -1,11 +1,12 @@
 import { lazy, Suspense, useEffect } from "react";
-import { Route, Routes } from "react-router";
+import { Route, Routes, useLocation } from "react-router";
 import { AppShell } from "./shell/AppShell";
 import { RequireAuth } from "./shell/RequireAuth";
 import LoginPage from "./routes/LoginPage";
 import PasswordChangePage from "./routes/PasswordChangePage";
-import { NotFound } from "./routes/ErrorPage";
+import { AppErrorBoundary, NotFound } from "./routes/ErrorPage";
 import { MePage } from "./screens/me/MePage";
+import { MySavedPage } from "./screens/me/MySavedPage";
 import { TodayPage } from "./screens/today/TodayPage";
 import { EmployeePage } from "./screens/employee/EmployeePage";
 import { CompanyPage } from "./screens/company/CompanyPage";
@@ -43,8 +44,10 @@ import { MapPage } from "./screens/staffImport/MapPage";
 import { PreviewPage } from "./screens/staffImport/PreviewPage";
 import { ResultPage } from "./screens/staffImport/ResultPage";
 import { Landing } from "./routes/Landing";
+import { PeopleListRedirect } from "./routes/PeopleListRedirect";
 import { WelcomeRoute } from "./routes/WelcomeRoute";
 import { AdminHomePage } from "./screens/admin/AdminHomePage";
+import { AdminLayout } from "./screens/admin/AdminLayout";
 import { AdminSlugList } from "./screens/admin/AdminSlugList";
 import { AssistantSettingsPage } from "./screens/admin/assistant/AssistantSettingsPage";
 import { HelpExampleFormPage } from "./screens/admin/assistant/HelpExampleFormPage";
@@ -66,7 +69,17 @@ import { ConfirmProvider } from "./widgets/confirm";
 // and the lazy import is dropped with it.
 const WidgetsPage = import.meta.env.DEV ? lazy(() => import("./routes/WidgetsPage")) : null;
 
+// The root: a render error anywhere below shows the 500 page, and the error clears when the address changes.
 export default function App() {
+  const { pathname } = useLocation();
+  return (
+    <AppErrorBoundary resetKey={pathname}>
+      <AppRoutes />
+    </AppErrorBoundary>
+  );
+}
+
+function AppRoutes() {
   useEffect(() => {
     document.documentElement.lang = "mn";
   }, []);
@@ -120,6 +133,8 @@ export default function App() {
           }
         >
           <Route path="/" element={<Landing />} />
+          {/* The people list is the staff-list report: this address only redirects there (filters kept). */}
+          <Route path="/employees/" element={<PeopleListRedirect />} />
           <Route path="/employees/today/" element={<TodayPage />} />
           <Route path="/me/" element={<MePage />} />
           <Route path="/employees/company/" element={<CompanyPage />} />
@@ -147,10 +162,12 @@ export default function App() {
           <Route path="/recruitment/purge/" element={<PurgePage />} />
           <Route path="/reports/" element={<CataloguePage />} />
           <Route path="/reports/:key/" element={<ReportPage />} />
-          {/* The assistant workspace (step 6b, read side; in PORTED since step 6e, so the front server serves these). */}
+          {/* The assistant workspace (step 6b, read side; React has served these pages since step 6e). */}
           <Route path="/assistant/workspace/" element={<WorkspacePage />} />
           <Route path="/assistant/workspace/:pk/" element={<WorkspacePage />} />
           <Route path="/assistant/saved/" element={<SavedListPage />} />
+          {/* The viewer's own saved things (tables and report views), one list. */}
+          <Route path="/me/saved/" element={<MySavedPage />} />
           <Route path="/assistant/saved/:pk/" element={<SavedPage />} />
           {/* The staff import wizard (step 6f): upload, then the map, preview and result pages of a draft. The run, the template
               and the rejected-rows file are not pages: the React pages call them as API requests. */}
@@ -159,35 +176,38 @@ export default function App() {
           <Route path="/employees/import/:id/preview/" element={<PreviewPage />} />
           <Route path="/employees/import/:id/result/" element={<ResultPage />} />
           {/* The admin frame (step 7a): the home, a model's list, and its new and edit forms. */}
-          <Route path="/admin-app/" element={<AdminHomePage />} />
-          {/* The users and roles pages (step 7b) are bespoke: they come before the generic model routes below. */}
-          <Route path="/admin-app/users/" element={<UsersListPage />} />
-          <Route path="/admin-app/users/new/" element={<UserFormPage />} />
-          <Route path="/admin-app/users/:pk/" element={<UserFormPage />} />
-          <Route path="/admin-app/roles/" element={<RolesListPage />} />
-          <Route path="/admin-app/roles/new/" element={<RoleFormPage />} />
-          <Route path="/admin-app/roles/:pk/" element={<RoleFormPage />} />
-          {/* The company settings page (step 7c): one page of sections, before the generic model routes. */}
-          <Route path="/admin-app/company/" element={<CompanyFormPage />} />
-          {/* The assistant and MCP pages (step 7d): literal routes, before the generic model routes below. */}
-          <Route path="/admin-app/assistant-settings/" element={<AssistantSettingsPage />} />
-          <Route path="/admin-app/help-examples/new/" element={<HelpExampleFormPage />} />
-          <Route path="/admin-app/help-examples/:pk/" element={<HelpExampleFormPage />} />
-          <Route path="/admin-app/mcp-tokens/new/" element={<IssueTokenPage />} />
-          {/* The checklist templates (step 7e): the list, the add form and the edit form, before the generic routes. */}
-          <Route path="/admin-app/checklist-templates/" element={<ChecklistListPage />} />
-          <Route path="/admin-app/checklist-templates/new/" element={<ChecklistFormPage />} />
-          <Route path="/admin-app/checklist-templates/:pk/" element={<ChecklistFormPage />} />
-          {/* The department and position lists (step 7e): one component, the kind comes from the route. */}
-          <Route path="/admin-app/departments/" element={<ReferenceListPage kind="departments" />} />
-          <Route path="/admin-app/positions/" element={<ReferenceListPage kind="positions" />} />
-          {/* The order template pages (step 7f): the list and the editor of one template, before the generic routes. */}
-          <Route path="/admin-app/order-templates/" element={<OrderTemplateListPage />} />
-          <Route path="/admin-app/order-templates/:pk/" element={<OrderTemplateEditorPage />} />
-          {/* The review slugs open the review list (AdminSlugList picks it from REVIEW_SLUGS). */}
-          <Route path="/admin-app/:slug/" element={<AdminSlugList />} />
-          <Route path="/admin-app/:slug/new/" element={<AdminFormPage />} />
-          <Route path="/admin-app/:slug/:pk/" element={<AdminFormPage />} />
+          <Route element={<AdminLayout />}>
+            <Route path="/admin-app/" element={<AdminHomePage />} />
+            {/* The users and roles pages (step 7b) are bespoke: they come before the generic model routes below. */}
+            <Route path="/admin-app/users/" element={<UsersListPage />} />
+            <Route path="/admin-app/users/new/" element={<UserFormPage />} />
+            <Route path="/admin-app/users/:pk/" element={<UserFormPage />} />
+            <Route path="/admin-app/roles/" element={<RolesListPage />} />
+            <Route path="/admin-app/roles/new/" element={<RoleFormPage />} />
+            <Route path="/admin-app/roles/:pk/" element={<RoleFormPage />} />
+            {/* The company settings page (step 7c): one page of sections, before the generic model routes. */}
+            <Route path="/admin-app/company/" element={<CompanyFormPage />} />
+            {/* The assistant and MCP pages (step 7d): literal routes, before the generic model routes below. */}
+            <Route path="/admin-app/assistant-settings/" element={<AssistantSettingsPage />} />
+            <Route path="/admin-app/help-examples/new/" element={<HelpExampleFormPage />} />
+            <Route path="/admin-app/help-examples/:pk/" element={<HelpExampleFormPage />} />
+            <Route path="/admin-app/mcp-tokens/new/" element={<IssueTokenPage />} />
+            {/* The checklist templates (step 7e): the list, the add form and the edit form, before the generic routes. */}
+            <Route path="/admin-app/checklist-templates/" element={<ChecklistListPage />} />
+            <Route path="/admin-app/checklist-templates/new/" element={<ChecklistFormPage />} />
+            <Route path="/admin-app/checklist-templates/:pk/" element={<ChecklistFormPage />} />
+            {/* The department and position lists (step 7e): one component, the kind comes from the route. */}
+            <Route path="/admin-app/departments/" element={<ReferenceListPage kind="departments" />} />
+            <Route path="/admin-app/positions/" element={<ReferenceListPage kind="positions" />} />
+            {/* The order template pages (step 7f): the list and the editor of one template, before the generic routes. */}
+            <Route path="/admin-app/order-templates/" element={<OrderTemplateListPage />} />
+            <Route path="/admin-app/order-templates/:pk/" element={<OrderTemplateEditorPage />} />
+            {/* The review slugs open the review list (AdminSlugList picks it from REVIEW_SLUGS). */}
+            <Route path="/admin-app/:slug/" element={<AdminSlugList />} />
+            <Route path="/admin-app/:slug/new/" element={<AdminFormPage />} />
+            <Route path="/admin-app/:slug/:pk/" element={<AdminFormPage />} />
+          </Route>
+          {/* The 403 page, inside the signed-in shell. */}
           {/* Any other path inside the signed-in shell. */}
           <Route path="*" element={<NotFound />} />
         </Route>

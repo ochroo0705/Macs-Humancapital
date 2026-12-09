@@ -1,6 +1,6 @@
 """The save and delete half of the checklist template service: save_template and delete_template. Rights come from the
 ChecklistTemplate ModelAdmin (the manage_checklists right); a refused save writes nothing; a saved change writes one
-Django admin LogEntry for the saving user."""
+AdminAction row for the saving user."""
 
 from datetime import date
 from typing import Any
@@ -9,7 +9,6 @@ import pytest
 from accounts.models import User
 from checklists.forms import MANAGER_OWNER
 from checklists.models import Checklist, ChecklistKind, ChecklistTemplate, ChecklistTemplateTask
-from django.contrib.admin.models import ADDITION, CHANGE, DELETION, LogEntry
 from django.contrib.auth.models import Group, Permission
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import PermissionDenied
@@ -17,7 +16,9 @@ from django.http import Http404
 from macs.models import Employee, FiredReason
 
 import adminpanel.checklists as checklists_service
+from adminpanel import audit
 from adminpanel.checklists import delete_template, save_template
+from adminpanel.models import ADDITION, CHANGE, DELETION, AdminAction
 
 pytestmark = pytest.mark.django_db
 
@@ -102,7 +103,7 @@ def _counts() -> tuple[int, int, int]:
     return (
         ChecklistTemplate.objects.count(),
         ChecklistTemplateTask.objects.count(),
-        LogEntry.objects.filter(content_type=template_type).count(),
+        AdminAction.objects.filter(content_type=template_type).count(),
     )
 
 
@@ -146,7 +147,7 @@ def test_edit_replaces_removed_task_and_keeps_kept_task_id(manager: User) -> Non
 
 
 def test_audit_failure_rolls_back_everything(manager: User, monkeypatch: pytest.MonkeyPatch) -> None:
-    """The LogEntry write fails after the name changed, a task was removed and a task was added: the atomic block
+    """The AdminAction write fails after the name changed, a task was removed and a task was added: the atomic block
     must undo all three, so the database reads exactly as before."""
     template = ChecklistTemplate.objects.create(kind=ChecklistKind.ONBOARDING, name="Анхны нэр")
     kept = _task(template, 0, "Үлдэх")
@@ -159,7 +160,7 @@ def test_audit_failure_rolls_back_everything(manager: User, monkeypatch: pytest.
     def audit_fails(*args: Any, **kwargs: Any) -> None:
         raise RuntimeError("audit failure")
 
-    monkeypatch.setattr(LogEntry.objects, "log_actions", audit_fails)
+    monkeypatch.setattr(audit, "log_action", audit_fails)
     with pytest.raises(RuntimeError, match="audit failure"):
         save_template(
             manager,
@@ -298,18 +299,18 @@ def test_one_logentry_addition_then_change(manager: User) -> None:
     assert added["ok"] is True
     pk = str(added["id"])
     assert list(
-        LogEntry.objects.filter(content_type=template_type, object_id=pk).values_list("action_flag", flat=True)
+        AdminAction.objects.filter(content_type=template_type, object_id=pk).values_list("action_flag", flat=True)
     ) == [ADDITION]
 
     changed = save_template(manager, added["id"], _values(name="Засагдсан", tasks=[_row()]))
     assert changed["ok"] is True
     flags = list(
-        LogEntry.objects.filter(content_type=template_type, object_id=pk)
+        AdminAction.objects.filter(content_type=template_type, object_id=pk)
         .order_by("action_time", "pk")
         .values_list("action_flag", flat=True)
     )
     assert flags == [ADDITION, CHANGE]
-    assert LogEntry.objects.filter(content_type=template_type, object_id=pk).first().user_id == manager.pk
+    assert AdminAction.objects.filter(content_type=template_type, object_id=pk).first().user_id == manager.pk
 
 
 def test_view_only_save_403(manager: User, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -346,7 +347,7 @@ def test_delete_removes_tasks_keeps_started_checklists(manager: User) -> None:
     assert started.template_id is None
     assert started.template_name == "Устах загвар"
     template_type = ContentType.objects.get_for_model(ChecklistTemplate)
-    assert LogEntry.objects.filter(
+    assert AdminAction.objects.filter(
         content_type=template_type, object_id=str(template.pk), action_flag=DELETION
     ).exists()
 

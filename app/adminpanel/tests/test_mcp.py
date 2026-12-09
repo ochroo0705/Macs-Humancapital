@@ -5,13 +5,13 @@ import hashlib
 
 import pytest
 from accounts.models import User
-from django.contrib.admin.models import ADDITION, LogEntry
 from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
 from django.http import Http404
 from hr_mcp.models import McpToken
 
 from adminpanel.mcp import issue_mcp_token, load_token_form
+from adminpanel.models import ADDITION, AdminAction
 from adminpanel.review import review_list, run_action
 
 pytestmark = pytest.mark.django_db
@@ -73,13 +73,14 @@ def test_logentry_has_no_raw_token(superuser: User, owner: User) -> None:
     out = issue_mcp_token(superuser, owner.pk, "Claude Desktop")
     raw = out["token"]
     assert raw is not None
-    entries = LogEntry.objects.filter(
+    entries = AdminAction.objects.filter(
         content_type=ContentType.objects.get_for_model(McpToken), object_id=str(out["id"])
     )
     assert entries.count() == 1
     entry = entries.get()
     assert entry.action_flag == ADDITION
-    assert entry.object_repr == "Claude Desktop"
+    # object_repr is str(token): the name and the short prefix, as Django's log_actions stored any object.
+    assert entry.object_repr == str(McpToken.objects.get(pk=out["id"]))
     assert raw not in entry.object_repr
     assert raw not in entry.change_message
 

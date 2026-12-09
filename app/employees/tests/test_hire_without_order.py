@@ -45,7 +45,15 @@ def test_hire_default_creates_registered_order(actor: User, job_values: dict[str
 
 def test_hire_default_without_number_is_refused(actor: User, job_values: dict[str, Any]) -> None:
     with pytest.raises(OrderError) as exc:
-        history.hire(hire_values("УБ99112255"), {}, start=date(2026, 1, 5), job=job_values, salary=None, by=actor, order_number="")
+        history.hire(
+            hire_values("УБ99112255"),
+            {},
+            start=date(2026, 1, 5),
+            job=job_values,
+            salary=None,
+            by=actor,
+            order_number="",
+        )
     assert exc.value.errors == {"number": "Тушаалын дугаар заавал"}
 
 
@@ -89,8 +97,6 @@ def test_hire_sets_setup_required_unless_the_caller_says_otherwise(actor: User, 
         "order_date": date(2026, 1, 5),
     }
     default = history.hire(hire_values("УБ99112233"), {}, **kwargs)
-    skipped = history.hire(
-        hire_values("УБ99112244"), {"setup_required": False}, **(kwargs | {"order_number": "Э/7"})
-    )
+    skipped = history.hire(hire_values("УБ99112244"), {"setup_required": False}, **(kwargs | {"order_number": "Э/7"}))
     assert default.ext.setup_required is True
     assert skipped.ext.setup_required is False

@@ -1,5 +1,6 @@
 {% comment %}The checklist template's «Шалтгаан / ажлын төрөл» field: one group per kind (the group name is the kind
-value), options as ticking chips. static/js/admin_checklist_kind.js shows only the group of the chosen kind.{% endcomment %}
+value), options as ticking chips. Both kinds' groups are drawn; nothing hides the other kind's group (the Django admin script
+that did that, admin_checklist_kind.js, was removed in P4). The .chk-group[hidden] rule is for a script that sets the attribute.{% endcomment %}
 <style>
   .chk-groups { display: flex; flex-direction: column; gap: 1rem; }
   .chk-group { border: 1px solid rgb(128 128 128 / .25); border-radius: .75rem; padding: .75rem 1rem 1rem; margin: 0; }

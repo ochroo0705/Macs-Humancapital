@@ -11,14 +11,13 @@ import pytest
 from accounts import roles
 from accounts.models import AccessScope, User
 from django.contrib.auth.models import Group
-from django.contrib.messages import get_messages
 from django.test import Client
 from employees.models import SelfFormInvitation, SelfFormStatus
 from employees.selfform.service import create_invitation
 from employees.selfform.service import submit as submit_selfform
 from employees.services import history, macs_writes
 from employees.tests.conftest import hire_values
-from employees.views_selfform import _NOTE_NEEDED, _REASON_NEEDED
+from employees.selfform.messages import NOTE_NEEDED as _NOTE_NEEDED, REASON_NEEDED as _REASON_NEEDED
 from macs.models import Branch, City, District
 
 pytestmark = pytest.mark.django_db
@@ -28,8 +27,8 @@ CHECK_URL = "/api/v1/employees/check-register"
 DISTRICTS_URL = "/api/v1/employees/districts"
 SUGGEST_URL = "/api/v1/employees/order-suggest"
 SELFFORMS_URL = "/api/v1/selfforms"
-SENT_BACK_FLASH = "Анкетыг ажилтанд буцаалаа. Ажилтан засаад дахин илгээнэ."
-REJECTED_FLASH = "Анкетыг татгалзлаа. Ажилтан дахин бөглөх боломжгүй болсон."
+SENT_BACK_MESSAGE = "Анкетыг ажилтанд буцаалаа. Ажилтан засаад дахин илгээнэ."
+REJECTED_MESSAGE = "Анкетыг татгалзлаа. Ажилтан дахин бөглөх боломжгүй болсон."
 NOT_FOUND = "Хуудас олдсонгүй"
 
 
@@ -101,10 +100,6 @@ def _submitted(by: User, branch: Branch | None = None) -> SelfFormInvitation:
 
 def _post_json(client: Client, url: str, body: dict[str, str]) -> Any:
     return client.post(url, data=json.dumps(body), content_type="application/json")
-
-
-def _messages(response: Any) -> list[str]:
-    return [str(message) for message in get_messages(response.wsgi_request)]
 
 
 # --- live register check ---
@@ -185,12 +180,12 @@ def test_send_back_blank_note_refused(hr_user: User) -> None:
     response = _post_json(_client(hr_user), f"{SELFFORMS_URL}/{invitation.pk}/send-back", {"note": "   "})
 
     assert response.status_code == 200, response.content
-    assert response.json() == {"ok": False, "form_errors": [_NOTE_NEEDED], "redirect": ""}
+    assert response.json() == {"ok": False, "form_errors": [_NOTE_NEEDED], "redirect": "", "message": ""}
     invitation.refresh_from_db()
     assert invitation.status == SelfFormStatus.SUBMITTED
 
 
-def test_send_back_success_sets_flash_and_redirect(hr_user: User) -> None:
+def test_send_back_success_returns_message_and_queues_no_flash(hr_user: User) -> None:
     invitation = _submitted(hr_user)
 
     response = _post_json(
@@ -198,23 +193,33 @@ def test_send_back_success_sets_flash_and_redirect(hr_user: User) -> None:
     )
 
     assert response.status_code == 200, response.content
-    assert response.json() == {"ok": True, "form_errors": [], "redirect": "/employees/self-forms/"}
+    assert response.json() == {
+        "ok": True,
+        "form_errors": [],
+        "redirect": "/employees/self-forms/",
+        "message": SENT_BACK_MESSAGE,
+    }
     invitation.refresh_from_db()
     assert invitation.status == SelfFormStatus.OPEN
-    assert SENT_BACK_FLASH in _messages(response)
+    # No message framework in the project since P5 (P5 Task 12): nothing can be flashed, so nothing to check.
 
 
-def test_reject_success(hr_user: User) -> None:
+def test_reject_success_returns_message_and_queues_no_flash(hr_user: User) -> None:
     invitation = _submitted(hr_user)
 
     response = _post_json(_client(hr_user), f"{SELFFORMS_URL}/{invitation.pk}/reject", {"reason": "Хуурамч мэдээлэл"})
 
     assert response.status_code == 200, response.content
-    assert response.json() == {"ok": True, "form_errors": [], "redirect": "/employees/self-forms/"}
+    assert response.json() == {
+        "ok": True,
+        "form_errors": [],
+        "redirect": "/employees/self-forms/",
+        "message": REJECTED_MESSAGE,
+    }
     invitation.refresh_from_db()
     assert invitation.status == SelfFormStatus.REJECTED
     assert invitation.reject_reason == "Хуурамч мэдээлэл"
-    assert REJECTED_FLASH in _messages(response)
+    # No message framework in the project since P5 (P5 Task 12): nothing can be flashed, so nothing to check.
 
 
 def test_reject_blank_reason_refused(hr_user: User) -> None:
@@ -222,7 +227,7 @@ def test_reject_blank_reason_refused(hr_user: User) -> None:
 
     response = _post_json(_client(hr_user), f"{SELFFORMS_URL}/{invitation.pk}/reject", {"reason": " "})
 
-    assert response.json() == {"ok": False, "form_errors": [_REASON_NEEDED], "redirect": ""}
+    assert response.json() == {"ok": False, "form_errors": [_REASON_NEEDED], "redirect": "", "message": ""}
     invitation.refresh_from_db()
     assert invitation.status == SelfFormStatus.SUBMITTED
 

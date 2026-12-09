@@ -5,11 +5,11 @@ from datetime import timedelta
 from urllib.parse import parse_qs, urlparse
 
 from accounts.models import User
+from config import paths
 from django.contrib.auth.models import Group
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
-from django.urls import reverse
 from django.utils import timezone
 from macs.models import Employee
 
@@ -247,7 +247,7 @@ def test_convert_answer_gives_the_hire_form_path_with_the_prefill(hr_user: User,
     path, error = candidate_page.convert_answer(hr_user, candidate, today)
     assert error == ""
     target = urlparse(path)
-    assert target.path == reverse("employees:add")
+    assert target.path == paths.employee_new()
     query = {key: value[0] for key, value in parse_qs(target.query).items()}
     assert query["family_name"] == "Дорж" and query["given_name"] == "Бат"
     assert query["candidate"] == str(candidate.pk)

@@ -15,6 +15,7 @@ import { NotFound, Forbidden } from "../../routes/ErrorPage";
 import { confirm } from "../../widgets/confirm";
 import { SAVE_FAILED_TEXT } from "../employee/PageForm";
 import { AdminField } from "./AdminField";
+import { AdminBack } from "./AdminBack";
 
 // One record of a model of the admin panel: the add form (/admin-app/:slug/new/) or the edit form of row :pk
 // (/admin-app/:slug/:pk/). The fields, their kinds and what the user may do (can_change, can_delete) come from the API.
@@ -214,15 +215,7 @@ export function AdminFormPage() {
 
   return (
     <>
-      <nav className="flex flex-wrap items-center gap-2 text-sm" aria-label="Замын хэсэг">
-        <AppLink to="/admin-app/" className="text-violet-700 hover:underline">
-          Админ хэсэг
-        </AppLink>
-        <span className="text-slate-400">/</span>
-        <AppLink to={`/admin-app/${slug}/`} className="text-violet-700 hover:underline">
-          Жагсаалт
-        </AppLink>
-      </nav>
+      <AdminBack to={`/admin-app/${slug}/`} />
 
       {data === undefined ? (
         query.isError ? (

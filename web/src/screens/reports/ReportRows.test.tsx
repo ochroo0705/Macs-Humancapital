@@ -231,16 +231,18 @@ describe("ReportRows selection", () => {
     expect(getByTestId("address").textContent).toBe("/employees/7/");
   });
 
-  it("selection off: a plain click on a Django-only link loads that page", () => {
+  it("selection off: a plain click on a row's link goes through the router, with no full page load", () => {
     const original = window.location;
-    Object.defineProperty(window, "location", { value: { href: "" }, writable: true, configurable: true });
+    const assign = vi.fn();
+    Object.defineProperty(window, "location", { value: { href: "", assign }, writable: true, configurable: true });
     try {
-      const groups: ReportGroupOut[] = [{ label: "", count: 1, rows: [[personCell("Бат", 7, "/reports/staff/7/")]] }];
+      const groups: ReportGroupOut[] = [{ label: "", count: 1, rows: [[personCell("Бат", 7, "/hire/7/")]] }];
       const { getByText, getByTestId } = renderPeople(fakeSelection(createState()), groups);
 
       fireEvent.click(getByText("Бат").closest("td")!);
-      expect(window.location.href).toBe("/reports/staff/7/");
-      expect(getByTestId("address").textContent).toBe("/reports/staff/");
+      expect(getByTestId("address").textContent).toBe("/hire/7/");
+      expect(window.location.href).toBe("");
+      expect(assign).not.toHaveBeenCalled();
     } finally {
       Object.defineProperty(window, "location", { value: original, writable: true, configurable: true });
     }

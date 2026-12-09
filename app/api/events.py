@@ -21,7 +21,7 @@ from typing import Any
 from django.http import HttpRequest
 from employees.services import event_page
 from employees.services.event_page import EventPage
-from employees.views import _remember_warning
+from employees.services.session_flash import remember_warning
 from ninja import Router, Schema
 from ninja.security import django_auth
 
@@ -193,7 +193,7 @@ def event_submit(request: HttpRequest, pk: int, type: str, payload: EventWriteIn
     with service_errors():
         outcome = event_page.submit(user, employee, type, payload.values)
     if outcome.ok:
-        _remember_warning(request, outcome.order)
+        remember_warning(request, outcome.order)
     return _write_out(outcome.page, outcome.ok)
 
 

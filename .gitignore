@@ -39,4 +39,16 @@ tools/
 
 # Dev-server run logs and ad screenshots (2026-11-18): local only
 .tmp_runserver.log*
+.tmp_aiproxy.log*
 docs/ad-shots/
+
+# Gateway tenant registry (holds token hashes and tenant contacts): local only
+gateway/registry.sqlite3
+
+# Rendered tenant tunnel config (frpc.toml holds the tenant token): local only
+hc_tenant/
+# Atomic-write temp files of the .env (hold the same secrets until os.replace)
+.env.*.tmp
+
+# test environment (scripts/testenv.py): tokens, certificate, tenant env files
+testenv_data/

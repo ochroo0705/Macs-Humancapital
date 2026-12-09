@@ -97,11 +97,11 @@ describe("UsersListPage", () => {
     answer = () => ({ data: listAnswer(), status: 200 });
   });
 
-  it("draws the heading, the back link and the five columns", async () => {
+  it("draws the heading (no back link) and the five columns", async () => {
     renderPage("/admin-app/users/");
 
     expect(await screen.findByRole("heading", { name: "Хэрэглэгчид" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "← Админ хэсэг" }).getAttribute("href")).toBe("/admin-app/");
+    expect(screen.queryByRole("link", { name: "← Админ хэсэг" })).toBeNull(); // the sidebar is the way back
     const table = (await screen.findByRole("table")) as HTMLTableElement;
     const headers = table.querySelectorAll("thead th");
     expect(Array.from(headers).map((th) => th.textContent)).toEqual([

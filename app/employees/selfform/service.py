@@ -14,10 +14,10 @@ from typing import Any
 from accounts import audit_context
 from accounts.audit import Category, record_safe
 from accounts.models import User
+from config import paths
 from django.db import transaction
 from django.db.models import QuerySet
 from django.http import Http404, HttpRequest
-from django.urls import reverse
 from django.utils import timezone
 from macs.models import Branch
 
@@ -174,8 +174,7 @@ def extend(inv: SelfFormInvitation, *, hours: int | None, by: User) -> None:
 
 
 def invitation_url(inv: SelfFormInvitation, request: HttpRequest) -> str:
-    # The URL name apply:form is created by a later task, so reverse() runs only when this is called.
-    path = reverse("apply:form", args=[inv.token])
+    path = paths.apply(inv.token)
     base = CompanySettings.get().selfform_base_url.strip().rstrip("/")
     return base + path if base else request.build_absolute_uri(path)
 

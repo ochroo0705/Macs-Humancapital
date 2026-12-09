@@ -64,7 +64,7 @@ export function Hero() {
         // The live scene starts from "waiting for approval": the amber chip shows and the seal is not stamped yet.
         const showPending = () => {
           gsap.set(chipPending, { opacity: 1, y: 0 });
-          gsap.set(chipApproved, { opacity: 0, y: 6 });
+          gsap.set(chipApproved, { opacity: 0, y: 6, scale: 0.6 });
           gsap.set(seal, { opacity: 0, scale: 1.9, rotate: -14 });
         };
         showPending();
@@ -81,7 +81,9 @@ export function Hero() {
         const scene = gsap
           .timeline({ delay: 2.2, repeat: 2, repeatDelay: 1.6, defaults: { ease: EASE }, onRepeat: showPending })
           .to(chipPending, { opacity: 0, y: -6, duration: 0.3 }, 0.6)
-          .to(chipApproved, { opacity: 1, y: 0, duration: 0.3 }, 0.7)
+          .to(chipApproved, { opacity: 1, y: 0, duration: 0.15 }, 0.7)
+          .to(chipApproved, { scale: 1.22, duration: 0.11, ease: "power2.out" }, 0.7)
+          .to(chipApproved, { scale: 1, duration: 0.2, ease: "power2.inOut" }, 0.81)
           .to(seal, { opacity: 1, scale: 1, rotate: 0, duration: 0.5, ease: "back.out(2.4)" }, 0.9);
         stopScene.current = () => {
           stopScene.current = null;

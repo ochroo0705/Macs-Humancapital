@@ -111,11 +111,11 @@ describe("AdminListPage", () => {
     answer = () => ({ data: listAnswer(), status: 200 });
   });
 
-  it("draws the back link, the heading, the columns and the rows", async () => {
+  it("draws the heading (no back link), the columns and the rows", async () => {
     renderPage("/admin-app/demo-request/");
 
     expect(await screen.findByRole("heading", { name: "Хүсэлт" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "← Админ хэсэг" }).getAttribute("href")).toBe("/admin-app/");
+    expect(screen.queryByRole("link", { name: "← Админ хэсэг" })).toBeNull(); // the sidebar is the way back
     expect(screen.getByRole("columnheader", { name: "Нэр" })).toBeTruthy();
     expect(screen.getByRole("columnheader", { name: "Огноо" })).toBeTruthy();
     expect(screen.getByText("Хүсэлт 4")).toBeTruthy();

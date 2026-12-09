@@ -4,9 +4,10 @@ from datetime import date
 from typing import Any
 
 import pytest
+from config import paths
+from config.spa_match import match_spa_path
 from django.contrib.auth.models import Group
-from django.test import Client, RequestFactory
-from django.urls import resolve, reverse
+from django.test import RequestFactory
 
 from accounts.models import User
 from accounts.nav import STAFF_TYPE_SHORTCUTS, NavGroup, top_nav
@@ -21,11 +22,18 @@ def _user(name: str, *roles: str, is_staff: bool = False) -> User:
     return User.objects.get(pk=user.pk)  # fresh object: no cached permissions
 
 
-def _nav(user: User, path: str = "/employees/", own_record: bool = False, requests: Any = None) -> list[NavGroup]:
+def _nav(
+    user: User, path: str = "/reports/staff-list/", own_record: bool = False, requests: Any = None
+) -> list[NavGroup]:
     request = RequestFactory().get(path)
     request.user = user
-    request.resolver_match = resolve(path.split("?")[0])
+    request.resolver_match = match_spa_path(path)  # the React path table; None when no page has the address
     return top_nav(request, own_record, requests or NO_REQUESTS)
+
+
+def _active(groups: list[NavGroup]) -> set[tuple[str, str]]:
+    """The (group key, item label) of every link marked as open."""
+    return {(g.key, i.label) for g in groups for i in g.items if i.active}
 
 
 STAFF_TYPES = [label for _code, label in STAFF_TYPE_SHORTCUTS]  # the compact shortcuts after the three main links
@@ -42,7 +50,7 @@ def test_hr_gets_six_groups_with_menus() -> None:
         "employees": ["Ажилтнууд", "Тушаалын бүртгэл", "Өөрөө бөглөх анкет", *STAFF_TYPES],
         "leave": ["Чөлөө, амралт"],
         "recruitment": ["Ажилд авах"],
-        "reports": ["Тайлан", "Компанийн байдал", "Бүртгэл"],
+        "reports": ["Тайлан", "Компанийн байдал", "Аудит"],
         "settings": ["Жагсаалтууд", "Орон тооны төлөвлөгөө"],
     }
 
@@ -63,8 +71,8 @@ def test_my_page_is_not_a_top_link_for_hr() -> None:
 def test_auditor_sees_only_the_system_log_as_a_plain_link() -> None:
     reports = {g.key: g for g in _nav(_user("nav_audit", "Auditor"))}["reports"]
     assert reports.single is not None
-    assert reports.single.label == "Бүртгэл"
-    assert reports.single.url == reverse("logs:system")
+    assert reports.single.label == "Аудит"
+    assert reports.single.url == paths.logs_system()
 
 
 @pytest.mark.django_db
@@ -78,22 +86,11 @@ def test_waiting_requests_count_shows_on_the_leave_group() -> None:
 def test_manager_without_leave_right_gets_requests_as_a_plain_link() -> None:
     leave = {g.key: g for g in _nav(_user("nav_boss", "Employee"), requests={"show": True, "count": 2})}["leave"]
     assert leave.single is not None
-    assert leave.single.url == reverse("leave:requests")
+    assert leave.single.url == paths.leave_requests()
 
 
-@pytest.mark.django_db
-def test_open_screen_marks_its_link_and_group() -> None:
-    groups = {g.key: g for g in _nav(_user("nav_hr4", "HR"), path=reverse("employees:orders"))}
-    assert groups["employees"].active
-    assert [item.active for item in groups["employees"].items] == [False, True, False, *[False] * len(STAFF_TYPES)]
-    assert not groups["today"].active
-
-
-@pytest.mark.django_db
-def test_requests_page_marks_only_the_requests_link() -> None:
-    path = reverse("leave:requests")
-    leave = {g.key: g for g in _nav(_user("nav_hr5", "HR"), path=path, requests={"show": True, "count": 0})}["leave"]
-    assert [item.active for item in leave.items] == [False, True]
+# The requests page is a React page now: there is no Django route for the nav to mark active, and the leave
+# active state of accounts/nav.py only applied to the deleted leave pages. The test that checked it went.
 
 
 @pytest.mark.django_db
@@ -107,17 +104,6 @@ def test_admin_link_opens_the_admin_frame_not_django_admin() -> None:
     settings = {g.key: g for g in _nav(_user("nav_admin3", "Admin", is_staff=True))}["settings"]
     (link,) = [item for item in settings.items if item.label == "Админ хэсэг"]
     assert link.url == "/admin-app/"
-
-
-@pytest.mark.django_db
-def test_page_draws_menus_and_the_user_menu() -> None:
-    user = _user("nav_hr6", "HR")
-    client = Client()
-    client.force_login(user)
-    body = client.get(reverse("employees:today")).content.decode()
-    assert body.count("data-nav-menu") == 5  # 3 menus + the theme menu + the user menu
-    assert f'href="{reverse("password_change")}"' in body
-    assert f'action="{reverse("logout")}"' in body
 
 
 @pytest.mark.django_db
@@ -154,39 +140,46 @@ def test_recruitment_link_shows_for_hr_and_hiring_managers_only() -> None:
     )
     groups = {g.key: g for g in _nav(User.objects.get(pk=stranger.pk), own_record=True)}
     assert groups["recruitment"].single is not None
-    assert groups["recruitment"].single.url == reverse("recruitment:vacancies")
+    assert groups["recruitment"].single.url == paths.recruitment()
 
 
 @pytest.mark.django_db
 def test_recruitment_check_runs_once_per_request(django_assert_num_queries: Any) -> None:
     stranger = _user("nav_rec_once", "Employee")
-    request = RequestFactory().get("/employees/")
+    request = RequestFactory().get("/reports/staff-list/")
     request.user = stranger
-    request.resolver_match = resolve("/employees/")
+    request.resolver_match = None  # reports are React screens: no Django route to resolve
     top_nav(request, False, NO_REQUESTS)
     with django_assert_num_queries(0):
         top_nav(request, False, NO_REQUESTS)
 
 
 @pytest.mark.django_db
-def test_base_page_loads_modal_and_mongolian_validation_scripts() -> None:
-    client = Client()
-    client.force_login(_user("nav_scripts", "HR"))
-    body = client.get(reverse("employees:today")).content.decode()
-    assert 'src="/static/js/modal.js' in body  # pop-up closing and one-modal-per-trigger rule (UI_RULES §6)
-    assert 'src="/static/js/validation_mn.js' in body  # Mongolian browser validation text (UI_RULES §2)
-
-
-@pytest.mark.django_db
 def test_staff_type_shortcuts_open_the_staff_list_filtered_and_mark_the_current_one() -> None:
     items = {g.key: g for g in _nav(_user("nav_hr7", "HR"))}["employees"].items
     elder = next(i for i in items if i.label == "Өндөр настан")
-    assert elder.url == reverse("reports:report", args=["staff-list"]) + "?emptype=6"
+    assert elder.url == paths.report("staff-list") + "?emptype=6"
     assert elder.compact and elder.section  # the first shortcut carries the small heading
     assert [i.section for i in items if i.compact][1:] == [""] * (len(STAFF_TYPES) - 1)
-    path = reverse("reports:report", args=["staff-list"]) + "?emptype=5"
-    marked = {g.key: g for g in _nav(_user("nav_hr8", "HR"), path=path)}["employees"].items
-    assert [i.label for i in marked if i.active] == ["Гэрээт ажилтан"]
+    # The «current shortcut» mark comes from the React path table (config/spa_match.py), see the next test.
+
+
+@pytest.mark.django_db
+def test_staff_type_shortcut_marks_the_current_one() -> None:
+    groups = _nav(_user("nav_hr8", "HR"), "/reports/staff-list/?emptype=6")
+    items = {g.key: g for g in groups}["employees"].items
+    assert [i.label for i in items if i.active and i.compact] == ["Өндөр настан"]
+    assert ("employees", "Ажилтнууд") not in _active(groups)  # a filtered list is not the plain staff list
+
+
+@pytest.mark.django_db
+def test_react_pages_mark_their_group_and_link_as_open() -> None:
+    hr = _user("nav_active_hr", "HR")
+    assert ("leave", "Чөлөө, амралт") in _active(_nav(hr, "/leave/calendar/"))
+    staff_list = _active(_nav(hr, "/reports/staff-list/?state=working"))
+    assert {("employees", "Ажилтнууд"), ("reports", "Тайлан")} <= staff_list
+    assert ("employees", "Ажилтнууд") in _active(_nav(hr, "/employees/7/"))
+    assert _active(_nav(hr, "/no-such-page/")) == set()
 
 
 @pytest.mark.django_db
@@ -194,9 +187,6 @@ def test_nav_has_company_item() -> None:
     hr = _user("nav_company_hr", "HR")
     reports = {g.key: g for g in _nav(hr)}["reports"]
     company = [item for item in reports.items if item.label == "Компанийн байдал"]
-    assert len(company) == 1 and company[0].url == reverse("employees:company")
-    on_page = {g.key: g for g in _nav(hr, path=reverse("employees:company"))}
-    assert [i.label for i in on_page["reports"].items if i.active] == ["Компанийн байдал"]
-    assert not on_page["employees"].active  # the company page is not a staff-list screen
+    assert len(company) == 1 and company[0].url == paths.company()
     auditor = _user("nav_company_aud", "Auditor")
     assert "Компанийн байдал" not in [i.label for i in {g.key: g for g in _nav(auditor)}["reports"].items]

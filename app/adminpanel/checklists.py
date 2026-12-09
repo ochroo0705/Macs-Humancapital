@@ -1,7 +1,7 @@
 """Request-free service for the checklist template editor of the admin panel. This file holds the load half
 (list_templates and load_template) and the save and delete half (save_template and delete_template). Every call takes
-a User and plain values, never an HttpRequest. Rights come from adminpanel.rights (the ChecklistTemplate ModelAdmin: the
-manage_checklists right). The form choices and the row rules come from checklists.forms."""
+a User and plain values, never an HttpRequest. Rights come from adminpanel.rights (the ChecklistTemplate rule in
+adminpanel/rules.py: the manage_checklists right). The form choices and the row rules come from checklists.forms."""
 
 from typing import Any, TypedDict
 
@@ -14,13 +14,13 @@ from checklists.forms import (
     template_match_choices,
 )
 from checklists.models import ChecklistKind, ChecklistTemplate, ChecklistTemplateTask
-from django.contrib.admin.models import ADDITION, CHANGE, DELETION, LogEntry
-from django.contrib.admin.utils import construct_change_message
 from django.core.exceptions import NON_FIELD_ERRORS, PermissionDenied
 from django.db import transaction
 from django.db.models import Count
 from django.http import Http404
 
+from adminpanel import audit
+from adminpanel.models import ADDITION, CHANGE, DELETION
 from adminpanel.rights import NOT_FOUND_MESSAGE, Action, can
 from adminpanel.service import SaveResult
 
@@ -206,7 +206,7 @@ def save_template(user: User, pk: int | None, values: dict[str, Any]) -> SaveRes
     """Save one template with its task rows. pk None adds a template (needs the add right); a pk edits one (needs the
     view and the change right, else 404 or 403). All forms are checked before anything is written; a refused save
     answers ok False and writes nothing. Inside one transaction the template is saved, the stored tasks missing from
-    the sent rows are deleted, and the rows are saved with position = their index. One Django admin LogEntry is
+    the sent rows are deleted, and the rows are saved with position = their index. One audit row (AdminAction) is
     written for the saving user."""
     is_add = pk is None
     if is_add:
@@ -250,13 +250,7 @@ def save_template(user: User, pk: int | None, values: dict[str, Any]) -> SaveRes
             task = form.save(commit=False)
             task.template = saved
             task.save()
-        LogEntry.objects.log_actions(
-            user.pk,
-            [saved],
-            ADDITION if is_add else CHANGE,
-            construct_change_message(template_form, None, is_add),
-            single_object=True,
-        )
+        audit.log_action(user, saved, ADDITION if is_add else CHANGE, audit.change_message(template_form, is_add))
     return SaveResult(ok=True, id=saved.pk, form_errors=[], field_errors={})
 
 
@@ -269,5 +263,5 @@ def delete_template(user: User, pk: int) -> None:
     template = _row_or_404(pk)
     _check(user, "delete", template)
     with transaction.atomic():
-        LogEntry.objects.log_actions(user.pk, [template], DELETION, "", single_object=True)
+        audit.log_action(user, template, DELETION, "")
         template.delete()

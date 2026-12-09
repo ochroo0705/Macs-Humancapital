@@ -7,10 +7,10 @@ from typing import Any
 import pytest
 from accounts import roles
 from accounts.models import User
+from config import paths
 from django.contrib.auth.models import Group
 from django.db import connection
 from django.test import Client
-from django.urls import reverse
 from django.utils import timezone
 from employees import access
 from employees.models import ActivityEntry, ActivityKind, Employee
@@ -221,7 +221,7 @@ def test_a_very_long_offset_is_the_first_batch_and_does_not_500(hr_user: User, h
 
 def test_the_log_link_names_the_employee_log_with_this_person(hr_user: User, hired: Employee) -> None:
     body = _get(hr_user, hired).json()
-    assert body["log_url"] == f"{reverse('logs:employee')}?employee={hired.pk}"
+    assert body["log_url"] == f"{paths.logs_employee()}?employee={hired.pk}"
 
 
 def test_the_log_link_is_empty_without_the_employee_list_right(hired: Employee) -> None:

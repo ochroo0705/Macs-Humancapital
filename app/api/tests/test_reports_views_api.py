@@ -11,9 +11,9 @@ from typing import Any
 
 import pytest
 from accounts.models import User
+from config import paths
 from django.contrib.auth.models import Group, Permission
 from django.test import Client
-from django.urls import reverse
 from reports.models import SavedView
 from reports.registry import REPORTS
 from reports.services.saved_views import DUPLICATE_NAME
@@ -280,7 +280,7 @@ def test_delete_redirects_to_bare_report(registered: Report) -> None:
 
     assert response.json() == {
         "ok": True,
-        "redirect": reverse("reports:report", args=[KEY]),
+        "redirect": paths.report(KEY),
         "error": "",
         "form_errors": [],
         "field_errors": {},

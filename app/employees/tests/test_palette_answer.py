@@ -97,6 +97,12 @@ def test_more_flag_raises_the_people_limit(listed: Employee, actor: User, job_va
     assert everyone.people_more is False
 
 
+def test_page_pk_reads_react_employee_path_with_query() -> None:
+    assert palette_answer.page_pk("/employees/7/?tab=work") == 7  # a React page: no Django route, read by the table
+    assert palette_answer.page_pk("/leave/calendar/") is None
+    assert palette_answer.page_pk("//[") is None
+
+
 def test_page_pk_reads_only_employee_record_paths() -> None:
     assert palette_answer.page_pk("/employees/12/") == 12
     assert palette_answer.page_pk("/employees/12/x/") is None

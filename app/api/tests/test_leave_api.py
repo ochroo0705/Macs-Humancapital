@@ -7,10 +7,9 @@ from typing import Any
 import pytest
 from accounts import roles
 from accounts.models import User
-from config import batching
+from config import batching, paths
 from django.contrib.auth.models import Group, Permission
 from django.test import Client
-from django.urls import reverse
 from django.utils import timezone
 from employees import access as employee_access
 from employees import daily_sync
@@ -290,7 +289,7 @@ def test_date_range_and_type_filters_narrow_the_list(
 def test_report_link_needs_the_reports_right(
     hr: User, viewer_only: User, two_leaves: tuple[LeaveAssign, LeaveAssign]
 ) -> None:
-    report = reverse("reports:report", args=["annual-leave"])
+    report = paths.report("annual-leave")
     assert _client(hr).get(URL).json()["report_url"] == report
     assert _client(viewer_only).get(URL).json()["report_url"] is None
 

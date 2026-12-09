@@ -8,22 +8,22 @@ echoes it."""
 from typing import Any, Literal, TypedDict
 
 from accounts.models import User
-from assistant.catalog import MODELS, PROVIDER_CHOICES
+from assistant.catalog import MODELS, PROVIDER_CHOICES, visible_provider_choices
 from assistant.check import check_connection
 from assistant.forms import AssistantSettingsForm
 from assistant.models import AssistantSettings
 from django.conf import settings
-from django.contrib.admin.models import ADDITION, CHANGE, LogEntry
-from django.contrib.admin.utils import construct_change_message
 from django.core.exceptions import NON_FIELD_ERRORS, PermissionDenied
 from django.db import transaction
 from django.http import Http404
 
+from adminpanel import audit
+from adminpanel.models import ADDITION, CHANGE
 from adminpanel.rights import NOT_FOUND_MESSAGE, can
 from adminpanel.service import SaveResult
 
 SINGLETON_PK = 1
-FORM_FIELDS = ("provider", "api_key", "model", "timeout")
+FORM_FIELDS = ("provider", "proxy_url", "api_key", "model", "timeout")
 MASK = "«…»"
 
 AssistantKind = Literal["choice", "password", "text", "number"]
@@ -75,7 +75,7 @@ def load_assistant_settings(user: User) -> AssistantSettingsOut:
         is_new=row is None,
         providers=[
             ProviderInfo(value=value, label=label, models=[model for model, _ in MODELS.get(value, [])])
-            for value, label in PROVIDER_CHOICES
+            for value, label in visible_provider_choices(instance.provider)
         ],
     )
 
@@ -84,7 +84,7 @@ def save_assistant_settings(user: User, values: dict[str, str]) -> SaveResult:
     """Save the settings page. The first save creates the one row (pk 1) and needs the change right only
     (AssistantSettingsAdmin has no add permission). A user who may not view the settings gets a 404, one who may not
     change them a PermissionDenied (403). An invalid form answers ok False and writes nothing. A valid one is saved in
-    one transaction with one LogEntry for the saving user; the log names the changed fields but never their values, so
+    one transaction with one audit row for the saving user; the log names the changed fields but never their values, so
     the key stays out of it. An empty key box keeps the saved key (the form's clean_api_key)."""
     if not can(user, AssistantSettings, "view"):
         raise Http404(NOT_FOUND_MESSAGE)
@@ -111,13 +111,7 @@ def save_assistant_settings(user: User, values: dict[str, str]) -> SaveResult:
         obj = form.save(commit=False)
         obj.pk = SINGLETON_PK
         obj.save(force_insert=is_new)
-        LogEntry.objects.log_actions(
-            user.pk,
-            [obj],
-            ADDITION if is_new else CHANGE,
-            construct_change_message(form, None, is_new),
-            single_object=True,
-        )
+        audit.log_action(user, obj, ADDITION if is_new else CHANGE, audit.change_message(form, is_new))
     return SaveResult(ok=True, id=obj.pk, form_errors=[], field_errors={})
 
 
@@ -154,6 +148,7 @@ def _instance(row: AssistantSettings | None) -> AssistantSettings:
     return AssistantSettings(
         pk=SINGLETON_PK,
         provider=settings.ASSISTANT_PROVIDER if settings.ASSISTANT_PROVIDER in dict(PROVIDER_CHOICES) else "",
+        proxy_url=settings.AI_PROXY_URL,
         api_key=settings.ASSISTANT_API_KEY,
         model=settings.ASSISTANT_MODEL,
         timeout=settings.ASSISTANT_TIMEOUT,
@@ -161,7 +156,7 @@ def _instance(row: AssistantSettings | None) -> AssistantSettings:
 
 
 def _form_data(values: dict[str, str]) -> dict[str, Any]:
-    """The POST-style data for the form: the four fields as typed text; names outside the form are ignored."""
+    """The POST-style data for the form: the form's fields as typed text; names outside the form are ignored."""
     return {name: "" if values.get(name) is None else str(values[name]) for name in FORM_FIELDS}
 
 

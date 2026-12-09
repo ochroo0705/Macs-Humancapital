@@ -1,10 +1,8 @@
-from collections.abc import Callable
 from datetime import date
 from typing import Any
 
 import pytest
 from accounts.models import User
-from django.test import Client
 from employees.models import Employee
 from macs.models import FamilyRelation, FamilyRow
 
@@ -78,11 +76,6 @@ def test_children_follow_parent_name_then_birth_date(hr_user: User, actor: User,
     _child(parent, _son(), "Первый", date(2010, 1, 1))
     rows = REPORT.rows(hr_user, Filters())
     assert _names(rows) == ["Первый", "Второй"]
-
-
-def test_accountant_refused(client: Client, login_as: Callable[..., User]) -> None:
-    login_as(client, "Accountant", "acc")
-    assert client.get("/reports/children/").status_code == 403
 
 
 def test_child_born_after_the_as_of_day_has_no_age(hr_user: User, hired: Employee) -> None:

@@ -1,14 +1,12 @@
 """The date grain of a category: month, quarter or year buckets (date_bucket), the grain argument of _key, and a date
 column as a chart or pivot category (Task 3)."""
 
-from collections.abc import Callable
 from datetime import date, datetime
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from accounts.models import User
-from django.test import Client
 
 from reports import layouts as layouts_mod
 from reports.filters import Filters
@@ -237,21 +235,6 @@ def test_blank_dates_do_not_break_the_span(accountant_user: User) -> None:
     assert layouts_mod.resolve(report, accountant_user, Filters(layout="chart"), mixed).grain == "month"
 
 
-def test_long_span_chart_page_selects_year(
-    client: Client, login_as: Callable[..., User], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A chart by a start date spanning 18 years: «Хуваалт» shows «Жил» and the data table has year labels."""
-    _use_dated_rows(monkeypatch, [_dated(date(2008, 5, 1), dept="Санхүү"), _dated(date(2026, 3, 1), dept="Санхүү")])
-    login_as(client, "HR")
-    response = client.get(PAGE, {"layout": "chart", "lby": "start"})
-    assert response.status_code == 200
-    assert '<option value="year" selected>Жил</option>' in response.content.decode()
-    labels = [point.label for point, _, _ in response.context["chart_lines"]]
-    assert labels[0] == "2008"
-    assert labels[-1] == "2026"
-    assert len(labels) == 19
-
-
 def test_hidden_date_column_is_never_the_category(hr_user: User) -> None:
     """pay_date needs macs.view_salary: HR may not group by it, so it is not offered and a request for it falls back."""
     report = _date_report(("chart",), columns=(NAME, START, PAY_DATE))
@@ -274,33 +257,6 @@ def _use_dated_rows(monkeypatch: pytest.MonkeyPatch, rows: list[Any]) -> None:
         layouts=("chart", "pivot"),
     )
     monkeypatch.setitem(REPORTS, KEY, report)
-
-
-def test_layout_bar_shows_grain_select_only_for_a_date_category(
-    client: Client, login_as: Callable[..., User], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    _use_dated_rows(monkeypatch, [_dated(date(2026, 3, 1), dept="Санхүү")])
-    login_as(client, "HR")
-    by_date = client.get(PAGE, {"layout": "chart", "lby": "start"}).content.decode()
-    assert 'name="lgrain"' in by_date
-    by_text = client.get(PAGE, {"layout": "chart", "lby": "dept"}).content.decode()
-    assert 'name="lgrain"' not in by_text
-    pivot_by_date = client.get(PAGE, {"layout": "pivot", "lby": "start"}).content.decode()
-    assert 'name="lgrain"' in pivot_by_date
-
-
-def test_chart_of_dates_links_its_buckets_by_a_between_rule(
-    client: Client, login_as: Callable[..., User], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Task 5 replaced Task 3's «no link» on a date bucket: «2026-03» now links by a «between» rule over its month
-    (test_drill_bucket.py covers the rule itself)."""
-    _use_dated_rows(monkeypatch, [_dated(date(2026, 3, 1)), _dated(date(2026, 3, 9))])
-    login_as(client, "HR")
-    response = client.get(PAGE, {"layout": "chart", "lby": "start", "lgrain": "month"})
-    assert response.status_code == 200
-    lines = response.context["chart_lines"]
-    assert [point.label for point, _, _ in lines] == ["2026-03"]
-    assert [href.count("rules=") for _, _, href in lines] == [1]
 
 
 def _pivot_report(group_options: tuple[str, ...] = ("dept",)) -> Report:

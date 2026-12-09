@@ -8,8 +8,8 @@ import logging
 from dataclasses import dataclass
 from typing import Any
 
+from config import paths
 from django.http import HttpRequest
-from django.urls import reverse
 
 from accounts.models import User
 
@@ -64,11 +64,11 @@ def _sees_recruitment(request: HttpRequest) -> bool:
 
 
 def _sees_workspace(request: HttpRequest) -> bool:
-    """Whether the «Асуулт, хүснэгт» link (workspace) shows: the workspace gate (assistant/ws_views.py), asked once per request."""
+    """Whether the «Асуулт, хүснэгт» link (workspace) shows: the workspace gate (assistant/ws_gate.py), asked once per request."""
     cached: bool | None = getattr(request, "_sees_workspace", None)
     if cached is None:
         try:
-            from assistant.ws_views import can_use_workspace  # local import: assistant imports accounts
+            from assistant.ws_gate import can_use_workspace  # local import: assistant imports accounts
 
             cached = bool(can_use_workspace(request.user))
         except Exception as exc:  # the top bar is on every page: a failed check means no entry, never a 500
@@ -117,11 +117,11 @@ def _staff_type_items(request: HttpRequest, user: User) -> list[NavItem]:
     match = request.resolver_match
     on_report = bool(match and match.app_name == "reports" and match.kwargs.get("key") == "staff-list")
     current = request.GET.get("emptype", "") if on_report else ""
-    base = reverse("reports:report", args=["staff-list"])
+    base = paths.report("staff-list")
     return [
         NavItem(
             label,
-            f"{base}?emptype={code}",
+            paths.with_query(base, {"emptype": str(code)}),
             current == str(code),
             compact=True,
             section="Ажилтны ангилал" if index == 0 else "",
@@ -133,7 +133,7 @@ def _staff_type_items(request: HttpRequest, user: User) -> list[NavItem]:
 def top_nav(request: HttpRequest, own_record: bool, leave_requests: dict[str, Any]) -> list[NavGroup]:
     """The groups of the top bar for this user, in order; groups with no link the user may open are left out.
 
-    `own_record` and `leave_requests` come from the cached template tags (`hr.own_record`, `leave_tags.requests_nav`)
+    `own_record` and `leave_requests` come from the cached template tags (`hr.own_record`, `leave.services.requests_nav.requests_nav`)
     so the bar costs no query of its own.
     """
     user = request.user
@@ -153,10 +153,10 @@ def top_nav(request: HttpRequest, own_record: bool, leave_requests: dict[str, An
 
     groups = [
         # Staff without the HR right land on their own page, so it is their first link; HR finds it in the user menu.
-        group("me", "Миний хуудас", NavItem("Миний хуудас", reverse("me"), name == "me"))
+        group("me", "Миний хуудас", NavItem("Миний хуудас", paths.me(), name == "me"))
         if own_record and not sees_staff
         else None,
-        group("today", "Өнөөдөр", NavItem("Өнөөдөр", reverse("employees:today"), name == "today"))
+        group("today", "Өнөөдөр", NavItem("Өнөөдөр", paths.employees_today(), name == "today"))
         if sees_staff
         else None,
         group(
@@ -164,7 +164,7 @@ def top_nav(request: HttpRequest, own_record: bool, leave_requests: dict[str, An
             "Ажилтнууд",
             NavItem(
                 "Ажилтнууд",
-                reverse("reports:report", args=["staff-list"]),
+                paths.report("staff-list"),
                 (
                     app == "employees"
                     and name not in ("today", "orders", "orders_print", "company", *SLOT_PAGES, *SELFFORM_PAGES)
@@ -177,7 +177,7 @@ def top_nav(request: HttpRequest, own_record: bool, leave_requests: dict[str, An
             else None,
             NavItem(
                 "Тушаалын бүртгэл",
-                reverse("employees:orders"),
+                paths.orders(),
                 name in ("orders", "orders_print"),
                 icon="order",
                 hint="Бүх тушаал, дугаар, хэвлэх",
@@ -186,7 +186,7 @@ def top_nav(request: HttpRequest, own_record: bool, leave_requests: dict[str, An
             else None,
             NavItem(
                 "Өөрөө бөглөх анкет",
-                reverse("employees:selfforms"),
+                paths.selfforms(),
                 app == "employees" and name in SELFFORM_PAGES,
                 _selfform_waiting(request),
                 icon="inbox",
@@ -201,7 +201,7 @@ def top_nav(request: HttpRequest, own_record: bool, leave_requests: dict[str, An
             "Чөлөө, амралт",
             NavItem(
                 "Чөлөө, амралт",
-                reverse("leave:list"),
+                paths.leave(),
                 app == "leave" and name not in ("requests", "request_detail"),
                 icon="calendar",
                 hint="Бүртгэл, үлдэгдэл, багийн хуанли",
@@ -210,7 +210,7 @@ def top_nav(request: HttpRequest, own_record: bool, leave_requests: dict[str, An
             else None,
             NavItem(
                 "Хүсэлт",
-                reverse("leave:requests"),
+                paths.leave_requests(),
                 app == "leave" and name in ("requests", "request_detail"),
                 leave_requests["count"],
                 icon="inbox",
@@ -224,7 +224,7 @@ def top_nav(request: HttpRequest, own_record: bool, leave_requests: dict[str, An
             "Ажилд авах",
             NavItem(
                 "Ажилд авах",
-                reverse("recruitment:vacancies"),
+                paths.recruitment(),
                 app == "recruitment",
                 icon="people",
                 hint="Ажлын байр, ажил хүсэгчид",
@@ -237,7 +237,7 @@ def top_nav(request: HttpRequest, own_record: bool, leave_requests: dict[str, An
             "Тайлан",
             NavItem(
                 "Тайлан",
-                reverse("reports:catalogue"),
+                paths.reports(),
                 app == "reports",
                 icon="chart",
                 hint="Тайлан харах, хэвлэх, Excel",
@@ -246,7 +246,7 @@ def top_nav(request: HttpRequest, own_record: bool, leave_requests: dict[str, An
             else None,
             NavItem(
                 "Компанийн байдал",
-                reverse("employees:company"),
+                paths.company(),
                 app == "employees" and name == "company",
                 icon="chart",
                 hint="Ажилтны тоо, эргэлт, хэлтэс, ажилласан хугацаа",
@@ -254,8 +254,8 @@ def top_nav(request: HttpRequest, own_record: bool, leave_requests: dict[str, An
             if sees_staff
             else None,
             NavItem(
-                "Бүртгэл",
-                reverse("logs:employee" if sees_staff else "logs:system"),
+                "Аудит",
+                paths.logs_employee() if sees_staff else paths.logs_system(),
                 app == "logs",
                 icon="history",
                 hint="Хэн, хэзээ, юу өөрчилсөн",
@@ -268,7 +268,7 @@ def top_nav(request: HttpRequest, own_record: bool, leave_requests: dict[str, An
             "Туслах",
             NavItem(
                 "Асуулт, хүснэгт",
-                reverse("assistant:workspace"),
+                paths.workspace(),
                 app == "assistant" and name in ("workspace", "workspace_tab"),
                 icon="chart",
                 hint="Асуултаар хүснэгт гаргах, шүүх, Excel",
@@ -277,7 +277,7 @@ def top_nav(request: HttpRequest, own_record: bool, leave_requests: dict[str, An
             else None,
             NavItem(
                 "Хадгалсан хүснэгт",
-                reverse("assistant:saved_list"),
+                paths.saved_list(),
                 app == "assistant" and name.startswith("saved"),
                 icon="chart",
                 hint="Асуултаар гаргаад хадгалсан хүснэгтүүд",
@@ -285,15 +285,29 @@ def top_nav(request: HttpRequest, own_record: bool, leave_requests: dict[str, An
             if _sees_workspace(request)
             else None,
         ),
+        # The React page /me/saved/ has no Django route, so its link is a literal URL; the SPA path decides `active`.
+        group(
+            "saved",
+            "Хадгалсан",
+            NavItem(
+                "Миний хадгалсан",
+                "/me/saved/",
+                getattr(request, "spa_path", request.path) == "/me/saved/",
+                icon="chart",
+                hint="Миний хадгалсан хүснэгт, харагдац",
+            )
+            if _sees_workspace(request) or user.has_perm("reports.view_reports")
+            else None,
+        ),
         group(
             "settings",
             "Тохиргоо",
-            NavItem("Жагсаалтууд", reverse("lists:index"), app == "lists", icon="list", hint="Сонголтын жагсаалтууд")
+            NavItem("Жагсаалтууд", paths.lists_index(), app == "lists", icon="list", hint="Сонголтын жагсаалтууд")
             if user.has_perm("lists.manage_lists")
             else None,
             NavItem(
                 "Орон тооны төлөвлөгөө",
-                reverse("employees:slots"),
+                paths.slots(),
                 app == "employees" and name in SLOT_PAGES,
                 icon="people",
                 hint="Албан тушаал, салбар тус бүрийн орон тоо",

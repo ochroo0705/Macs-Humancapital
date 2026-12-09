@@ -1638,6 +1638,11 @@
           "view_salary": {
             "title": "View Salary",
             "type": "boolean"
+          },
+          "view_staff_list": {
+            "default": true,
+            "title": "View Staff List",
+            "type": "boolean"
           }
         },
         "required": [
@@ -4537,6 +4542,11 @@
             "title": "Form Errors",
             "type": "array"
           },
+          "message": {
+            "default": "",
+            "title": "Message",
+            "type": "string"
+          },
           "ok": {
             "title": "Ok",
             "type": "boolean"
@@ -4802,6 +4812,16 @@
             "title": "Ok",
             "type": "boolean"
           },
+          "one_time_login": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OneTimeLoginOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "order_errors": {
             "items": {
               "type": "string"
@@ -4844,7 +4864,8 @@
           "form_errors",
           "order_errors",
           "candidate",
-          "submission"
+          "submission",
+          "one_time_login"
         ],
         "title": "HireResultOut",
         "type": "object"
@@ -8493,6 +8514,19 @@
         "title": "McpIssuedOut",
         "type": "object"
       },
+      "McpPlanOut": {
+        "properties": {
+          "in_plan": {
+            "title": "In Plan",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "in_plan"
+        ],
+        "title": "McpPlanOut",
+        "type": "object"
+      },
       "McpTokenFormOut": {
         "properties": {
           "can_add": {
@@ -8702,6 +8736,101 @@
           "workspace_enabled"
         ],
         "title": "MetaOut",
+        "type": "object"
+      },
+      "MySavedListOut": {
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "q": {
+            "title": "Q",
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/MySavedRowOut"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "visibility": {
+            "title": "Visibility",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rows",
+          "q",
+          "kind",
+          "visibility"
+        ],
+        "title": "MySavedListOut",
+        "type": "object"
+      },
+      "MySavedRowOut": {
+        "properties": {
+          "can_delete": {
+            "title": "Can Delete",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "open_url": {
+            "title": "Open Url",
+            "type": "string"
+          },
+          "report_key": {
+            "title": "Report Key",
+            "type": "string"
+          },
+          "report_title": {
+            "title": "Report Title",
+            "type": "string"
+          },
+          "updated": {
+            "format": "date-time",
+            "title": "Updated",
+            "type": "string"
+          },
+          "updated_on": {
+            "title": "Updated On",
+            "type": "string"
+          },
+          "visibility": {
+            "title": "Visibility",
+            "type": "string"
+          },
+          "visibility_label": {
+            "title": "Visibility Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name",
+          "report_key",
+          "report_title",
+          "visibility",
+          "visibility_label",
+          "updated",
+          "updated_on",
+          "open_url",
+          "can_delete"
+        ],
+        "title": "MySavedRowOut",
         "type": "object"
       },
       "NamedOptionOut": {
@@ -10702,6 +10831,11 @@
       },
       "PermItemOut": {
         "properties": {
+          "help": {
+            "default": "",
+            "title": "Help",
+            "type": "string"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -20873,6 +21007,33 @@
         ]
       }
     },
+    "/api/v1/admin-mcp/plan": {
+      "get": {
+        "operationId": "api_admin_mcp_token_plan",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpPlanOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Token Plan",
+        "tags": [
+          "admin-mcp"
+        ]
+      }
+    },
     "/api/v1/admin-mcp/tokens": {
       "post": {
         "operationId": "api_admin_mcp_token_issue",
@@ -24606,6 +24767,21 @@
         ]
       }
     },
+    "/api/v1/company/logo": {
+      "get": {
+        "operationId": "api_company_logo_company_logo",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Company Logo",
+        "tags": [
+          "company"
+        ]
+      }
+    },
     "/api/v1/employees": {
       "post": {
         "description": "Hire a new employee from the add form, the same hire as the Django page. `values` is a JSON object of HTML name\n-> string (every box, a checkbox as \"on\" or absent); `candidate` and `submission` are the hidden values the form\nposts back. A refused or invalid form answers 200 with ok false and nothing is written. 403 without the manage\nright, 400 for malformed values, 401 without a login.",
@@ -26554,6 +26730,45 @@
           }
         ],
         "summary": "Employee Personal Row Delete",
+        "tags": [
+          "employees"
+        ]
+      }
+    },
+    "/api/v1/employees/{pk}/photo": {
+      "get": {
+        "operationId": "api_employee_photo_employee_photo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pk",
+            "required": true,
+            "schema": {
+              "title": "Pk",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "side",
+            "required": true,
+            "schema": {
+              "title": "Side",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "Employee Photo",
         "tags": [
           "employees"
         ]
@@ -29508,6 +29723,64 @@
           }
         ],
         "summary": "Withdraw Request",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/v1/me/saved": {
+      "get": {
+        "operationId": "api_my_saved_my_saved_list",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "visibility",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Visibility",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MySavedListOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ],
+        "summary": "My Saved List",
         "tags": [
           "me"
         ]

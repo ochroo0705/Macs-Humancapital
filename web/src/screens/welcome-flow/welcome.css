@@ -73,10 +73,26 @@
   text-decoration: none;
 }
 
+/* Always visible: sticky at the top, over the page's moving background. Its height is the --w-topbar-h variable, which the
+   pinned journey and the anchor links use to keep clear of it. A soft blur keeps the text readable over the beam of light. */
+.welcome {
+  --w-topbar-h: 57px;
+}
+
 .welcome .w-topbar {
-  background: var(--w-bg);
+  position: sticky;
+  top: 0;
+  z-index: 20;
   color: var(--w-text);
-  border-bottom: 1px solid var(--w-line);
+  border-bottom: 1px solid transparent;
+  background: color-mix(in srgb, #15212e 55%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  transition: border-color 0.3s ease-out;
+}
+
+.welcome .w-topbar.is-scrolled {
+  border-bottom-color: var(--w-line);
 }
 
 .welcome .w-topbar-inner {
@@ -112,6 +128,31 @@
 
 .welcome .w-link-section {
   display: none;
+}
+
+/* Scroll-spy: the link of the section on screen gets a short accent underline. */
+.welcome .w-link-section {
+  position: relative;
+}
+
+.welcome .w-link-section::after {
+  content: "";
+  position: absolute;
+  inset: auto 10px -4px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--w-accent);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 0.25s ease-out;
+}
+
+.welcome .w-link-section[aria-current] {
+  font-weight: 600;
+}
+
+.welcome .w-link-section[aria-current]::after {
+  transform: scaleX(1);
 }
 
 @media (min-width: 640px) {
@@ -323,7 +364,16 @@
 }
 
 .welcome main > section[data-tone],
-.welcome header.w-topbar[data-tone],
 .welcome footer.w-footer[data-tone] {
   background: transparent;
+}
+
+/* Ruled rows (useRuleReveal): the top rule is a background line whose length follows --w-rule (0 to 1, default 1 = fully drawn).
+   The border stays as a transparent one so the row keeps the same height as before. */
+.welcome .w-ruled {
+  border-top-color: transparent;
+  background-image: linear-gradient(var(--w-line), var(--w-line));
+  background-repeat: no-repeat;
+  background-position: top left;
+  background-size: calc(var(--w-rule, 1) * 100%) 1px;
 }

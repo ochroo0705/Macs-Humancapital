@@ -6,11 +6,9 @@ from typing import Any
 
 import pytest
 from django.http import QueryDict
-from django.test import Client
-from employees.models import CompanySettings
 
 from reports.filters import parse_filters
-from reports.rules import Group, Rule, parse_rules
+from reports.rules import parse_rules
 from reports.staff_list import REPORT as STAFF_REPORT
 
 pytestmark = pytest.mark.django_db
@@ -45,21 +43,6 @@ def _option_url(page: str, name: str) -> str:
 def _rules_of(url: str) -> Any:
     query = url.split("?", 1)[1]
     return parse_rules(parse_filters(QueryDict(query)).rules)
-
-
-def test_default_window_is_30_for_both(client: Client, login_hr: Any) -> None:
-    page = client.get(PAGE).content.decode()
-    assert _rules_of(_option_url(page, CONTRACT)) == Group("and", (Rule("contract_end", "next_days", "30"),))
-    assert _rules_of(_option_url(page, PROBATION)) == Group("and", (Rule("probation_end", "next_days", "30"),))
-
-
-def test_changing_the_setting_changes_both(client: Client, login_hr: Any) -> None:
-    row = CompanySettings.get()
-    row.soon_days = 45
-    row.save()
-    page = client.get(PAGE).content.decode()
-    assert _rules_of(_option_url(page, CONTRACT)) == Group("and", (Rule("contract_end", "next_days", "45"),))
-    assert _rules_of(_option_url(page, PROBATION)) == Group("and", (Rule("probation_end", "next_days", "45"),))
 
 
 def test_template_order_and_names_unchanged() -> None:

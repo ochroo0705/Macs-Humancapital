@@ -673,6 +673,9 @@ def save_photo(employee: Employee, jpeg: bytes | None) -> None:
         EmployeePhoto.objects.filter(employee=employee).delete()
         if jpeg:
             EmployeePhoto.objects.create(employee=employee, data=jpeg)
+    from employees.images import forget_stored_photo
+
+    forget_stored_photo(employee)  # this object may have read the old photo (its memo): drop it
 
 
 def replace_photo_bytes(photo_id: int, data: bytes) -> None:

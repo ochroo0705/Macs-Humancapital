@@ -22,27 +22,27 @@ from datetime import datetime
 from typing import Any
 
 from accounts.models import User
+from config import paths
 from django import forms as django_forms
-from django.contrib import messages as flash
 from django.core.exceptions import NON_FIELD_ERRORS, PermissionDenied
 from django.forms import BaseForm
-from django.http import Http404, HttpRequest, QueryDict
-from django.urls import reverse
+from django.http import Http404, HttpRequest, HttpResponse, QueryDict
 from django.utils import timezone
 from django.utils.datastructures import MultiValueDict
 from employees import access
 from employees.forms import HireAddressForm
 from employees.selfform import service as selfform_service
+from employees.selfform.messages import NOTE_NEEDED, REASON_NEEDED
 from employees.services import hire_page, orders
 from employees.services.form_schema import describe_field, describe_form
+from employees.services.session_flash import ONE_TIME_LOGIN_KEY, remember_warning
 from employees.validators import normalize_register_no
-from employees.views import ONE_TIME_LOGIN_KEY, _remember_warning
-from employees.views_selfform import _NOTE_NEEDED, _REASON_NEEDED
 from ninja import File, Form, Router, Schema
 from ninja.errors import HttpError
 from ninja.files import UploadedFile
 from ninja.security import django_auth
 
+from api.employee import OneTimeLoginOut
 from api.employee_writes import EmployeeFormChoiceOut, EmployeeFormFieldOut
 from api.errors import ApiError
 from api.popups import order_note
@@ -221,6 +221,7 @@ class HireResultOut(Schema):
     order_errors: list[str]  # the order form's non-field messages, shown inside the order block; never in form_errors
     candidate: int | None  # the candidate a refused form still links to (posted back, so a second save is refused too)
     submission: int | None  # the self-form a refused form still hires from
+    one_time_login: OneTimeLoginOut | None  # the password, only when the new employee is not visible to the user
 
 
 def _user(request: HttpRequest) -> User:
@@ -458,6 +459,7 @@ def hire_form(request: HttpRequest, candidate: str = "", submission: str = "") -
 @hire_router.post("", auth=django_auth, response=HireResultOut)
 def hire_create(
     request: HttpRequest,
+    response: HttpResponse,  # type: ignore[type-arg]
     values: Form[str],
     candidate: Form[str] = "",
     submission: Form[str] = "",
@@ -493,17 +495,23 @@ def hire_create(
             "field_errors": field_errors,
             "form_errors": form_errors,
             "order_errors": order_errors,
+            "one_time_login": None,
             **ids,
         }
-    if outcome.login is not None:  # the password is shown once, on the employee page (the view's rule)
-        request.session[ONE_TIME_LOGIN_KEY] = outcome.login
-    _remember_warning(request, outcome.hire_order)
+    remember_warning(request, outcome.hire_order)
     pk = outcome.employee.pk
-    # A limited user may hire outside their scope: that page would 404, so the list opens instead.
+    one_time_login: dict[str, str] | None = None
+    # A limited user may hire outside their scope: the employee page would 404, so the people list opens instead, and
+    # that list cannot show the password. The password is answered here, once, and never kept in the session.
     if access.visible_employees(user).filter(pk=pk).exists():
-        redirect = reverse("employees:detail", args=[pk])
+        redirect = paths.employee(pk)
+        if outcome.login is not None:  # the password is shown once, on the employee page (the view's rule)
+            request.session[ONE_TIME_LOGIN_KEY] = outcome.login
     else:
-        redirect = reverse("employees:list")
+        redirect = paths.people_list()
+        if outcome.login is not None:
+            one_time_login = {"username": str(outcome.login["username"]), "password": str(outcome.login["password"])}
+            response["Cache-Control"] = "no-store"  # the answer carries the one-time password
     return {
         "ok": True,
         "pk": pk,
@@ -511,6 +519,7 @@ def hire_create(
         "field_errors": {},
         "form_errors": [],
         "order_errors": [],
+        "one_time_login": one_time_login,
         **ids,
     }
 
@@ -541,7 +550,8 @@ class HireReasonIn(Schema):
 class HireDecisionOut(Schema):
     ok: bool
     form_errors: list[str]
-    redirect: str  # on success: the Django self-forms list, where the flash message shows; "" on a refusal
+    redirect: str  # on success: the self-forms list page; "" on a refusal
+    message: str = ""  # on success: the confirmation sentence for the page to show; "" on a refusal
 
 
 def _manager(request: HttpRequest) -> User:
@@ -606,13 +616,17 @@ def hire_send_back(request: HttpRequest, pk: int, payload: HireNoteIn) -> dict[s
     user = _manager(request)
     invitation = _invitation(user, pk)
     if not payload.note.strip():
-        return _refused(_NOTE_NEEDED)
+        return _refused(NOTE_NEEDED)
     try:
         selfform_service.send_back(invitation, note=payload.note, by=user)
     except selfform_service.SelfFormError as error:
         return _refused(str(error))
-    flash.success(request, "Анкетыг ажилтанд буцаалаа. Ажилтан засаад дахин илгээнэ.")
-    return {"ok": True, "form_errors": [], "redirect": reverse("employees:selfforms")}
+    return {
+        "ok": True,
+        "form_errors": [],
+        "redirect": paths.selfforms(),
+        "message": "Анкетыг ажилтанд буцаалаа. Ажилтан засаад дахин илгээнэ.",
+    }
 
 
 @selfform_router.post("/{pk}/reject", auth=django_auth, response=HireDecisionOut)
@@ -622,10 +636,14 @@ def hire_reject(request: HttpRequest, pk: int, payload: HireReasonIn) -> dict[st
     user = _manager(request)
     invitation = _invitation(user, pk)
     if not payload.reason.strip():
-        return _refused(_REASON_NEEDED)
+        return _refused(REASON_NEEDED)
     try:
         selfform_service.reject(invitation, reason=payload.reason, by=user)
     except selfform_service.SelfFormError as error:
         return _refused(str(error))
-    flash.success(request, "Анкетыг татгалзлаа. Ажилтан дахин бөглөх боломжгүй болсон.")
-    return {"ok": True, "form_errors": [], "redirect": reverse("employees:selfforms")}
+    return {
+        "ok": True,
+        "form_errors": [],
+        "redirect": paths.selfforms(),
+        "message": "Анкетыг татгалзлаа. Ажилтан дахин бөглөх боломжгүй болсон.",
+    }

@@ -1,9 +1,16 @@
+import type { ReactElement } from "react";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { MemoryRouter } from "react-router";
 import { copy } from "./copy";
 import { Footer } from "./Footer";
 import { TopBar } from "./TopBar";
 import WelcomePage from "./WelcomePage";
+
+// The top bar's login link is a router link, so the page renders inside a router, as the app does.
+function renderInRouter(ui: ReactElement) {
+  return render(<MemoryRouter>{ui}</MemoryRouter>);
+}
 
 afterEach(() => {
   cleanup();
@@ -37,7 +44,7 @@ describe("welcome copy", () => {
 
 describe("Footer", () => {
   it("shows the phone and email from copy, with tel and mailto links", () => {
-    render(<Footer />);
+    renderInRouter(<Footer />);
 
     expect(screen.getByText(copy.footer.company)).toBeTruthy();
     expect(screen.getByText(copy.footer.phone)).toBeTruthy();
@@ -50,7 +57,7 @@ describe("Footer", () => {
 
 describe("TopBar", () => {
   it("has a login link to /login and a demo link to #demo", () => {
-    const { container } = render(<TopBar />);
+    const { container } = renderInRouter(<TopBar />);
 
     expect(screen.getByText(copy.brand)).toBeTruthy();
     const login = container.querySelector('a[href="/login"]');
@@ -60,7 +67,7 @@ describe("TopBar", () => {
   });
 
   it("takes the nav label from copy, not from a literal in the component", () => {
-    const { container } = render(<TopBar />);
+    const { container } = renderInRouter(<TopBar />);
 
     expect(container.querySelector("nav")?.getAttribute("aria-label")).toBe(copy.nav.label);
   });
@@ -68,7 +75,7 @@ describe("TopBar", () => {
 
 describe("WelcomePage", () => {
   it("renders the top bar, the page main element and the footer", () => {
-    const { container } = render(<WelcomePage />);
+    const { container } = renderInRouter(<WelcomePage />);
 
     expect(screen.getByTestId("welcome-page")).toBeTruthy();
     expect(container.querySelector('a[href="/login"]')).toBeTruthy();
@@ -76,7 +83,7 @@ describe("WelcomePage", () => {
   });
 
   it("places the sections in order inside main: hero, template, import, macs, self-form, law, story, showcase, faq, demo", () => {
-    render(<WelcomePage />);
+    renderInRouter(<WelcomePage />);
 
     const main = screen.getByTestId("welcome-page");
     const ids = ["hero", "template", "import", "macs", "self-form", "law", "story", "showcase", "faq", "demo"];
@@ -92,7 +99,7 @@ describe("WelcomePage", () => {
   });
 
   it("puts the top bar before main and the footer after main", () => {
-    const { container } = render(<WelcomePage />);
+    const { container } = renderInRouter(<WelcomePage />);
 
     const main = screen.getByTestId("welcome-page");
     const topbar = container.querySelector("header.w-topbar")!;
@@ -105,7 +112,7 @@ describe("WelcomePage", () => {
 
   it("sets document.title on mount and restores the previous title on unmount", () => {
     document.title = "Before";
-    const { unmount } = render(<WelcomePage />);
+    const { unmount } = renderInRouter(<WelcomePage />);
 
     expect(document.title).toBe("MACS Human Capital");
     unmount();
@@ -113,13 +120,13 @@ describe("WelcomePage", () => {
   });
 
   it("has exactly one h1 on the page", () => {
-    const { container } = render(<WelcomePage />);
+    const { container } = renderInRouter(<WelcomePage />);
 
     expect(container.querySelectorAll("h1")).toHaveLength(1);
   });
 
   it("has a target for every in-page link", () => {
-    const { container } = render(<WelcomePage />);
+    const { container } = renderInRouter(<WelcomePage />);
 
     const links = Array.from(container.querySelectorAll<HTMLAnchorElement>('a[href^="#"]'));
     expect(links.length).toBeGreaterThan(0);
@@ -130,7 +137,7 @@ describe("WelcomePage", () => {
   });
 
   it("does not use the XE4 denylist words anywhere in the rendered text", () => {
-    const { container } = render(<WelcomePage />);
+    const { container } = renderInRouter(<WelcomePage />);
 
     expect(container.textContent).not.toMatch(/хуучин|\bold\b|\blegacy\b|\boutdated\b|\breplaced\b/i);
   });
@@ -156,7 +163,7 @@ describe("WelcomePage with reduced motion", () => {
 
   it("renders with no inline opacity 0 or visibility hidden, and no pin spacer", () => {
     stubReducedMotion();
-    const { container } = render(<WelcomePage />);
+    const { container } = renderInRouter(<WelcomePage />);
 
     expect(container.querySelectorAll('[style*="opacity: 0"]')).toHaveLength(0);
     expect(container.querySelectorAll('[style*="visibility: hidden"]')).toHaveLength(0);

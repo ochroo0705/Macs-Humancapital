@@ -1,12 +1,12 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { useDeleteSaved, useSavedList, type SavedTableRowOut } from "../../../api/assistantWorkspace";
-import { AppLink, legacyOrigin } from "../../../lib/AppLink";
-import { isPorted } from "../../../lib/ported";
+import { AppLink } from "../../../lib/AppLink";
 import { NotFound } from "../../../routes/ErrorPage";
 import { useDebouncedField } from "../../logs/useDebouncedField";
 import { useMainWidth } from "../../../shell/mainWidth";
 import { errorText } from "../TabMenu";
+import { ConfirmDelete } from "./ConfirmDelete";
 
 // Port of app/assistant/templates/assistant/saved_list.html: the saved tables the viewer may see, at /assistant/saved/.
 // Classes, Mongolian text and the element order are copied from the template. The search (`?q=`) and the visibility
@@ -31,10 +31,8 @@ function isMissing(error: unknown): boolean {
   return (error as { status?: number } | null)?.status === 404;
 }
 
-// The «Устгах» control of one row (drawn only where the row says can_delete). It is the confirm-without-a-pop-up
-// pattern (UI_RULES 3, saved_list.html): the summary opens a panel that asks «"<name>" устгах уу?» and holds the red
-// «Устгах». The click stops at the control, so the row does not open. A refusal shows its line under the control; a
-// deleted row leaves the list when the lists are read again (useDeleteSaved), and onDone gets the line «Устгалаа.».
+// The delete of one row: the hook wiring here; the confirm markup is ConfirmDelete. A deleted row leaves the list when the
+// lists are read again (useDeleteSaved), and onDone gets the server's line «Устгалаа.».
 function DeleteSaved({ row, onDone }: { row: SavedTableRowOut; onDone: (text: string) => void }) {
   const [notice, setNotice] = useState<string | null>(null);
   const remove = useDeleteSaved(row.id, { onDeleted: (out) => onDone(out.text) });
@@ -44,34 +42,7 @@ function DeleteSaved({ row, onDone }: { row: SavedTableRowOut; onDone: (text: st
     remove.mutate(undefined, { onError: (error) => setNotice(errorText(error)) });
   }
 
-  return (
-    <div className="inline-block text-left">
-      <details data-row-menu className="relative inline-block">
-        <summary className="cursor-pointer list-none rounded px-2 py-1 text-red-600 hover:bg-red-50 max-sm:min-h-11 [&::-webkit-details-marker]:hidden">
-          Устгах
-        </summary>
-        <div
-          data-row-menu-panel
-          className="absolute right-0 z-20 mt-1 grid w-56 gap-2 rounded-lg border border-slate-200 bg-surface p-3 text-left shadow-lg"
-        >
-          <p className="text-sm text-slate-800">{`«${row.name}» устгах уу?`}</p>
-          <button
-            type="button"
-            onClick={onConfirm}
-            disabled={remove.isPending}
-            className="rounded-lg bg-red-600 px-4 py-2 text-sm text-white hover:bg-red-700 disabled:opacity-60 max-sm:min-h-11"
-          >
-            Устгах
-          </button>
-        </div>
-      </details>
-      {notice !== null ? (
-        <p role="alert" className="mt-1 text-sm text-red-700">
-          {notice}
-        </p>
-      ) : null}
-    </div>
-  );
+  return <ConfirmDelete name={row.name} pending={remove.isPending} notice={notice} onConfirm={onConfirm} />;
 }
 
 export function SavedListPage() {
@@ -128,11 +99,9 @@ export function SavedListPage() {
     flush();
   }
 
-  // A whole row opens the table's page: the router for a ported path, a full page load into Django otherwise (AppLink's rule).
+  // A whole row opens the table's page through the router.
   function openRow(id: number) {
-    const to = savedHref(id);
-    if (isPorted(to)) navigate(to);
-    else window.location.assign(legacyOrigin() + to);
+    navigate(savedHref(id));
   }
 
   if (isMissing(query.error)) return <NotFound />;

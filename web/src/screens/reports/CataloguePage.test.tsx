@@ -3,7 +3,6 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import type { ReportCatalogueOut } from "../../api/reports";
-import { legacyOrigin } from "../../lib/AppLink";
 import { CataloguePage } from "./CataloguePage";
 
 // The API client is replaced by a stub that answers by path, so the real hooks run (as ListsIndexPage.test.tsx).
@@ -199,13 +198,13 @@ describe("CataloguePage", () => {
     expect(screen.getByTestId("loc").textContent).toBe("/reports/");
   });
 
-  it("built_card_links_through_applink_to_the_django_report_page", async () => {
+  it("built_card_links_through_applink_to_the_report_page", async () => {
     renderPage("/reports/");
     await screen.findByText("Чөлөөний үлдэгдэл");
 
-    // /reports/<key>/ is not PORTED yet: the link is a full page load to Django.
+    // /reports/<key>/ is a router link to the report page.
     const link = screen.getByRole("link", { name: "Чөлөөний үлдэгдэл" });
-    expect(link.getAttribute("href")).toBe(legacyOrigin() + "/reports/leave-balance/");
+    expect(link.getAttribute("href")).toBe("/reports/leave-balance/");
     expect(hasClass(link, "after:absolute") && hasClass(link, "after:inset-0")).toBe(true);
   });
 

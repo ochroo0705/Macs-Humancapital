@@ -1,6 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useNavigate } from "react-router";
-import { useIssueToken, useTokenForm } from "../../../api/adminMcp";
+import { isNotInPlan, useAdminMcpPlan, useIssueToken, useTokenForm } from "../../../api/adminMcp";
 import type { AdminFieldOut } from "../../../api/adminPanel";
 import type { ApiFailure } from "../../../api/mutate";
 import { AppLink } from "../../../lib/AppLink";
@@ -9,13 +9,15 @@ import { Forbidden, NotFound } from "../../../routes/ErrorPage";
 import { SAVE_FAILED_TEXT } from "../../employee/PageForm";
 import { AdminField } from "../AdminField";
 import { TokenShownPanel } from "./TokenShownPanel";
+import { NotInPlanPanel } from "./NotInPlanPanel";
+import { AdminBack } from "../AdminBack";
 
 // The issue page of an MCP access token (/admin-app/mcp-tokens/new/). The user and the name are sent; the raw token comes
 // back once and is shown by TokenShownPanel. Leaving the page (or «Болсон») drops it: it is kept only in this page's state.
 // Tokens are revoked from the list, never deleted (docs/UI_RULES.md §6a).
 
 const LIST_PATH = "/admin-app/mcp-tokens/";
-const TITLE = "MCP токен үүсгэх";
+const TITLE = "AI холболтын токен үүсгэх";
 const LOADING = "Ачаалж байна…";
 const LOAD_FAILED = "Мэдээлэл ачаалж чадсангүй.";
 const NO_ADD = "Токен үүсгэх эрх танд алга.";
@@ -43,6 +45,7 @@ const NAME_FIELD: AdminFieldOut = {
 export function IssueTokenPage(): ReactNode {
   const navigate = useNavigate();
   const query = useTokenForm();
+  const plan = useAdminMcpPlan();
   const issue = useIssueToken();
   const data = query.data;
 
@@ -52,9 +55,14 @@ export function IssueTokenPage(): ReactNode {
   const [formErrors, setFormErrors] = useState<string[]>([]);
   // The raw token of a successful issue. Held only here; gone when the page is left.
   const [issued, setIssued] = useState<string | null>(null);
+  // Set when an issue answers not_in_plan: the page then shows the plan notice instead of the form.
+  const [refusedByPlan, setRefusedByPlan] = useState(false);
+
+  // A plan read that FAILS does not hide the form: the server still refuses an issue outside the plan.
+  const notInPlan = refusedByPlan || plan.data?.in_plan === false;
 
   // Typed text that is not saved yet asks before the page is left (unsaved.ts).
-  useUnsavedFlag("mcp-token-form", issued === null && (userId !== "" || name !== ""));
+  useUnsavedFlag("mcp-token-form", issued === null && !notInPlan && (userId !== "" || name !== ""));
   useUnsavedGuard();
 
   if (query.isError && data === undefined) {
@@ -88,6 +96,12 @@ export function IssueTokenPage(): ReactNode {
             : [SAVE_FAILED_TEXT],
       );
     } catch (error) {
+      if (isNotInPlan(error)) {
+        setRefusedByPlan(true);
+        setFieldErrors({});
+        setFormErrors([]);
+        return;
+      }
       const failure = error as Partial<ApiFailure>;
       setFieldErrors(failure.fieldErrors ?? {});
       setFormErrors(failure.formErrors && failure.formErrors.length > 0 ? failure.formErrors : [SAVE_FAILED_TEXT]);
@@ -110,15 +124,7 @@ export function IssueTokenPage(): ReactNode {
 
   return (
     <>
-      <nav className="flex flex-wrap items-center gap-2 text-sm" aria-label="Замын хэсэг">
-        <AppLink to="/admin-app/" className={NAV_LINK}>
-          Админ хэсэг
-        </AppLink>
-        <span className="text-slate-400">/</span>
-        <AppLink to={LIST_PATH} className={NAV_LINK}>
-          Жагсаалт
-        </AppLink>
-      </nav>
+      <AdminBack to={LIST_PATH} />
 
       {data === undefined ? (
         query.isError ? (
@@ -128,12 +134,17 @@ export function IssueTokenPage(): ReactNode {
         ) : (
           <p className="mt-4 text-sm text-slate-500">{LOADING}</p>
         )
+      ) : plan.isPending && !refusedByPlan ? (
+        // The form is not drawn until the plan is known, so it never flashes before the notice.
+        <p className="mt-4 text-sm text-slate-500">{LOADING}</p>
       ) : (
         <>
           <h1 className="mt-3 text-xl font-semibold">{TITLE}</h1>
 
           {issued !== null ? (
             <TokenShownPanel token={issued} onDone={() => navigate(LIST_PATH)} />
+          ) : notInPlan ? (
+            <NotInPlanPanel backTo={LIST_PATH} />
           ) : data.can_add ? (
             <form noValidate className="mt-4 max-w-2xl space-y-4" onSubmit={submit}>
               {formErrors.length > 0 ? (

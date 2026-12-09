@@ -28,10 +28,10 @@ from typing import Any, Literal
 from accounts.audit import record_export
 from accounts.models import User
 from checklists import access as checklist_access
+from config import paths
 from django.http import HttpRequest, HttpResponse, QueryDict
-from django.urls import reverse
 from django.utils import timezone
-from employees.templatetags.hr import mnt
+from employees.hr_format import mnt
 from ninja import Router, Schema
 from ninja.security import django_auth
 from reports import registry
@@ -897,7 +897,7 @@ def report_page(request: HttpRequest, response: HttpResponse, key: str, offset: 
     report = _report_for(key, user)
     response["Cache-Control"] = "no-store"
     params = _filters_query(request)
-    path = reverse("reports:report", args=[key])
+    path = paths.report(key)
     target = default_view_redirect(params, False, request.method or "GET", user, report)
     if target:
         return ReportPageOut(redirect=target, title="", layout="", head=None, bar=None, table=None, layout_page=None)
@@ -928,7 +928,7 @@ def report_rows(request: HttpRequest, response: HttpResponse, key: str, offset: 
     # no filter bar: a batch draws only its rows, and the bar's option lists are queries it must not run
     page = table_page(
         _filters_query(request),
-        reverse("reports:report", args=[key]),
+        paths.report(key),
         user,
         report,
         parse_offset(offset),
@@ -945,7 +945,7 @@ def report_cards(request: HttpRequest, response: HttpResponse, key: str, offset:
     report = _report_for(key, user)
     response["Cache-Control"] = "no-store"
     params = _filters_query(request)
-    path = reverse("reports:report", args=[key])
+    path = paths.report(key)
     page = table_page(params, path, user, report, parse_offset(offset), with_bar=False)
     if page.layout != "cards":
         raise ApiError(404, [NOT_FOUND], code="not_found")
@@ -1533,7 +1533,7 @@ def view_create(request: HttpRequest, key: str, payload: ReportViewIn) -> dict[s
     result = saved_views.create_view(user, report, payload.model_dump())
     if result.view is None:
         return _view_refused(result)
-    return _view_saved(_view_url(reverse("reports:report", args=[key]), result.view.query))
+    return _view_saved(_view_url(paths.report(key), result.view.query))
 
 
 @report_router.post("/views/{pk}", response=ReportViewResultOut)
@@ -1560,4 +1560,4 @@ def view_delete(request: HttpRequest, pk: int) -> dict[str, Any]:
     with service_errors():
         view = saved_views.view_for(user, pk)
         key = saved_views.delete_view(user, view)
-    return _view_saved(reverse("reports:report", args=[key]))
+    return _view_saved(paths.report(key))

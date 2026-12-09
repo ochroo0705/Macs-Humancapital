@@ -7,10 +7,9 @@ the database, never from the model (spec, Safety). Nothing here writes data.
 
 from dataclasses import dataclass
 from datetime import date
-from urllib.parse import urlencode
 
 from accounts.models import User
-from django.urls import reverse
+from config import paths
 from employees import access
 from employees.listing import employee_rows
 from employees.models import Employee
@@ -88,7 +87,7 @@ def _names_someone(text: str, field: AskableField) -> bool:
 
 
 def _field_url(pk: int, field: AskableField) -> str:
-    return reverse("employees:detail", args=[pk]) + f"#{field.tab}-{field.key}"
+    return paths.with_fragment(paths.employee(pk), f"{field.tab}-{field.key}")
 
 
 def field_address(pk: int, field_key: str) -> str:
@@ -100,7 +99,7 @@ def field_address(pk: int, field_key: str) -> str:
 def leave_address(pk: int, shared: tuple[tuple[str, str], ...]) -> str:
     """The leave form with one employee added to the sentence's validated type, dates and origin (`shared`, from the
     answer). A pick's row uses it; the same parts go in the single-person address."""
-    return reverse("leave:add") + "?" + urlencode([("employee", str(pk)), *shared])
+    return paths.popup("leave_add", **dict([("employee", str(pk)), *shared]))
 
 
 def field_answer(user: User, text: str, day: date, field_key: str, own: bool) -> FieldAnswer:
@@ -213,5 +212,5 @@ def leave_form_answer(
         params["employee"] = str(people[0].employee.pk)
         filled.insert(0, f"Ажилтан: {people[0].employee.full_name}")
     params.update(shared)
-    url = reverse("leave:add") + "?" + urlencode(params)
+    url = paths.popup("leave_add", **params)
     return LeaveFormAnswer("form", people=people, url=url, filled=tuple(filled), open_parts=tuple(open_parts))

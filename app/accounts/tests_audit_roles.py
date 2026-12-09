@@ -51,32 +51,6 @@ def _entries(action: str) -> list[SystemLogEntry]:
     return list(SystemLogEntry.objects.filter(action=action).order_by("id"))
 
 
-def test_adding_user_to_hr_group_is_logged_with_admin_actor(admin_client: Client, root: User) -> None:
-    hr, _ = Group.objects.get_or_create(name=HR)
-    staff = User.objects.create_user("audit_staff", password="Staff-pass-1")  # noqa: S106
-
-    response = admin_client.post(
-        f"/admin/accounts/user/{staff.pk}/change/",
-        _change_data(staff, groups=[hr.pk]),
-    )
-
-    assert response.status_code == 302
-    # The form also drops the default Employee role (a second groups_changed line), so pick the HR add.
-    entry = SystemLogEntry.objects.get(action="groups_changed", target_label="audit_staff", message=f"Нэмсэн: {HR}")
-    assert entry.actor == root and entry.actor_name == root.username
-    assert entry.target_type == "user"
-
-
-def test_making_user_inactive_records_old_and_new(admin_client: Client) -> None:
-    staff = User.objects.create_user("audit_inactive", password="Staff-pass-1")  # noqa: S106
-
-    admin_client.post(f"/admin/accounts/user/{staff.pk}/change/", _change_data(staff, is_active=None))
-
-    entry = SystemLogEntry.objects.get(action="user_active_changed", target_label="audit_inactive")
-    assert entry.message == "Идэвхтэй"
-    assert entry.changes == [{"field": "Идэвхтэй", "old": "Тийм", "new": "Үгүй"}]
-
-
 def test_adding_permission_to_role_group_is_logged(root: User) -> None:
     hr, _ = Group.objects.get_or_create(name=HR)
     audit_context.set_context(root, "10.0.0.7")
@@ -88,36 +62,21 @@ def test_adding_permission_to_role_group_is_logged(root: User) -> None:
     assert "view_audit" in entry.message and entry.actor == root and entry.ip == "10.0.0.7"
 
 
-def test_creating_user_records_login_created(admin_client: Client) -> None:
-    admin_client.post("/admin/accounts/user/add/", {"username": "audit_new"})
-
-    entry = SystemLogEntry.objects.get(action="login_created", target_label="audit_new")
-    assert entry.target_type == "user"
-
-
 def test_own_password_change_is_logged_without_password_text(client: Client) -> None:
     user = User.objects.create_user("audit_self", password="Old-pass-1")  # noqa: S106
     client.force_login(user)
 
     response = client.post(
-        "/password/change/",
+        "/api/v1/auth/password",
         {"old_password": "Old-pass-1", "new_password1": "New-pass-2x", "new_password2": "New-pass-2x"},
+        content_type="application/json",
     )
 
-    assert response.status_code == 302
+    assert response.status_code == 204
     entry = SystemLogEntry.objects.get(action="password_changed")
     assert entry.actor == user and entry.target_label == "audit_self"
     assert entry.message == "" and entry.changes == []
     assert "New-pass-2x" not in entry.target_label and "Old-pass-1" not in entry.target_label
-
-
-def test_admin_password_reset_is_logged_with_target_user(admin_client: Client, root: User) -> None:
-    user = User.objects.create_user("audit_reset", password="Old-pass-1")  # noqa: S106
-
-    admin_client.post(f"/admin/accounts/user/{user.pk}/password/")
-
-    entry = SystemLogEntry.objects.get(action="password_reset")
-    assert entry.actor == root and entry.target_type == "user" and entry.target_label == "audit_reset"
 
 
 def test_rolled_back_change_leaves_no_line(root: User) -> None:
@@ -147,16 +106,6 @@ def test_log_failure_blocks_role_change(monkeypatch: pytest.MonkeyPatch, root: U
         staff.groups.add(hr)
 
     assert not staff.groups.filter(pk=hr.pk).exists()
-
-
-def test_admin_staff_flag_change_is_logged_as_staff_changed(admin_client: Client) -> None:
-    staff = User.objects.create_user("audit_staffflag", password="Staff-pass-1")  # noqa: S106
-
-    admin_client.post(f"/admin/accounts/user/{staff.pk}/change/", _change_data(staff, is_staff="on"))
-
-    entry = SystemLogEntry.objects.get(action="staff_changed", target_label="audit_staffflag")
-    assert entry.changes == [{"field": "Удирдлагын хэсэг", "old": "Үгүй", "new": "Тийм"}]
-    assert not SystemLogEntry.objects.filter(action="permissions_changed", target_label="audit_staffflag").exists()
 
 
 def test_fresh_user_gets_no_employee_line_but_later_group_is_logged_once(root: User) -> None:

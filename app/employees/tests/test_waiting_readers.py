@@ -15,13 +15,12 @@ from leave.services import entitlement as leave_entitlement
 from macs.models import ContactRow, ContactType, FiredReason
 
 from employees import attention, history_range
-from employees.tests.helpers import next_order_number
 from employees.listing import employee_rows, row_for
 from employees.models import Employee, JobRecord, JobStatus
 from employees.services import events, history, macs_writes
+from employees.services.detail_page import _next_event, change_rows, order_rows
 from employees.tests.conftest import named, set_ext
-from employees.tests.helpers import record_signed
-from employees.views import _next_event, change_rows, order_rows
+from employees.tests.helpers import next_order_number, record_signed
 
 pytestmark = pytest.mark.django_db
 
@@ -67,7 +66,7 @@ def _waiting_termination(emp: Employee, actor: User, effective: date) -> None:
         reason="",
         note="",
         by=actor,
-        fired_reason=named(FiredReason, REASON),
+        fired_reason=named(FiredReason, REASON),
         order_number=next_order_number(),
     )
     assert ev.applied_at is None
@@ -108,7 +107,7 @@ def test_applied_past_termination_is_seen_by_flags(emp: Employee, actor: User, t
         reason="",
         note="",
         by=actor,
-        fired_reason=named(FiredReason, REASON),
+        fired_reason=named(FiredReason, REASON),
         order_number=next_order_number(),
     )
     left_view = JobRecord(employee=emp, status=JobStatus.LEFT)
@@ -128,7 +127,7 @@ def test_waiting_future_transfer_not_in_scheduled_attention(
         salary=None,
         reason="",
         note="",
-        by=actor,
+        by=actor,
         order_number=next_order_number(),
     )
     assert ev.applied_at is None
@@ -147,7 +146,7 @@ def test_applied_future_transfer_is_in_scheduled_attention(
         salary=None,
         reason="",
         note="",
-        by=actor,
+        by=actor,
         order_number=next_order_number(),
     )
     assert ev.applied_at is not None
@@ -165,7 +164,7 @@ def test_waiting_future_transfer_is_the_next_change(emp: Employee, actor: User, 
         salary=None,
         reason="",
         note="",
-        by=actor,
+        by=actor,
         order_number=next_order_number(),
     )
     nxt = _next_event(emp, True, today)
@@ -183,7 +182,7 @@ def test_waiting_rehire_does_not_count_as_rehire(emp: Employee, actor: User) -> 
         reason="",
         note="",
         by=actor,
-        fired_reason=named(FiredReason, REASON),
+        fired_reason=named(FiredReason, REASON),
         order_number=next_order_number(),
     )
     rehire = events.record(
@@ -194,7 +193,7 @@ def test_waiting_rehire_does_not_count_as_rehire(emp: Employee, actor: User) -> 
         salary=Decimal("3100000"),
         reason="",
         note="",
-        by=actor,
+        by=actor,
         order_number=next_order_number(),
     )
     assert rehire.applied_at is None
@@ -212,7 +211,7 @@ def test_work_tab_history_has_no_row_for_waiting_change(emp: Employee, actor: Us
         salary=None,
         reason="",
         note="",
-        by=actor,
+        by=actor,
         order_number=next_order_number(),
     )
     assert waiting.applied_at is None
@@ -235,7 +234,7 @@ def test_signed_change_has_its_work_tab_row(emp: Employee, actor: User, today: d
         salary=None,
         reason="",
         note="",
-        by=actor,
+        by=actor,
         order_number=next_order_number(),
     )
     assert signed.applied_at is not None

@@ -6,12 +6,9 @@ from datetime import date, datetime, timedelta
 from typing import Any
 
 import pytest
-import segno
 from accounts.models import SystemLogEntry, User
-from django.contrib.auth.models import Group
 from django.forms.models import model_to_dict
-from django.test import Client, RequestFactory
-from django.urls import reverse
+from django.test import Client
 from django.utils import timezone
 
 from employees import daily_sync
@@ -182,21 +179,6 @@ def test_purged_row_is_not_fillable(actor: User) -> None:
     assert not is_fillable(inv)
 
 
-def test_extend_button_is_absent_on_show_page_of_purged_row(client: Client, actor: User) -> None:
-    hr = User.objects.create_user("hr_purged_show", password=PASSWORD)  # noqa: S106
-    hr.groups.add(Group.objects.get(name="HR"))
-    client.force_login(hr)
-    inv = _invitation(actor, status=SelfFormStatus.OPEN, expires_at=_ago(31))
-    assert purge_old(_today()) == 1
-
-    response = client.get(reverse("employees:selfform_show", args=[inv.pk]))
-
-    content = response.content.decode()
-    assert response.status_code == 200
-    assert "Хариулт устгагдсан" in content
-    assert reverse("employees:selfform_extend", args=[inv.pk]) not in content
-
-
 def test_abandoned_draft_cleared_after_expiry_plus_retention(actor: User) -> None:
     abandoned = _invitation(actor, status=SelfFormStatus.OPEN, expires_at=_ago(31))
     expired_recently = _invitation(actor, status=SelfFormStatus.OPEN, expires_at=_ago(10))
@@ -324,31 +306,12 @@ def superuser_client(client: Client) -> Client:
     return client
 
 
-def test_admin_change_page_shows_selfform_fieldset(superuser_client: Client) -> None:
-    row = CompanySettings.get()
-    response = superuser_client.get(reverse("admin:employees_companysettings_change", args=[row.pk]))
-    content = response.content.decode()
-    assert response.status_code == 200
-    assert "Өөрөө бөглөх анкет" in content
-    for name in (
-        "selfform_base_url",
-        "selfform_notice",
-        "selfform_retention_days",
-        "selfform_default_hours",
-    ):
-        assert f'name="{name}"' in content
-
-
 def _admin_form(row: CompanySettings, **overrides: Any) -> Any:
-    from django.contrib.admin.sites import site
+    from employees.company_form import class_for_panel
 
-    admin = site._registry[CompanySettings]
-    request = RequestFactory().get("/")
-    request.user = User.objects.create_superuser("company_form", password=PASSWORD)  # noqa: S106
     data = {k: v for k, v in model_to_dict(row).items() if v is not None}
     data.update(overrides)
-    form_class = admin.get_form(request, row)
-    return form_class(data=data, instance=row)
+    return class_for_panel()(data=data, instance=row)
 
 
 @pytest.mark.parametrize(
@@ -389,19 +352,3 @@ def test_admin_help_says_placeholder_when_notice_is_blank() -> None:
     assert "баталгаажуул" in form.fields["selfform_notice"].help_text.lower()
 
 
-def test_link_page_survives_qr_data_overflow(client: Client, monkeypatch: pytest.MonkeyPatch, actor: User) -> None:
-    hr = User.objects.create_user("hr_overflow", password=PASSWORD)  # noqa: S106
-    hr.groups.add(Group.objects.get(name="HR"))
-    client.force_login(hr)
-    inv = _invitation(actor, status=SelfFormStatus.OPEN, expires_at=_ahead(2))
-
-    def too_long(url: str) -> str:
-        raise segno.DataOverflowError("too long for a QR code")
-
-    monkeypatch.setattr(service, "qr_svg", too_long)
-
-    response = client.get(reverse("employees:selfform_show", args=[inv.pk]))
-
-    assert response.status_code == 200
-    assert response.context["qr"] is None
-    assert f"/apply/{inv.token}/" in response.content.decode()

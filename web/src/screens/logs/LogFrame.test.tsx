@@ -25,15 +25,15 @@ describe("LogFrame", () => {
   it("shows only the tabs the server allows", () => {
     renderFrame({ tabs: { employee: true, export: false, system: false } });
     const nav = screen.getByRole("navigation", { name: "Бүртгэлийн харагдац" });
-    expect(nav.textContent).toBe("Ажилтны бүртгэл");
-    expect(screen.queryByText("Системийн бүртгэл")).toBeNull();
+    expect(nav.textContent).toBe("Ажилтны аудит");
+    expect(screen.queryByText("Системийн аудит")).toBeNull();
   });
 
   it("current tab has aria-current and the violet class", () => {
     renderFrame({ current: "system" });
     const nav = screen.getByRole("navigation", { name: "Бүртгэлийн харагдац" });
-    const system = within(nav).getByText("Системийн бүртгэл");
-    const employee = within(nav).getByText("Ажилтны бүртгэл");
+    const system = within(nav).getByText("Системийн аудит");
+    const employee = within(nav).getByText("Ажилтны аудит");
     expect(system.getAttribute("aria-current")).toBe("page");
     expect(system.className).toContain("bg-violet-600");
     expect(employee.getAttribute("aria-current")).toBeNull();
@@ -55,7 +55,7 @@ describe("LogFrame", () => {
   it("sets the document title and restores it", () => {
     document.title = "Info HR";
     const { unmount } = renderFrame({ current: "employee" });
-    expect(document.title).toBe("Ажилтны бүртгэл · MACS Human Capital");
+    expect(document.title).toBe("Ажилтны аудит · MACS Human Capital");
     unmount();
     expect(document.title).toBe("Info HR");
   });
@@ -63,7 +63,7 @@ describe("LogFrame", () => {
   it("renders the sr-only heading and the children", () => {
     const { container } = renderFrame({ current: "system" });
     const h1 = container.querySelector("h1");
-    expect(h1?.textContent).toBe("Системийн бүртгэл");
+    expect(h1?.textContent).toBe("Системийн аудит");
     expect(h1?.className).toContain("sr-only");
     expect(screen.getByText("body text")).toBeTruthy();
   });

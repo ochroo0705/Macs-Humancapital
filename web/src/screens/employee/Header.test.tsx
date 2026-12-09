@@ -3,16 +3,10 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router";
 import type { EmployeeHeadOut } from "../../api/employee";
-import { openLegacyEmployee } from "../../lib/AppLink";
 import { photoSrc } from "../../lib/photo";
 import { Header } from "./Header";
 import { PageFormElement, PageFormProvider } from "./PageForm";
 import { SaveBar } from "./SaveBar";
-
-vi.mock("../../lib/AppLink", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../lib/AppLink")>();
-  return { ...actual, openLegacyEmployee: vi.fn() };
-});
 
 // The header calls the pop-up openers from the provider. The test renders the header alone, so the hook returns stubs.
 const popups = vi.hoisted(() => ({
@@ -54,6 +48,7 @@ function head(overrides: Partial<EmployeeHeadOut> = {}): EmployeeHeadOut {
       manage: false,
       manage_salary: false,
       record_leave: false,
+      view_staff_list: true,
       view_personal: true,
       view_salary: true,
     },
@@ -233,7 +228,6 @@ describe("Header", () => {
     fireEvent.click(screen.getByText("Өөрчлөлт бүртгэх ▾"));
     fireEvent.click(screen.getByRole("button", { name: "Албан тушаал солих" }));
     expect(popups.openEvent).toHaveBeenCalledWith("transfer");
-    expect(openLegacyEmployee).not.toHaveBeenCalled();
   });
 
   it("the event menu closes after a pick, as the Django menu does", () => {
@@ -283,7 +277,6 @@ describe("Header", () => {
     fireEvent.click(screen.getByRole("button", { name: "Нэвтрэх эрх үүсгэх" }));
     expect(screen.getByRole("dialog").textContent).toContain("Нэвтрэх эрх үүсгэх");
     expect(screen.getByText("Нэвтрэх нэр", { exact: false })).toBeTruthy();
-    expect(openLegacyEmployee).not.toHaveBeenCalled();
   });
 
   it("the create-login pop-up closes with Болих and posts nothing", async () => {

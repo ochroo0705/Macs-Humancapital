@@ -7,7 +7,7 @@ import re
 import time
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 from accounts.models import User
@@ -24,7 +24,7 @@ from assistant.matching import named_first, narrow_entries, only_generic
 from assistant.models import HelpQuestion, Outcome
 from assistant.people import match_people
 from assistant.plan import Plan
-from assistant.providers import Provider, ProviderError
+from assistant.providers import LimitReachedError, Provider, ProviderError
 from assistant.tables import MAX_BASE, TableAnswer, can_open_table, table_answer
 from assistant.words import FilterWords, offered_words
 
@@ -63,6 +63,7 @@ class Answer:
     sql: "SqlAnswer | None" = None  # the SQL answer, for an SQL outcome (status "ok") only
     sql_status: str = ""  # the SQL answer's status ("ok", "off", "unavailable", "refused") for a `sql` tool answer
     question_id: int = 0  # the pk of this question's log row (set after logging); 0 when no row was written
+    limit_reset_at: datetime | None = None  # when the central AI proxy's limit resets, for an ERROR answer it refused
 
     @property
     def sql_card(self) -> "SqlCard | None":
@@ -176,6 +177,14 @@ def phrases_for(words: Sequence[FilterWords], text: str) -> dict[str, list[str]]
 def _unexpected(exc: Exception) -> Answer:
     """The one logged, failed answer for an error that is not the provider's own (the class name only, not the text)."""
     return Answer(outcome=Outcome.ERROR, entry=None, also=None, lead="", error=f"{type(exc).__name__} (unexpected)")
+
+
+def _limit_answer(exc: LimitReachedError) -> Answer:
+    """The one logged, failed answer for a limit the central proxy refused. The log keeps only "limit_reached"; the
+    reset time goes to the asker on the card."""
+    return Answer(
+        outcome=Outcome.ERROR, entry=None, also=None, lead="", error="limit_reached", limit_reset_at=exc.reset_at
+    )
 
 
 def _sql_answer(user: User, text: str, day: date, provider: Provider) -> "SqlAnswer":
@@ -347,6 +356,8 @@ def answer(
                         **extra,
                         **plan_extras(provider, user),
                     )
+                except LimitReachedError as exc:  # before ProviderError: it is one, and the asker sees the reset time
+                    result = _limit_answer(exc)
                 except ProviderError as exc:
                     result = Answer(outcome=Outcome.ERROR, entry=None, also=None, lead="", error=str(exc))
                 except Exception as exc:  # any other failure is still one logged, failed answer
@@ -369,6 +380,8 @@ def answer(
                                 open_chart,
                                 provider,
                             )
+                    except LimitReachedError as exc:  # the governed-SQL path raised it (sqlanswer lets it through)
+                        result = _limit_answer(exc)
                     except Exception as exc:
                         logger.exception("The help assistant could not turn the plan into an answer.")
                         result = _unexpected(exc)

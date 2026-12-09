@@ -2,7 +2,8 @@
 the upload, the preview and the download. Request-free: every call takes a User and plain values, never an HttpRequest.
 
 The document rules live in employees.services.order_template_admin (Task 1 of the step 7f plan); this module adds the
-rights. Rights come from the registered OrderTemplateAdmin (adminpanel.rights): a template the user may not view is a
+rights. Rights come from the order template rule in adminpanel/rules.py
+(through adminpanel.rights): a template the user may not view is a
 404 (the screen is hidden); a view the user may not change is a PermissionDenied (403) on save, reset and upload.
 The preview and the download need only the view right.
 """

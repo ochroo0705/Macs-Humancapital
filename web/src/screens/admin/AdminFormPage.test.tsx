@@ -218,7 +218,7 @@ describe("AdminFormPage", () => {
     h.confirm.mockResolvedValue(false);
     renderPage("/admin-app/demo-request/4/");
     fireEvent.change(await screen.findByLabelText("Нэр *"), { target: { value: "Болд" } });
-    fireEvent.click(screen.getByRole("link", { name: "Админ хэсэг" }));
+    fireEvent.click(screen.getByRole("link", { name: /^← / }));
     await waitFor(() => expect(h.confirm).toHaveBeenCalledTimes(1));
     expect(location()).toBe("/admin-app/demo-request/4/");
   });

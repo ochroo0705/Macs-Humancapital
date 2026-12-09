@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from accounts.models import User
-from django.urls import reverse
+from config import paths
 from employees import access, listing
 from employees.models import Employee
 
@@ -53,4 +53,4 @@ def sort_key(person: Person, start: date) -> tuple[int, str, str]:
 
 
 def detail_url(employee: Employee) -> str:
-    return reverse("employees:detail", args=[employee.pk])
+    return paths.employee(employee.pk)

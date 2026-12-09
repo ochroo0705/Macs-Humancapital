@@ -79,6 +79,16 @@ DEFAULT_RECRUITMENT_PERMS: dict[str, tuple[str, ...]] = {
     AUDITOR: (),
 }
 
+# Assistant permission per role (assistant app, 2026-12-03): «Туслах ашиглах» opens the workspace. Employee is without
+# it by default; an Admin can tick it on the role form.
+DEFAULT_ASSISTANT_PERMS: dict[str, tuple[str, ...]] = {
+    ADMIN: ("use_assistant",),
+    HR: ("use_assistant",),
+    ACCOUNTANT: ("use_assistant",),
+    EMPLOYEE: (),
+    AUDITOR: (),
+}
+
 # Position-slot permissions per role (employees app, spec 2026-11-02). Only Admin may override a full position.
 DEFAULT_SLOT_PERMS: dict[str, tuple[str, ...]] = {
     ADMIN: ("manage_position_slots", "override_position_slots"),

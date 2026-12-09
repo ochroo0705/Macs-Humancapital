@@ -10,7 +10,6 @@ import pytest
 from accounts import audit_context
 from accounts.models import User
 from assistant.models import AssistantSettings
-from django.contrib.admin.models import ADDITION, CHANGE, LogEntry
 from django.contrib.auth.models import Permission
 from django.core.exceptions import PermissionDenied
 from django.http import Http404
@@ -18,6 +17,7 @@ from django.http import Http404
 from adminpanel import assistant_settings as service
 from adminpanel.assistant_settings import load_assistant_settings, save_assistant_settings
 from adminpanel.assistant_settings import test_assistant_connection as run_connection_test
+from adminpanel.models import ADDITION, CHANGE, AdminAction
 
 pytestmark = pytest.mark.django_db
 
@@ -50,9 +50,53 @@ def actor() -> User:
 
 
 def _values(**changes: str) -> dict[str, str]:
-    values = {"provider": "claude", "api_key": "", "model": "claude-haiku-5-5", "timeout": "15"}
+    """A valid save for the visible provider (proxy). The other providers are hidden from the page, so a fresh row
+    can no longer be saved with them; a row already set to one keeps it (see test_visible_providers.py)."""
+    values = {
+        "provider": "proxy",
+        "proxy_url": "https://ai.example.mn",
+        "api_key": "",
+        "model": "hc-default",
+        "timeout": "15",
+    }
     values.update(changes)
     return values
+
+
+def test_providers_list_offers_only_proxy_for_a_fresh_row(actor: User, settings: Any) -> None:
+    settings.ASSISTANT_PROVIDER = ""
+
+    out = load_assistant_settings(actor)
+
+    assert [provider["value"] for provider in out["providers"]] == ["proxy"]
+    assert out["providers"][0]["models"] == ["hc-default"]
+
+
+def test_providers_list_offers_only_proxy_for_a_proxy_row(actor: User) -> None:
+    AssistantSettings.objects.create(pk=1, provider="proxy", api_key=SECRET, model="hc-default", timeout=15)
+
+    out = load_assistant_settings(actor)
+
+    assert [provider["value"] for provider in out["providers"]] == ["proxy"]
+
+
+def test_providers_list_keeps_a_hidden_provider_the_row_already_uses(actor: User) -> None:
+    AssistantSettings.objects.create(pk=1, provider="claude", api_key=SECRET, model="claude-haiku-5-5", timeout=15)
+
+    out = load_assistant_settings(actor)
+
+    assert [provider["value"] for provider in out["providers"]] == ["claude", "proxy"]
+    claude = next(provider for provider in out["providers"] if provider["value"] == "claude")
+    assert "claude-haiku-5-5" in claude["models"]
+
+
+def test_providers_list_keeps_a_hidden_env_provider_for_a_fresh_row(actor: User, settings: Any) -> None:
+    settings.ASSISTANT_PROVIDER = "claude"
+    settings.ASSISTANT_API_KEY = ENV_KEY
+
+    out = load_assistant_settings(actor)
+
+    assert [provider["value"] for provider in out["providers"]] == ["claude", "proxy"]
 
 
 def test_no_row_loads_env_values_and_writes_nothing(actor: User, settings: Any) -> None:
@@ -129,7 +173,7 @@ def test_first_save_creates_row_and_one_log_entry_without_key(actor: User) -> No
     assert result["ok"] is True
     assert result["id"] == 1
     assert AssistantSettings.objects.get(pk=1).api_key == SECRET
-    entries = list(LogEntry.objects.filter(user_id=actor.pk))
+    entries = list(AdminAction.objects.filter(user_id=actor.pk))
     assert len(entries) == 1
     assert entries[0].action_flag == ADDITION
     assert SECRET not in entries[0].change_message
@@ -141,7 +185,7 @@ def test_later_save_logs_a_change(actor: User) -> None:
     result = save_assistant_settings(actor, _values(api_key="", timeout="12"))
 
     assert result["ok"] is True
-    entry = LogEntry.objects.get(user_id=actor.pk)
+    entry = AdminAction.objects.get(user_id=actor.pk)
     assert entry.action_flag == CHANGE
     assert SECRET not in entry.change_message
 
@@ -220,3 +264,80 @@ def test_user_without_view_gets_404_and_non_staff_gets_404(actor: User) -> None:
         save_assistant_settings(nobody, _values(api_key=SECRET))
     with pytest.raises(Http404):
         run_connection_test(outsider, _values(api_key=SECRET))
+
+
+def test_proxy_address_is_saved_trimmed_and_checked(actor: User, settings: Any) -> None:
+    settings.AI_PROXY_URL = ""
+    proxy = _values(provider="proxy", model="hc-default", api_key="mac_key_value_123456")
+
+    missing = save_assistant_settings(actor, {**proxy, "proxy_url": ""})
+    assert not missing["ok"]
+    assert "proxy_url" in missing["field_errors"]
+
+    for bad in ("ai.example.mn", "ftp://ai.example.mn", "https://ai.example.mn/x?y=1", "https://u:p@ai.example.mn"):
+        assert "proxy_url" in save_assistant_settings(actor, {**proxy, "proxy_url": bad})["field_errors"], bad
+
+    ok = save_assistant_settings(actor, {**proxy, "proxy_url": " https://ai.example.mn/ "})
+    assert ok["ok"]
+    assert AssistantSettings.objects.get(pk=1).proxy_url == "https://ai.example.mn"
+    assert load_assistant_settings(actor)["fields"][1]["name"] == "proxy_url"
+    assert load_assistant_settings(actor)["fields"][1]["value"] == "https://ai.example.mn"
+
+
+def test_proxy_address_may_stay_empty_when_the_env_has_one(actor: User, settings: Any) -> None:
+    settings.AI_PROXY_URL = "https://env.test"
+    proxy = _values(provider="proxy", model="hc-default", api_key="mac_key_value_123456", proxy_url="")
+    assert save_assistant_settings(actor, proxy)["ok"]
+    assert load_assistant_settings(actor)["fields"][1]["value"] == ""
+
+
+# --- the form's rules as the service applies them: timeout bounds, model name, and the first save's env key ---
+
+
+@pytest.mark.parametrize("timeout", ["2", "61", "abc", "-1"])
+def test_timeout_outside_the_bounds_or_not_a_number_is_refused(actor: User, timeout: str) -> None:
+    result = save_assistant_settings(actor, _values(api_key=SECRET, timeout=timeout))
+
+    assert result["ok"] is False
+    assert "timeout" in result["field_errors"]
+    assert AssistantSettings.objects.count() == 0
+
+
+@pytest.mark.parametrize("timeout", ["3", "60"])
+def test_timeout_at_the_bounds_is_accepted(actor: User, timeout: str) -> None:
+    result = save_assistant_settings(actor, _values(api_key=SECRET, timeout=timeout))
+
+    assert result["ok"] is True
+    assert AssistantSettings.objects.get(pk=1).timeout == int(timeout)
+
+
+def test_model_name_of_61_characters_is_refused(actor: User) -> None:
+    result = save_assistant_settings(actor, _values(api_key=SECRET, model="a" * 61))
+
+    assert result["ok"] is False
+    assert "model" in result["field_errors"]
+    assert AssistantSettings.objects.count() == 0
+
+
+def test_model_name_with_a_space_or_non_latin_letter_is_refused(actor: User) -> None:
+    for model in ("claude haiku", "клод-модель"):
+        result = save_assistant_settings(actor, _values(api_key=SECRET, model=model))
+        assert result["ok"] is False
+        assert result["field_errors"]["model"] == [MODEL_MESSAGE]
+    assert AssistantSettings.objects.count() == 0
+
+
+def test_typed_model_name_not_in_the_list_is_accepted(actor: User) -> None:
+    result = save_assistant_settings(actor, _values(api_key=SECRET, model="my-new-model-2/preview"))
+
+    assert result["ok"] is True
+    assert AssistantSettings.objects.get(pk=1).model == "my-new-model-2/preview"
+
+
+def test_first_save_with_empty_key_box_keeps_the_env_key(actor: User, settings: Any) -> None:
+    settings.ASSISTANT_API_KEY = ENV_KEY
+
+    result = save_assistant_settings(actor, _values(api_key=""))
+
+    assert result["ok"] is True
+    assert AssistantSettings.objects.get(pk=1).api_key == ENV_KEY

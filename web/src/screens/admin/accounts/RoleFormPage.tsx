@@ -10,6 +10,7 @@ import { confirm } from "../../../widgets/confirm";
 import { BOXED } from "../../../widgets/FormFields";
 import { SAVE_FAILED_TEXT } from "../../employee/PageForm";
 import { PermissionPicker } from "./PermissionPicker";
+import { AdminBack } from "../AdminBack";
 
 // One permission group (role) of the admin panel: the add form (/admin-app/roles/new/) or the edit form of role :pk
 // (/admin-app/roles/:pk/). The name and the ticked permissions are the role's own; the cards come from the API. A
@@ -210,15 +211,7 @@ function RoleForm() {
 
   return (
     <>
-      <nav className="flex flex-wrap items-center gap-2 text-sm" aria-label="Замын хэсэг">
-        <AppLink to="/admin-app/" className="text-violet-700 hover:underline">
-          Админ хэсэг
-        </AppLink>
-        <span className="text-slate-400">/</span>
-        <AppLink to="/admin-app/roles/" className="text-violet-700 hover:underline">
-          Жагсаалт
-        </AppLink>
-      </nav>
+      <AdminBack to={"/admin-app/roles/"} />
 
       {data === undefined ? (
         query.isError ? (

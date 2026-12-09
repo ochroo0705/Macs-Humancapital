@@ -247,7 +247,7 @@ def leave_requests_list(
 
 def _requester(request: HttpRequest) -> tuple[User, Employee]:
     """The logged-in user and their own record, when they may request leave now: the right, a record, approval on.
-    The same rule as views_requests._requester; refused with 403 "forbidden"."""
+    The same rule as the deleted Django request form (leave/views_requests._requester); refused with 403 "forbidden"."""
     user = request_user(request)
     employee = own_employee(user)
     if employee is None or not user.has_perm("leave.request_own_leave") or not approval_enabled():

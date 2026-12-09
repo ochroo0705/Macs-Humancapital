@@ -1,9 +1,7 @@
-from collections.abc import Callable
 from datetime import date
 
 import pytest
 from accounts.models import User
-from django.test import Client
 from employees.models import Employee, HrOrder
 
 from reports.filters import Filters
@@ -33,10 +31,3 @@ def test_undated_and_out_of_period_orders_left_out(hr_user: User, hired: Employe
     assert [r.number for r in REPORT.rows(hr_user, year)] == ["12"]
 
 
-def test_employee_role_cannot_open_orders(client: Client, login_as: Callable[..., User]) -> None:
-    login_as(client, "Employee", "own")
-    assert client.get("/reports/orders/").status_code == 403
-
-
-def test_register_page_links_to_report(client: Client, login_hr: User) -> None:
-    assert "/reports/orders/" in client.get("/employees/orders/").content.decode()

@@ -148,7 +148,7 @@ def save(user: User, employee_pk: int, field: str, post: QueryDict, dry_run: boo
     employee = get_object_or_404(access.visible_employees(user), pk=employee_pk)
     if not can_edit(user, employee, field):
         raise PermissionDenied
-    from employees.views import DB_REFUSED  # local import: employees.views is large, and keeps reports importable first
+    from employees.services.page_writes import DB_REFUSED  # local import: keeps reports importable first
 
     # Same flow as personal_section: fresh instance for the form, the visible one for the stale check and the write.
     stored = Employee.objects.get(pk=employee_pk)

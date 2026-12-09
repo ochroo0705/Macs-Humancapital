@@ -32,7 +32,7 @@ export function ChatHistory({
     if (log) log.scrollTop = log.scrollHeight;
   }, [chat.messages.length, sent, expanded]);
   return (
-    <div className="flex min-h-0 flex-col gap-2 text-sm">
+    <div className="flex min-h-0 flex-1 flex-col gap-2 text-sm">
       <div
         ref={logRef}
         id="ws-chat-log"
@@ -89,7 +89,7 @@ export function ChatHistory({
       </div>
 
       {expanded && chat.sql ? (
-        <details className="rounded-lg">
+        <details className="shrink-0 rounded-lg">
           <summary className="cursor-pointer select-none rounded-lg px-2 py-1 text-xs text-slate-600 hover:bg-slate-50 max-sm:min-h-11">
             Дэлгэрэнгүй
           </summary>

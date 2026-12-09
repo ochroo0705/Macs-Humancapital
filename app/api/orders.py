@@ -27,7 +27,7 @@ from django.utils import timezone
 from employees.models import Employee, HrOrder, OrderAttachment, OrderState
 from employees.services import order_detail_page, order_popups, order_signing
 from employees.services.order_popups import OrderPopup
-from employees.views import _remember_warning
+from employees.services.session_flash import remember_warning
 from ninja import File, Router, Schema
 from ninja.errors import HttpError
 from ninja.files import UploadedFile
@@ -195,7 +195,7 @@ def order_edit_submit(request: HttpRequest, pk: int, order_id: int, payload: Ord
     with service_errors():
         ok, popup, done = order_popups.submit_edit(user, employee, order, payload.values)
     if done is not None:
-        _remember_warning(request, done)
+        remember_warning(request, done)
     return _result_out(popup, ok)
 
 

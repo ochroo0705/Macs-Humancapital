@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Any
 
+from config import paths
 from django.db.models import Model
 from django.forms import CheckboxInput, Form
 from django.http import QueryDict
@@ -359,7 +360,7 @@ def _cell(value: object, fmt: str) -> str:
     if fmt == "date" and isinstance(value, date):
         return value.isoformat()
     if fmt == "money":
-        from employees.templatetags.hr import mnt
+        from employees.hr_format import mnt
 
         return mnt(value)  # type: ignore[arg-type]
     return str(value)
@@ -402,4 +403,5 @@ def inline_context(
         "open_fields": [form[name] for name in names] if form is not None else [],
         "errors": errors,
         "empty_lists": form.empty_lists() if form is not None else [],
+        "lists_url": paths.lists_index(),
     }

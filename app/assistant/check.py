@@ -10,7 +10,9 @@ from assistant.providers import ProviderError, build_provider
 
 def check_connection(values: dict[str, Any]) -> tuple[bool, str]:
     """(worked, message in Mongolian). The message carries the provider's own reason when the call fails."""
-    cfg = AssistantConfig(values["provider"], values["api_key"], values["model"], values["timeout"])
+    cfg = AssistantConfig(
+        values["provider"], values["api_key"], values["model"], values["timeout"], values.get("proxy_url", "")
+    )
     if not cfg.provider:
         return False, "Үйлчилгээ үзүүлэгч сонгоогүй байна (туслах унтарсан)."
     provider = build_provider(cfg)

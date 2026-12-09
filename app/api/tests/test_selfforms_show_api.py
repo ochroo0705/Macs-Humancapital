@@ -10,9 +10,9 @@ from typing import Any
 import pytest
 from accounts import roles
 from accounts.models import AccessScope, User
+from config import paths
 from django.contrib.auth.models import Group
 from django.test import Client
-from django.urls import reverse
 from django.utils import timezone
 from employees.models import CompanySettings, Employee, SelfFormInvitation, SelfFormStatus
 from employees.selfform import service
@@ -167,7 +167,7 @@ def test_show_submitted_has_hire_path(hr: User) -> None:
     assert body["state_key"] == "submitted"
     assert body["when_title"] == "Илгээсэн"
     assert body["when_label"] == timezone.localtime(inv.submitted_at).strftime("%Y-%m-%d %H:%M")
-    assert body["hire_path"] == f"{reverse('employees:add')}?submission={inv.pk}"
+    assert body["hire_path"] == f"{paths.employee_new()}?submission={inv.pk}"
     assert body["can_extend"] is False
     assert body["can_revoke"] is False
     assert body["decision"] is None
@@ -195,7 +195,7 @@ def test_show_confirmed_links_employee(hr: User, job_values: dict[str, Any]) -> 
     body = _show(_client(hr), inv.pk).json()
 
     assert body["state_key"] == "confirmed"
-    assert body["decision"]["employee_path"] == reverse("employees:detail", args=[employee.pk])
+    assert body["decision"]["employee_path"] == paths.employee(employee.pk)
 
 
 def test_show_sends_no_store_header(hr: User) -> None:

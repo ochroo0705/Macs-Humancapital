@@ -1,5 +1,0 @@
-{# The log pages switch (UI_RULES §7): one segmented switch. `current` = employee | system. «Ажилтны бүртгэл» shows only with macs.view_employees, «Системийн бүртгэл» only with accounts.view_audit. #}
-<nav class="inline-flex shrink-0 overflow-hidden rounded-lg border border-slate-300 text-sm" aria-label="Бүртгэлийн харагдац">
-  {% if show_employee_tab %}<a href="{% url 'logs:employee' %}" {% if current == 'employee' %}aria-current="page"{% endif %} class="px-3 py-2 {% if current == 'employee' %}bg-violet-600 text-white{% else %}bg-surface text-slate-700 hover:bg-slate-50{% endif %}">Ажилтны бүртгэл</a>{% endif %}
-  {% if show_system_tab %}<a href="{% url 'logs:system' %}"{% if current == 'system' %}aria-current="page"{% endif %} class="px-3 py-2 {% if current == 'system' %}bg-violet-600 text-white{% else %}bg-surface text-slate-700 hover:bg-slate-50{% endif %}">Системийн бүртгэл</a>{% endif %}
-</nav>

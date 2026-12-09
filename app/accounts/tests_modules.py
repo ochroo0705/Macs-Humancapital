@@ -1,11 +1,10 @@
-"""The optional modules (accounts/modules.py): admin switches, permission switch-off, the 404 gate, data kept."""
+"""The optional modules (accounts/modules.py): admin switches, permission switch-off, the old page address, data kept."""
 
 import json
 
 import pytest
 from django.contrib.auth.models import Group
 from django.test import Client
-from django.urls import reverse
 from employees.models import CompanySettings
 
 from accounts import modules
@@ -61,32 +60,11 @@ def test_off_modules_withdraw_their_rights_even_from_a_superuser() -> None:
     assert not boss.has_module_perms("recruitment")
 
 
-def test_pages_of_an_off_module_answer_404_and_come_back_when_it_is_on_again() -> None:
-    client, _ = _login(ADMIN, "mod_admin")
-    assert client.get(reverse("employees:slots")).status_code == 200
-    assert client.get(reverse("recruitment:vacancies")).status_code == 200
-    modules.set_state({"slots": False, "recruitment": False})
-    assert client.get(reverse("employees:slots")).status_code == 404
-    assert client.get(reverse("recruitment:vacancies")).status_code == 404
-    assert client.get(reverse("employees:list")).status_code == 302  # the core stays (opens the staff report)
-    modules.set_state({"slots": True, "recruitment": True})
-    assert client.get(reverse("employees:slots")).status_code == 200
-
-
-def test_menu_drops_the_links_of_an_off_module() -> None:
-    client, _ = _login(ADMIN, "mod_menu")
-    page = client.get(reverse("employees:today")).content.decode()
-    assert "Орон тооны төлөвлөгөө" in page and reverse("recruitment:vacancies") in page
-    modules.set_state({"slots": False, "recruitment": False})
-    page = client.get(reverse("employees:today")).content.decode()
-    assert "Орон тооны төлөвлөгөө" not in page and reverse("recruitment:vacancies") not in page
-
-
 def test_engineers_report_follows_the_slots_module() -> None:
     client, _ = _login(HR, "mod_hr")
-    assert client.get("/reports/engineers/").status_code == 200
+    assert client.get("/api/v1/reports/engineers").status_code == 200
     modules.set_state({"slots": False})
-    assert client.get("/reports/engineers/").status_code == 403
+    assert client.get("/api/v1/reports/engineers").status_code == 403
 
 
 def test_old_modules_address_is_gone() -> None:
@@ -104,15 +82,3 @@ def _settings_form(row: CompanySettings, **extra: str) -> dict[str, object]:
         "selfform_default_hours": row.selfform_default_hours,
         **extra,
     }
-
-
-def test_admin_switches_modules_on_the_company_settings_page() -> None:
-    row = CompanySettings.get()
-    client = Client()
-    client.force_login(User.objects.create_superuser("mod_super", password="x"))  # noqa: S106 (test user)
-    url = reverse("admin:employees_companysettings_change", args=[row.pk])
-    page = client.get(url).content.decode()
-    assert "module_slots" in page and "module_recruitment" in page
-    response = client.post(url, _settings_form(row, module_recruitment="on"))  # slots left unticked = off
-    assert response.status_code == 302
-    assert modules.state() == {"slots": False, "recruitment": True}

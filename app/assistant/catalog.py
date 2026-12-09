@@ -5,7 +5,19 @@ PROVIDER_CHOICES: list[tuple[str, str]] = [
     ("gemini", "Gemini (Google)"),
     ("deepseek", "DeepSeek"),
     ("groq", "Groq"),
+    ("proxy", "MACS AI (төв үйлчилгээ)"),
 ]
+
+# The providers offered on the assistant settings screen. The others are hidden from it for now (2026-12-09), kept in
+# PROVIDER_CHOICES so existing data and code keep working. Add one back by adding its value here.
+VISIBLE_PROVIDERS: tuple[str, ...] = ("proxy",)
+
+
+def visible_provider_choices(current: str = "") -> list[tuple[str, str]]:
+    """The (value, label) pairs the settings screen offers: the visible providers, plus `current` if it is a known
+    provider that is hidden, so a row already set to it keeps showing that value and saving does not change it."""
+    return [(value, label) for value, label in PROVIDER_CHOICES if value in VISIBLE_PROVIDERS or value == current]
+
 
 # provider -> [(model id, label)]
 MODELS: dict[str, list[tuple[str, str]]] = {
@@ -26,6 +38,9 @@ MODELS: dict[str, list[tuple[str, str]]] = {
     "groq": [
         ("llama-3.3-70b-versatile", "Llama 3.3 70B"),
         ("llama-3.1-8b-instant", "Llama 3.1 8B"),
+    ],
+    "proxy": [
+        ("hc-default", "MACS AI (үндсэн)"),
     ],
 }
 

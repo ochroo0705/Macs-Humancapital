@@ -199,6 +199,21 @@
   gap: 0.6em;
 }
 
+.welcome .jc-balance {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: #5b6b78;
+}
+
+.welcome .jc-balance strong {
+  display: inline-block;
+  min-width: 1.4em;
+  font-size: 18px;
+  color: #2c3e50;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
 .welcome .jc-line {
   display: block;
   height: 0.5em;
@@ -281,9 +296,12 @@
 .welcome .w-journey--pinned .w-journey-stage {
   position: sticky;
   top: 0;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   height: 100vh;
+  /* Clears the always-visible top bar that sits over the top of the stage. */
+  padding-top: var(--w-topbar-h, 0px);
   overflow: hidden;
 }
 
@@ -421,6 +439,33 @@
   transition: background-color 0.3s ease-out, border-color 0.3s ease-out;
 }
 
+/* Step lighting: when the chip reaches a station its time wipes in from the centre and a highlight sweeps across the
+   title once. Both are plain transitions on .is-reached, so scrolling back undoes them. */
+.welcome .w-journey--pinned .w-journey-time {
+  clip-path: inset(0 50% 0 50%);
+  opacity: 0.4;
+  transition: clip-path 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease-out;
+}
+
+.welcome .w-journey--pinned .w-journey-station.is-reached .w-journey-time {
+  clip-path: inset(0);
+  opacity: 1;
+}
+
+.welcome .w-journey--pinned .w-journey-station-title {
+  background-image: linear-gradient(100deg, var(--w-text) 40%, var(--w-accent) 50%, var(--w-text) 60%);
+  background-size: 250% 100%;
+  background-position: 100% 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  transition: background-position 0.9s ease-out;
+}
+
+.welcome .w-journey--pinned .w-journey-station.is-reached .w-journey-station-title {
+  background-position: 0 0;
+}
+
 .welcome .w-journey--pinned .w-journey-station.is-reached .w-journey-node {
   border-color: var(--w-primary);
   background: var(--w-primary);
@@ -488,6 +533,54 @@
   margin-top: -1.5px;
   border-radius: 2px;
   background: linear-gradient(90deg, transparent, #f1948a);
+}
+
+/* The request slip: a small sheet that rides with the chip from the request to the approver, then drops toward the
+   approver's card. Position, size and fade come from the scroll (Journey.tsx); it only shows in the pinned layout. */
+.welcome .w-journey-slip {
+  display: none;
+}
+
+.welcome .w-journey--pinned .w-journey-slip {
+  position: absolute;
+  top: calc(var(--strip-top) + var(--label-h) + var(--node-h) / 2 - 64px);
+  left: 0;
+  z-index: 2;
+  display: block;
+  width: 30px;
+  height: 38px;
+  padding: 8px 6px;
+  border-radius: 4px;
+  background: #ffffff;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.welcome .w-journey-slip::before,
+.welcome .w-journey-slip::after {
+  content: "";
+  display: block;
+  height: 3px;
+  margin-bottom: 5px;
+  border-radius: 2px;
+  background: #c8d0d6;
+}
+
+.welcome .w-journey-slip::after {
+  width: 60%;
+  background: var(--w-primary);
+}
+
+/* Delivered: the station's node gives one small pop when the chip arrives. */
+@keyframes w-node-tick {
+  50% {
+    transform: scale(1.6);
+  }
+}
+
+.welcome .w-journey--pinned .w-journey-station.is-reached .w-journey-node {
+  animation: w-node-tick 0.4s ease-out;
 }
 
 .welcome .w-journey--pinned .w-journey-progress {

@@ -1,15 +1,11 @@
 """Percent mode of a chart or pivot (lshow: pct, rowpct, colpct): the shares, the None rules, the label, the
 templates and the summary that print and Excel use (Task 6)."""
 
-from collections.abc import Callable
 from datetime import date
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from accounts.models import User
-from django.template.loader import render_to_string
-from django.test import Client
 
 from reports import layouts as layouts_mod
 from reports.filters import Filters
@@ -233,13 +229,6 @@ def test_excel_summary_with_pct_builds() -> None:
     assert ppct.foot[-1] == 100.0
 
 
-def test_figure_prints_a_percent_and_a_dash_for_none() -> None:
-    assert render_to_string("reports/layouts/_figure.html", {"value": 12.5, "percent": True}).strip() == "12.5%"
-    assert render_to_string("reports/layouts/_figure.html", {"value": 100.0, "percent": True}).strip() == "100.0%"
-    assert render_to_string("reports/layouts/_figure.html", {"value": None, "percent": True}).strip() == "—"
-    assert render_to_string("reports/layouts/_figure.html", {"value": 7}).strip() == "7"
-
-
 def _percent_report(layouts: tuple[str, ...]) -> Report:
     return Report(
         key=KEY,
@@ -258,39 +247,3 @@ def percent_report(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setitem(REPORTS, KEY, _percent_report(("chart", "pivot")))
 
 
-def test_layout_bar_offers_the_percent_select_per_view(
-    client: Client, login_as: Callable[..., User], percent_report: None
-) -> None:
-    login_as(client, "HR")
-    chart = client.get(PAGE, {"layout": "chart", "lby": "dept"}).content.decode()
-    assert 'name="lshow"' in chart
-    assert ">Нийтийн %</option>" in chart
-    assert "Мөрийн %" not in chart
-    assert "Баганын %" not in chart
-    pivot = client.get(PAGE, {"layout": "pivot", "lby": "dept", "lby2": "pos"}).content.decode()
-    assert 'name="lshow"' in pivot
-    assert ">Мөрийн %</option>" in pivot
-    assert ">Баганын %</option>" in pivot
-    table = client.get(PAGE, {"layout": "table"}).content.decode()
-    assert 'name="lshow"' not in table
-
-
-def test_chart_page_prints_the_percent(client: Client, login_as: Callable[..., User], percent_report: None) -> None:
-    login_as(client, "HR")
-    response = client.get(PAGE, {"layout": "chart", "lby": "dept", "lshow": "pct"})
-    assert response.status_code == 200
-    assert response.context["chart"].percent is True
-    content = response.content.decode()
-    assert content.count("50.0%") >= 2  # A and B each have 4 of the 8 rows
-
-
-def test_pivot_page_row_percent_and_chart_ignores_it(
-    client: Client, login_as: Callable[..., User], percent_report: None
-) -> None:
-    login_as(client, "HR")
-    pivot = client.get(PAGE, {"layout": "pivot", "lby": "dept", "lby2": "pos", "lshow": "rowpct"})
-    assert pivot.context["pivot"].percent is True
-    assert "75.0%" in pivot.content.decode()
-    chart = client.get(PAGE, {"layout": "chart", "lby": "dept", "lshow": "rowpct"})
-    assert chart.context["chart"].percent is False
-    assert "%" not in chart.context["chart"].value_label

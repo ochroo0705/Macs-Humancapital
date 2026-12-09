@@ -3,17 +3,11 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EmployeeHeadOut } from "../../api/employee";
-import { openLegacyEmployee } from "../../lib/AppLink";
 import { anyUnsaved, isUnsaved, LEAVE_MESSAGE, LEAVE_OK, setUnsaved } from "../../lib/unsaved";
 import { TLink } from "../../lib/viewTransition";
 import { confirm } from "../../widgets/confirm";
 import { MainWidthContext } from "../../shell/mainWidth";
 import { EmployeePage } from "./EmployeePage";
-
-vi.mock("../../lib/AppLink", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../lib/AppLink")>();
-  return { ...actual, openLegacyEmployee: vi.fn() };
-});
 
 // The event pop-up is stubbed here: the page test checks which type the menu opens, not the form (EventModal.test covers it).
 vi.mock("./EventModal", async () => {
@@ -59,6 +53,7 @@ function head(overrides: Partial<EmployeeHeadOut> = {}): EmployeeHeadOut {
       manage: false,
       manage_salary: false,
       record_leave: false,
+      view_staff_list: true,
       view_personal: true,
       view_salary: true,
     },
@@ -160,7 +155,6 @@ function newClient(): QueryClient {
 describe("EmployeePage", () => {
   beforeEach(() => {
     fetchMock.mockReset();
-    vi.mocked(openLegacyEmployee).mockClear();
     document.title = "Initial";
   });
 
@@ -251,7 +245,6 @@ describe("EmployeePage", () => {
     fireEvent.click(await screen.findByText("Өөрчлөлт бүртгэх ▾"));
     fireEvent.click(screen.getByRole("button", { name: "Албан тушаал солих" }));
     expect(screen.getByTestId("event-modal").getAttribute("data-type")).toBe("transfer");
-    expect(openLegacyEmployee).not.toHaveBeenCalled();
   });
 
   it("a 403 from the API renders the 403 screen", async () => {

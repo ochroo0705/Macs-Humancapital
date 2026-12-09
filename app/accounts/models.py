@@ -25,7 +25,7 @@ class User(AbstractUser):
             ("approve_leave", "Чөлөө, амралт батлах"),
             ("issue_orders", "Тушаал гаргах / баталгаажуулах"),
             ("export_lists", "Жагсаалтыг Excel рүү гаргах"),
-            ("view_audit", "Үйл ажиллагааны бүртгэл харах"),
+            ("view_audit", "Үйл ажиллагааны аудит харах"),
             ("sign_orders", "Тушаалд дэлгэц дээр гарын үсэг зурах"),
             ("attach_order_files", "Тушаалд файл хавсаргах"),
         ]
@@ -117,8 +117,8 @@ class SystemLogEntry(models.Model):
     objects = AppendOnlyLogQuerySet.as_manager()
 
     class Meta:
-        verbose_name = "Системийн бүртгэл"
-        verbose_name_plural = "Системийн бүртгэл"
+        verbose_name = "Системийн аудит"
+        verbose_name_plural = "Системийн аудит"
         ordering = ["-at", "-id"]
         indexes = [
             models.Index(fields=["at"]),

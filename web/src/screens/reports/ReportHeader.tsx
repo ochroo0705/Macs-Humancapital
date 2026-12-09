@@ -18,11 +18,11 @@ export function ReportHeader({ title, layouts }: ReportHeaderProps) {
     <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-2">
       <h1 className="text-xl font-semibold">{title}</h1>
       {layouts.length > 1 ? (
-        <div className="max-w-full overflow-x-auto">
+        <div className="max-w-full overflow-x-auto max-sm:w-full">
           <div
             role="group"
             aria-label="Харагдац"
-            className="inline-flex shrink-0 divide-x divide-slate-300 overflow-hidden rounded-lg border border-slate-300 bg-surface text-sm [&>*]:px-4 [&>*]:py-2 [&>*:hover]:bg-slate-50"
+            className="inline-flex shrink-0 divide-x divide-slate-300 overflow-hidden rounded-lg border border-slate-300 bg-surface text-sm [&>*]:px-4 max-sm:[&>*]:px-3 [&>*]:py-2 [&>*:hover]:bg-slate-50"
           >
             {layouts.map((option) => (
               <TLink

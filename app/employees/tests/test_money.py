@@ -1,7 +1,7 @@
 from decimal import Decimal
 
+from employees.hr_format import mnt
 from employees.money import MoneyField, MoneyInput, group
-from employees.templatetags.hr import mnt
 
 
 def test_group_uses_commas_and_drops_whole_decimals() -> None:

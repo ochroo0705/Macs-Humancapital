@@ -9,9 +9,6 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from accounts.models import User
-from django.test import Client
-from django.utils import timezone
 
 from reports import layouts as layouts_mod
 from reports.filters import Filters
@@ -174,53 +171,3 @@ def _rows_2026() -> list[Any]:
     ]
 
 
-def test_all_link_clears_the_year(
-    client: Client, login_as: Callable[..., User], use_rows: Callable[[list[Any]], None]
-) -> None:
-    use_rows(_rows_2026())
-    login_as(client, "HR")
-    page = client.get(PAGE, {"layout": "timeline", "lby": "start", "lby2": "end", "lyear": "2026"}).content.decode()
-    href = _anchor_href(page, "Бүгд")
-    assert "lyear=all" in href  # «Бүгд» is no window now (the default is this year), not an empty lyear
-    assert "lyear=2026" not in href
-    assert "layout=timeline" in href
-
-
-def test_year_arrows_stop_at_the_bounds(
-    client: Client, login_as: Callable[..., User], use_rows: Callable[[list[Any]], None]
-) -> None:
-    use_rows(_rows_2026())
-    login_as(client, "HR")
-    base = {"layout": "timeline", "lby": "start", "lby2": "end"}
-    first = client.get(PAGE, {**base, "lyear": "1900"}).content.decode()
-    assert 'aria-label="Өмнөх жил"' not in first  # no link before 1900
-    assert 'aria-label="Дараах жил"' in first
-    assert 'aria-disabled="true"' in first
-    assert "Өмнөх жил</span>" in first  # the grey span carries the same name
-
-    last = client.get(PAGE, {**base, "lyear": "2100"}).content.decode()
-    assert 'aria-label="Дараах жил"' not in last  # no link after 2100
-    assert "Дараах жил</span>" in last
-    assert 'aria-label="Өмнөх жил"' in last
-
-
-def test_enter_link_without_a_window(
-    client: Client, login_as: Callable[..., User], use_rows: Callable[[list[Any]], None]
-) -> None:
-    """«Он» without a window opens today's year, not the axis' first year: the axis here starts in 2008."""
-    use_rows([_row("Ажилтан 00", start=date(2008, 5, 1), end=date(2008, 6, 1)), *_rows_2026()])
-    login_as(client, "HR")
-    page = client.get(PAGE, {"layout": "timeline", "lby": "start", "lby2": "end", "lyear": "all"}).content.decode()
-    assert 'title="Нэг жилээр харах"' in page
-    assert f"lyear={timezone.localdate().year}" in _anchor_href(page, "Он")
-    assert "lyear=2008" not in _anchor_href(page, "Он")
-
-
-def test_header_is_absent_for_an_empty_table(
-    client: Client, login_as: Callable[..., User], use_rows: Callable[[list[Any]], None]
-) -> None:
-    use_rows([])
-    login_as(client, "HR")
-    page = client.get(PAGE, {"layout": "timeline", "lby": "start", "lby2": "end", "lyear": "2026"}).content.decode()
-    assert "data-timeline-tools" not in page
-    assert "Бүгд</a>" not in page

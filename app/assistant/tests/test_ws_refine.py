@@ -248,6 +248,31 @@ def test_provider_exception_is_generic_and_adds_no_version(db: None, role_user) 
     assert "secret-key-123" not in stored
 
 
+def test_proxy_limit_tells_the_viewer_when_it_resets(db: None, role_user) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from django.utils import timezone
+
+    from assistant.providers import LimitReachedError
+
+    user = role_user("staff")
+    tab = _tab_with_version(user)
+    reset = timezone.now().astimezone(UTC) + timedelta(days=2)
+    provider = FakeProvider(LimitReachedError(reset))
+
+    result = ws_service.refine_tab(user, tab, "Хэлтсийг нэм", DAY, provider, host=FakeHost())
+
+    assert result.status == "refused"
+    assert result.reason.startswith(ws_service.LIMIT_REASON_PREFIX)
+    assert tab.versions.count() == 1
+    stored = WorkspaceMessage.objects.filter(tab=tab).order_by("id").last().text
+    assert stored != PROVIDER_LINE
+    assert stored.startswith(ws_service.LIMIT_LINE_START)
+    assert "цагт дахин ашиглах боломжтой" in stored
+    assert ws_service.failed_turns_removed([("user", "q"), ("assistant", stored)]) == []
+    assert isinstance(reset, datetime)
+
+
 def test_changed_while_asking_adds_no_version(db: None, role_user) -> None:
     user = role_user("staff")
     tab = _tab_with_version(user)

@@ -12,7 +12,7 @@ import { ReportHeader } from "./ReportHeader";
 import { ReportTable } from "./ReportTable";
 import { useEditMarks } from "./grid/EditMarks";
 import { StickyStrip } from "./StickyStrip";
-import { ReportPopUp, ToolRibbon, legacyReportAddress, type OpenPopUp } from "./ToolRibbon";
+import { ReportPopUp, ToolRibbon, type OpenPopUp } from "./ToolRibbon";
 import { useReportMemory } from "./useReportMemory";
 import { useReportSelection } from "./useReportSelection";
 
@@ -28,7 +28,6 @@ import { useReportSelection } from "./useReportSelection";
 const MAIN_WIDTH = "max-w-none px-4 sm:px-6"; // a list page: full width (UI_RULES §4)
 const PAGE_TITLE_SUFFIX = " · MACS Human Capital";
 const LOAD_FAILED = "Мэдээлэл ачаалж чадсангүй.";
-const LEGACY_TITLE = "Хуучин хуудсанд нээгдэнэ, тэндээс товчийг дахин дарна уу";
 
 // The last settled page answer, kept for display while a different address loads: its own address and version, so the
 // rows never mix two addresses.
@@ -234,9 +233,9 @@ export function ReportPage() {
         </>
       ) : (
         <p className="mt-3 text-sm text-slate-500">
-          <a href={legacyReportAddress(key, view.search)} title={LEGACY_TITLE} className="text-violet-700 hover:underline">
-            Энэ харагдацыг хуучин хуудсанд нээх
-          </a>
+          <TLink to={`/reports/${key}/${view.search}`} className="text-violet-700 hover:underline">
+            Энэ харагдацыг нээх
+          </TLink>
         </p>
       )}
       <ReportPopUp

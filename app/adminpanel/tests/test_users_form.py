@@ -2,16 +2,17 @@
 (adminpanel.rights). A temporary password is returned once, by the add call only, and is never written to a log."""
 
 import pytest
-from accounts import roles
+from accounts import audit_context, roles
 from accounts import signals as account_signals
 from accounts.admin_rules import LAST_ADMIN_MESSAGE, permission_queryset
 from accounts.models import AccessScope, SystemLogEntry, User
-from django.contrib.admin.models import LogEntry
 from django.contrib.auth.models import Group, Permission
 from django.http import Http404
 from employees.models import ActivityEntry
 from macs.models import Branch, Department
 
+from adminpanel import audit
+from adminpanel.models import AdminAction
 from adminpanel.rights import ESCALATION_MESSAGE
 from adminpanel.users import LAST_ADMIN_NOTE, SELF_MESSAGE, SELF_NOTE, ScopeData, UserIn, load_user, save_user
 
@@ -102,7 +103,7 @@ def test_add_creates_user_with_temp_password_once(superuser: User) -> None:
     assert created.check_password(temp) is True
     assert "temp_password" not in load_user(superuser, created.pk)
 
-    entry = LogEntry.objects.get(object_id=str(created.pk), user_id=superuser.pk)
+    entry = AdminAction.objects.get(object_id=str(created.pk), user_id=superuser.pk)
     assert temp not in entry.change_message
     assert not SystemLogEntry.objects.filter(message__contains=temp).exists()
     assert not SystemLogEntry.objects.filter(target_label__contains=temp).exists()
@@ -263,7 +264,7 @@ def _state(user: User) -> tuple[object, ...]:
         set(user.groups.values_list("pk", flat=True)),
         set(user.user_permissions.values_list("pk", flat=True)),
         scope,
-        LogEntry.objects.filter(object_id=str(user.pk)).count(),
+        AdminAction.objects.filter(object_id=str(user.pk)).count(),
     )
 
 
@@ -323,7 +324,7 @@ def test_edit_rolls_back_when_log_entry_fails(superuser: User, monkeypatch: pyte
     def broken_log(*args: object, **kwargs: object) -> None:
         raise RuntimeError("log down")
 
-    monkeypatch.setattr(LogEntry.objects, "log_actions", broken_log)
+    monkeypatch.setattr(audit, "log_action", broken_log)
     with pytest.raises(RuntimeError):
         _edit_with_changes(superuser, target)
     assert _state(target) == before
@@ -374,8 +375,8 @@ def _editor(username: str, *codenames: str, app_label: str = "accounts") -> User
 
 
 def _audit_count() -> int:
-    """Every LogEntry row; a refused save must add none."""
-    return LogEntry.objects.count()
+    """Every AdminAction row; a refused save must add none."""
+    return AdminAction.objects.count()
 
 
 def test_last_admin_flags_locked_and_refused(superuser: User) -> None:
@@ -589,3 +590,50 @@ def test_non_superuser_can_still_edit_ordinary_user() -> None:
         _data(username="ordinary_edit", first_name="Энгийн", group_ids=loaded["group_ids"]),
     )
     assert out["ok"] is True
+
+
+# --- the audit lines a save writes: the HR role, the active switch, the staff switch ---
+
+
+def test_adding_the_hr_role_on_save_is_logged_with_actor_and_target(superuser: User) -> None:
+    target = make_user("audit_hr_add")
+    hr, _ = Group.objects.get_or_create(name=roles.HR)
+    audit_context.set_context(superuser, None)  # the API layer sets the saving user; the signals read it from here
+    try:
+        result = save_user(superuser, target.pk, _data(username="audit_hr_add", group_ids=[hr.pk]))
+    finally:
+        audit_context.clear_context()
+
+    assert result["ok"] is True
+    entry = SystemLogEntry.objects.get(
+        action="groups_changed", target_label="audit_hr_add", message=f"Нэмсэн: {roles.HR}"
+    )
+    assert entry.actor == superuser
+    assert entry.actor_name == superuser.username
+    assert entry.target_type == "user"
+
+
+def test_switching_a_user_off_is_logged_with_old_and_new(superuser: User) -> None:
+    target = make_user("audit_switch_off")
+
+    result = save_user(superuser, target.pk, _data(username="audit_switch_off", is_active=False))
+
+    assert result["ok"] is True
+    entry = SystemLogEntry.objects.get(action="user_active_changed", target_label="audit_switch_off")
+    assert entry.changes == [{"field": "Идэвхтэй", "old": "Тийм", "new": "Үгүй"}]
+    row = AdminAction.objects.get(object_id=str(target.pk), user_id=superuser.pk)
+    assert '"is_active"' in row.change_message
+
+
+def test_staff_switch_is_logged_as_staff_changed_and_not_as_permissions(superuser: User) -> None:
+    target = make_user("audit_staff_on", staff=False)
+
+    result = save_user(superuser, target.pk, _data(username="audit_staff_on", is_staff=True))
+
+    assert result["ok"] is True
+    entry = SystemLogEntry.objects.get(action="staff_changed", target_label="audit_staff_on")
+    assert entry.changes == [{"field": "Удирдлагын хэсэг", "old": "Үгүй", "new": "Тийм"}]
+    assert not SystemLogEntry.objects.filter(action="permissions_changed", target_label="audit_staff_on").exists()
+    row = AdminAction.objects.get(object_id=str(target.pk), user_id=superuser.pk)
+    assert '"is_staff"' in row.change_message
+    assert "user_permissions" not in row.change_message

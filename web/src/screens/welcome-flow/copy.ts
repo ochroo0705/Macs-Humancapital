@@ -71,7 +71,15 @@ export const copy = {
         approved: "Батлав",
         decline: "Татгалзах",
       },
-      order: { frame: "Чөлөөний бүртгэл", title: "Чөлөөний бүртгэл", detail: "Ээлжийн амралт · Б. Саруул" },
+      order: {
+        frame: "Чөлөөний бүртгэл",
+        title: "Чөлөөний бүртгэл",
+        detail: "Ээлжийн амралт · Б. Саруул",
+        balanceLabel: "Үлдэгдэл",
+        balanceUnit: "өдөр",
+        balanceBefore: 15,
+        balanceAfter: 12,
+      },
       template: {
         frame: "Тушаалын Word загвар",
         letterhead: "ТАНАЙ БАЙГУУЛЛАГА",

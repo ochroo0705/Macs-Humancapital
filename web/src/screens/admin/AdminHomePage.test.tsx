@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router";
 import type { AdminHomeOut } from "../../api/adminPanel";
@@ -24,12 +24,12 @@ function homeAnswer(overrides: Partial<AdminHomeOut> = {}): AdminHomeOut {
         label: "Тохиргоо",
         tiles: [
           { label: "Хүсэлт", count: 7, external: false, url: "/admin-app/demo-request/" },
-          { label: "Банк", count: null, external: true, url: "/admin/payroll/bank/" },
+          { label: "Банк", count: null, external: true, url: "/admin-app/payroll/bank/" },
         ],
       },
       {
         label: "Хандалт",
-        tiles: [{ label: "Хэрэглэгч", count: 3, external: true, url: "/admin/accounts/user/" }],
+        tiles: [{ label: "Хэрэглэгч", count: 3, external: true, url: "/admin-app/accounts/user/" }],
       },
     ],
     recent: [
@@ -96,42 +96,15 @@ describe("AdminHomePage", () => {
 
     expect(screen.getByRole("heading", { level: 1, name: "Админ хэсэг" })).toBeTruthy();
     expect(document.title).toBe("Админ хэсэг · MACS Human Capital");
-    await screen.findByText("Тохиргоо");
+    await screen.findByText("Сүүлийн үйлдлүүд");
   });
 
-  it("shows each group as a labelled section with its tiles and counts", async () => {
+  it("does not repeat the groups and tiles: they are in the sidebar", async () => {
     renderPage();
 
-    const section = (await screen.findByRole("heading", { level: 2, name: "Тохиргоо" })).closest("section");
-    expect(section).toBeTruthy();
-    expect(within(section as HTMLElement).getByText("Хүсэлт")).toBeTruthy();
-    expect(within(section as HTMLElement).getByText("7")).toBeTruthy();
-    expect(screen.getByRole("heading", { level: 2, name: "Хандалт" })).toBeTruthy();
-    expect(screen.getByText("3")).toBeTruthy();
-  });
-
-  it("a tile with no count shows only its label", async () => {
-    renderPage();
-
-    const bank = await screen.findByRole("link", { name: /Банк/ });
-    expect(bank.textContent).not.toMatch(/\d/);
-  });
-
-  it("an external tile is a plain link to Django admin with the Django tag", async () => {
-    renderPage();
-
-    const link = await screen.findByRole("link", { name: /Хэрэглэгч/ });
-    expect(link.tagName).toBe("A");
-    expect(link.getAttribute("href")).toBe("/admin/accounts/user/");
-    expect(link.textContent).toContain("Django");
-  });
-
-  it("a covered tile links to its ported page and has no Django tag", async () => {
-    renderPage();
-
-    const link = await screen.findByRole("link", { name: /^Хүсэлт\s*7$/ });
-    expect(link.getAttribute("href")).toBe("/admin-app/demo-request/");
-    expect(link.textContent).not.toContain("Django");
+    await screen.findByText("Сүүлийн үйлдлүүд");
+    expect(screen.queryByRole("heading", { level: 2, name: "Тохиргоо" })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Банк/ })).toBeNull();
   });
 
   it("recent actions are grouped under their day headings with Mongolian day text", async () => {
@@ -159,7 +132,9 @@ describe("AdminHomePage", () => {
 
     await screen.findByText("Хүсэлт №4 засагдсан");
     const text = document.body.textContent ?? "";
-    expect(text).not.toMatch(/\b(January|February|March|April|May|June|July|August|September|October|November|December)\b/);
+    expect(text).not.toMatch(
+      /\b(January|February|March|April|May|June|July|August|September|October|November|December)\b/,
+    );
   });
 
   it("shows the loading line while the home loads", () => {

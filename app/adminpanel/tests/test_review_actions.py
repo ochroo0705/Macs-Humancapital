@@ -1,13 +1,12 @@
 """The review row actions: run_action and export_action (adminpanel.review). Rights come from each model's ModelAdmin
 (adminpanel.rights); a row action runs only for a user who holds the right the Django action declares, and each row
-written gets one Django admin LogEntry for the acting user."""
+written gets one AdminAction row for the acting user."""
 
 import json
 
 import pytest
 from accounts.models import User
 from assistant.models import HelpExample, Kind, VerifiedQuery, VerifiedStatus
-from django.contrib.admin.models import CHANGE, LogEntry
 from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -17,6 +16,8 @@ from django.utils import timezone
 from hr_mcp.models import McpToken
 from hr_mcp.tokens import issue_token
 
+from adminpanel import audit
+from adminpanel.models import CHANGE, AdminAction
 from adminpanel.review import export_action, run_action
 
 pytestmark = pytest.mark.django_db
@@ -63,9 +64,9 @@ def _proposal(proposer: User, status: str = VerifiedStatus.PROPOSED, question: s
     return VerifiedQuery.objects.create(question=question, sql=COUNT_SQL, proposed_by=proposer, status=status)
 
 
-def _logs(obj: Model) -> list[LogEntry]:
+def _logs(obj: Model) -> list[AdminAction]:
     content_type = ContentType.objects.get_for_model(type(obj))
-    return list(LogEntry.objects.filter(content_type=content_type, object_id=str(obj.pk)))
+    return list(AdminAction.objects.filter(content_type=content_type, object_id=str(obj.pk)))
 
 
 def test_approve_requires_change_right(view_only: User, proposer: User) -> None:
@@ -91,7 +92,7 @@ def test_approve_writes_logentry_per_row(reviewer: User, proposer: User) -> None
         assert entries[0].action_flag == CHANGE
         assert entries[0].user_id == reviewer.pk
         assert entries[0].object_repr == str(row)
-        assert entries[0].get_change_message() == "Үйлдэл: Зөвшөөрөх"
+        assert entries[0].change_message == "Үйлдэл: Зөвшөөрөх"
 
 
 def test_approve_refused_rows_listed_rest_proceed(reviewer: User, proposer: User) -> None:
@@ -160,7 +161,7 @@ def test_failing_logentry_rolls_the_row_change_back(
     def fail(*_args: object, **_kwargs: object) -> None:
         raise RuntimeError("журнал бичигдсэнгүй")
 
-    monkeypatch.setattr(LogEntry.objects, "log_actions", fail)
+    monkeypatch.setattr(audit, "log_action", fail)
     with pytest.raises(RuntimeError):
         run_action(reviewer, "verified-queries", "reject", [row.pk])
 

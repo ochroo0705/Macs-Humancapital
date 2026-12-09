@@ -1,4 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
 import type { components } from "../../api/schema";
 import { TLink } from "../../lib/viewTransition";
 import { ColumnChips } from "./ColumnChips";
@@ -32,25 +38,34 @@ export interface FilterBarProps {
 
 // report_filters.js and the search box of _filters.html: a text box sends its text 300 ms after the last keystroke.
 const SEARCH_DELAY_MS = 300;
-const PANEL_CLASS = "mt-4 flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm";
-const FORM_CLASS = "grid min-w-0 flex-1 grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-2";
-const SEARCH_CLASS = "w-full rounded-lg border border-slate-300 bg-surface py-2 pl-8 pr-3 text-sm";
+const PANEL_CLASS =
+  "mt-4 flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm max-sm:mt-2 max-sm:flex-col max-sm:items-stretch";
+const FORM_CLASS =
+  "grid min-w-0 flex-1 grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-2 max-sm:grid-cols-1";
+const SEARCH_CLASS =
+  "w-full rounded-lg border border-slate-300 bg-surface py-2 pl-8 pr-3 text-sm";
 const SEARCH_APPLIED_CLASS =
   "w-full rounded-lg border border-violet-500 bg-violet-50 py-2 pl-8 pr-3 text-sm font-medium text-violet-900";
 const REMOVE_CLASS =
   "absolute -right-1.5 -top-1.5 z-10 flex h-5 w-5 items-center justify-center rounded-full border border-slate-300 bg-surface text-xs leading-none text-violet-700 hover:bg-violet-100";
-const CLEAR_CLASS = "shrink-0 rounded-lg px-3 py-2 text-sm text-slate-500 hover:bg-surface hover:text-violet-700";
+const CLEAR_CLASS =
+  "shrink-0 rounded-lg px-3 py-2 text-sm text-slate-500 hover:bg-surface hover:text-violet-700";
 const PICKER_SUMMARY_CLASS =
   "flex cursor-pointer list-none items-center rounded-lg border border-slate-300 bg-surface py-2 pl-3 pr-8 text-sm hover:bg-slate-50";
-const PICKER_PANEL_CLASS = "absolute left-0 z-20 mt-1 w-64 rounded-lg border border-slate-200 bg-surface shadow-lg";
-const PICKER_SEARCH_CLASS = "sel-search w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:outline-none";
-const PICKER_HEADING_CLASS = "px-3 pb-1 pt-2 text-xs font-medium text-slate-500";
+const PICKER_PANEL_CLASS =
+  "absolute left-0 z-20 mt-1 w-64 rounded-lg border border-slate-200 bg-surface shadow-lg";
+const PICKER_SEARCH_CLASS =
+  "sel-search w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:outline-none";
+const PICKER_HEADING_CLASS =
+  "px-3 pb-1 pt-2 text-xs font-medium text-slate-500";
 const PICKER_ITEM_CLASS =
   "block cursor-pointer px-3 py-1.5 text-sm hover:bg-slate-50 focus:bg-violet-50 focus:outline-none";
 
 // The filter bar. The search box's text is the address's q; `drawnQ` is the q the page was drawn with.
 export function FilterBar({ bar, query, editQuery, onChange }: FilterBarProps) {
   const drawnQ = new URLSearchParams(query).get("q") ?? "";
+  // On a phone the panel is folded behind one button (UI_RULES 4b-phone); from sm up it is always open.
+  const [phoneOpen, setPhoneOpen] = useState(false);
 
   // The typed text, the debounce and the last text sent. Timers and listeners may run after a render, so the refs are
   // refreshed after every render.
@@ -90,7 +105,8 @@ export function FilterBar({ bar, query, editQuery, onChange }: FilterBarProps) {
   const commitQ = (text: string) => {
     clearTimer();
     if (text === sentRef.current) return;
-    if (text === drawnRef.current && sentRef.current === drawnRef.current) return;
+    if (text === drawnRef.current && sentRef.current === drawnRef.current)
+      return;
     sentRef.current = text;
     edit("q", text);
   };
@@ -152,68 +168,111 @@ export function FilterBar({ bar, query, editQuery, onChange }: FilterBarProps) {
     groupControlApplied(ctx);
 
   return (
-    <div className={PANEL_CLASS}>
-      <form
-        id="report-filters"
-        className={FORM_CLASS}
-        onSubmit={(e) => {
-          // The page is never submitted: Enter in a box is handled by onSearchKey.
-          e.preventDefault();
-        }}
+    <>
+      <div
+        id="report-filters-panel"
+        className={PANEL_CLASS}
       >
-        <div className="relative">
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={1.8}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 shrink-0 text-slate-500"
+        <form
+          id="report-filters"
+          className={`${FORM_CLASS}${phoneOpen ? "" : " max-sm:[&>*:not(:first-child)]:hidden"}`}
+          onSubmit={(e) => {
+            // The page is never submitted: Enter in a box is handled by onSearchKey.
+            e.preventDefault();
+          }}
+        >
+          <div className="relative">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.8}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 shrink-0 text-slate-500"
+            >
+              <circle cx="11" cy="11" r="6.5" />
+              <path d="M20 20l-4.2-4.2" />
+            </svg>
+            <input
+              ref={searchRef}
+              type="search"
+              name="q"
+              value={qText}
+              maxLength={200}
+              placeholder="Хайх…"
+              aria-label="Тайлангаас хайх"
+              autoComplete="off"
+              data-applied={searchApplied ? "" : undefined}
+              className={searchApplied ? SEARCH_APPLIED_CLASS : SEARCH_CLASS}
+              onChange={(e) => onSearchType(e.target.value)}
+              onKeyDown={onSearchKey}
+            />
+          </div>
+          {bar.items.map((item) => {
+            const control = renderFilterControl(item.name, ctx);
+            const span = filterSpan(item.name) || undefined;
+            if (item.remove === "")
+              return (
+                <div key={item.name} className={span}>
+                  {control}
+                </div>
+              );
+            return (
+              <div
+                key={item.name}
+                data-filter-wrap
+                className={span ? `relative ${span}` : "relative"}
+              >
+                {/* a folded filter picked from the menu, or holding a value: the hidden add keeps it drawn */}
+                <input type="hidden" name="add" value={item.name} />
+                <TLink
+                  to={item.remove}
+                  aria-label="Шүүлтүүрийг арилгах"
+                  className={REMOVE_CLASS}
+                >
+                  ×
+                </TLink>
+                {control}
+              </div>
+            );
+          })}
+          {/* the column-filter chips follow the drawn filters, then the «Бүлэглэх» select (_filters.html) */}
+          <ColumnChips chips={bar.column_chips} query={query} onEdit={edit} />
+          {renderGroupControl(ctx)}
+        </form>
+        {/* Phone: the search box is always there; the rest of the filters sit behind this button (UI_RULES 4b-phone). */}
+        <button
+          type="button"
+          data-filters-toggle
+          aria-expanded={phoneOpen}
+          aria-controls="report-filters"
+          onClick={() => setPhoneOpen((v) => !v)}
+          className="relative flex min-h-10 w-full items-center justify-between rounded-lg border border-slate-300 bg-surface px-3 text-sm sm:hidden"
+        >
+          <span>Бусад шүүлтүүр</span>
+          <span aria-hidden="true">{phoneOpen ? "▴" : "▾"}</span>
+          {anyApplied ? (
+            <span
+              aria-hidden="true"
+              className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-violet-600 ring-2 ring-surface"
+            />
+          ) : null}
+        </button>
+        <div className={phoneOpen ? "contents" : "contents max-sm:hidden"}>
+          {bar.picker.length > 0 ? <FilterPicker entries={bar.picker} /> : null}
+          <TLink
+            to={bar.clear_url}
+            hidden={!anyApplied}
+            data-filters-clear
+            className={CLEAR_CLASS}
           >
-            <circle cx="11" cy="11" r="6.5" />
-            <path d="M20 20l-4.2-4.2" />
-          </svg>
-          <input
-            ref={searchRef}
-            type="search"
-            name="q"
-            value={qText}
-            maxLength={200}
-            placeholder="Хайх…"
-            aria-label="Тайлангаас хайх"
-            autoComplete="off"
-            data-applied={searchApplied ? "" : undefined}
-            className={searchApplied ? SEARCH_APPLIED_CLASS : SEARCH_CLASS}
-            onChange={(e) => onSearchType(e.target.value)}
-            onKeyDown={onSearchKey}
-          />
+            Цэвэрлэх
+          </TLink>
         </div>
-        {bar.items.map((item) => {
-          const control = renderFilterControl(item.name, ctx);
-          const span = filterSpan(item.name) || undefined;
-          if (item.remove === "") return <div key={item.name} className={span}>{control}</div>;
-          return (
-            <div key={item.name} data-filter-wrap className={span ? `relative ${span}` : "relative"}>
-              {/* a folded filter picked from the menu, or holding a value: the hidden add keeps it drawn */}
-              <input type="hidden" name="add" value={item.name} />
-              <TLink to={item.remove} aria-label="Шүүлтүүрийг арилгах" className={REMOVE_CLASS}>
-                ×
-              </TLink>
-              {control}
-            </div>
-          );
-        })}
-        {/* the column-filter chips follow the drawn filters, then the «Бүлэглэх» select (_filters.html) */}
-        <ColumnChips chips={bar.column_chips} query={query} onEdit={edit} />
-        {renderGroupControl(ctx)}
-      </form>
-      {bar.picker.length > 0 ? <FilterPicker entries={bar.picker} /> : null}
-      <TLink to={bar.clear_url} hidden={!anyApplied} data-filters-clear className={CLEAR_CLASS}>
-        Цэвэрлэх
-      </TLink>
-    </div>
+      </div>
+    </>
   );
 }
 
@@ -229,8 +288,10 @@ function matches(label: string, words: string[]): boolean {
 function groupsOf(entries: ReportPickerOut[], words: string[]): PickerGroup[] {
   const groups: PickerGroup[] = [];
   for (const entry of entries) {
-    if (groups.length === 0 || entry.heading !== "") groups.push({ heading: entry.heading, items: [] });
-    if (matches(entry.label, words)) groups[groups.length - 1].items.push(entry);
+    if (groups.length === 0 || entry.heading !== "")
+      groups.push({ heading: entry.heading, items: [] });
+    if (matches(entry.label, words))
+      groups[groups.length - 1].items.push(entry);
   }
   return groups.filter((group) => group.items.length > 0);
 }
@@ -243,9 +304,16 @@ function FilterPicker({ entries }: { entries: ReportPickerOut[] }) {
   const [search, setSearch] = useState("");
   const detailsRef = useRef<HTMLDetailsElement>(null);
   const summaryRef = useRef<HTMLElement>(null);
-  const words = search.trim().toLowerCase().split(/\s+/).filter((word) => word !== "");
+  const words = search
+    .trim()
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((word) => word !== "");
   const groups = groupsOf(entries, words);
-  const visible = groups.reduce((count, group) => count + group.items.length, 0);
+  const visible = groups.reduce(
+    (count, group) => count + group.items.length,
+    0,
+  );
 
   const openMenu = () => {
     setSearch("");
@@ -277,7 +345,12 @@ function FilterPicker({ entries }: { entries: ReportPickerOut[] }) {
   }, [open]);
 
   return (
-    <details ref={detailsRef} data-column-picker open={open} className="relative shrink-0">
+    <details
+      ref={detailsRef}
+      data-column-picker
+      open={open}
+      className="relative shrink-0"
+    >
       <summary
         ref={summaryRef}
         className={PICKER_SUMMARY_CLASS}
@@ -324,7 +397,11 @@ function FilterPicker({ entries }: { entries: ReportPickerOut[] }) {
               ))}
             </div>
           ))}
-          <p data-picker-empty hidden={visible > 0} className="px-3 py-2 text-sm text-slate-500">
+          <p
+            data-picker-empty
+            hidden={visible > 0}
+            className="px-3 py-2 text-sm text-slate-500"
+          >
             Олдсонгүй
           </p>
         </div>

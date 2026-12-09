@@ -1,8 +1,8 @@
 """Request-free service for the correction form (HelpExample) of the admin panel: load_help_example and
 save_help_example. Every call takes a User and plain values, never an HttpRequest. Rights come from adminpanel.rights
-(the HelpExample ModelAdmin). The form is assistant.forms.HelpExampleForm, the one the Django admin uses; the read-only
-block mirrors HelpExampleAdmin (name warning, asker's entries, source, audit). There is no delete: a correction is
-switched off with `active`."""
+(the model's rule table in adminpanel.rules). The form is assistant.forms.HelpExampleForm; the read-only block shows
+the name warning, the asker's entries, the source and the audit lines (the texts the Django admin used to show). There
+is no delete: a correction is switched off with `active`."""
 
 from typing import Any, TypedDict
 
@@ -13,19 +13,19 @@ from assistant.forms import HelpExampleForm
 from assistant.models import HelpExample, HelpQuestion
 from assistant.review import name_warning_text
 from django import forms
-from django.contrib.admin.models import ADDITION, CHANGE, LogEntry
-from django.contrib.admin.utils import construct_change_message
 from django.core.exceptions import NON_FIELD_ERRORS, PermissionDenied
 from django.db import transaction
 from django.http import Http404
 
+from adminpanel import audit
 from adminpanel.fields import FieldMeta, _kind_of_form_field, _value_text
+from adminpanel.models import ADDITION, CHANGE
 from adminpanel.rights import NOT_FOUND_MESSAGE, can
 from adminpanel.service import ADD_TITLE, SaveResult
 
 # The form's fields in order (HelpExampleForm.Meta.fields). `source` is the hidden link back to the question log.
 FORM_FIELDS = ("question", "entry", "expected", "kind", "active", "source")
-EMPTY = "—"  # the empty value of the read-only block, as HelpExampleAdmin shows it
+EMPTY = "—"  # the empty value of the read-only block
 MAX_PK = 2**63 - 1
 
 
@@ -85,7 +85,7 @@ def load_help_example(user: User, pk: int | None, source: int | str | None = Non
 def save_help_example(user: User, pk: int | None, values: dict[str, str | bool]) -> HelpExampleSaveOut:
     """Save one correction. pk None is an add (needs the add right; the new row's created_by is `user`); a pk is an edit
     (needs the change right). A hidden model is a 404. An invalid form (including `learning.check` problems, shown as
-    form errors) answers ok False and writes nothing. A valid one is saved with one LogEntry for `user`, and the answer
+    form errors) answers ok False and writes nothing. A valid one is saved with one audit row for `user`, and the answer
     carries the name warning for the saved question."""
     if not can(user, HelpExample, "view"):
         raise Http404(NOT_FOUND_MESSAGE)
@@ -121,13 +121,7 @@ def save_help_example(user: User, pk: int | None, values: dict[str, str | bool])
             obj.created_by = user
         obj.save(force_insert=is_add)
         form.save_m2m()
-        LogEntry.objects.log_actions(
-            user.pk,
-            [obj],
-            ADDITION if is_add else CHANGE,
-            construct_change_message(form, None, is_add),
-            single_object=True,
-        )
+        audit.log_action(user, obj, ADDITION if is_add else CHANGE, audit.change_message(form, is_add))
     hits = learning.name_hits(obj.question)
     return HelpExampleSaveOut(
         ok=True,
@@ -191,7 +185,7 @@ def _field(form: forms.BaseForm, name: str, readonly: bool) -> FieldMeta:
 
 
 def _readonly(row: HelpExample) -> HelpExampleReadonly:
-    """The read-only block, worked out as HelpExampleAdmin works it out (the same texts)."""
+    """The read-only block, worked out with the texts the Django admin used to show."""
     hits = learning.name_hits(row.question)
     return HelpExampleReadonly(
         name_warning=name_warning_text(hits) if hits else EMPTY,
@@ -205,7 +199,7 @@ def _readonly(row: HelpExample) -> HelpExampleReadonly:
 
 
 def _asker_entries(row: HelpExample) -> str:
-    """The entries the asker was allowed to see, named (HelpExampleAdmin.asker_entries)."""
+    """The entries the asker was allowed to see, named."""
     source = row.source
     if source is None:
         return EMPTY

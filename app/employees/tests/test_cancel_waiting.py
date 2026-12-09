@@ -8,16 +8,14 @@ import pytest
 from accounts.models import User
 from django.contrib.auth.models import Group
 from django.test import Client
-from django.urls import reverse
 from django.utils import timezone
 from macs.models import EmployeeHistory, Movement
 
 from employees import access
-from employees.tests.helpers import next_order_number
 from employees.models import Employee, EmployeeExt, Event, HrOrder, JobRecord, OrderState, SalaryRecord
 from employees.services import events, macs_writes
 from employees.services.events import EventError
-from employees.tests.helpers import record_signed
+from employees.tests.helpers import next_order_number, record_signed
 from employees.tests.test_views import login_as
 
 pytestmark = pytest.mark.django_db
@@ -114,15 +112,6 @@ def test_cancel_applied_future_change_still_works(hired: Employee, actor: User) 
     events.cancel(ev, reason="x", by=actor, cancel_order_no="А/30")  # a signed order needs its new number
     ev.refresh_from_db()
     assert ev.cancelled_at is not None and ev.status(timezone.localdate()) == "cancelled"
-
-
-def test_order_detail_shows_cancel_for_waiting_change(hr: Client, hired: Employee, actor: User) -> None:
-    ev = waiting_promotion(hired, actor, PAST)
-    order = HrOrder.objects.get(event=ev)
-    response = hr.get(f"/employees/{hired.pk}/order/{order.pk}/detail/")
-    assert response.status_code == 200
-    assert reverse("employees:event_cancel", args=[hired.pk, ev.pk]) in response.content.decode()
-    assert "Цуцлах" in response.content.decode()
 
 
 def pension_contract(employee: Employee, actor: User, effective: date) -> Event:

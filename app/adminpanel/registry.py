@@ -1,6 +1,6 @@
 """The admin panel's list of models: which models the generic admin shell shows, under which Mongolian labels and in
-which groups, and which fields it lists and edits. Rights are not stored here: adminpanel.rights asks each model's
-ModelAdmin."""
+which groups, and which fields it lists and edits. Rights are not stored here: adminpanel.rights reads each model's
+rule in adminpanel/rules.py."""
 
 from dataclasses import dataclass
 from typing import Literal
@@ -11,9 +11,18 @@ from checklists.models import ChecklistTemplate
 from django.conf import settings
 from django.contrib.auth.models import Group
 from django.db.models import Model
-from employees.models import CompanySettings, Department, OrderTemplate, Position
+from employees.models import (
+    ActivityEntry,
+    CompanySettings,
+    Department,
+    JobRecord,
+    OrderTemplate,
+    Position,
+    SalaryRecord,
+)
 from hr_mcp.models import McpCall, McpToken
 from leave.models import AnnualLeaveRule
+from macs.models import Employee
 from recruitment.models import RecruitmentSettings
 
 
@@ -31,6 +40,35 @@ class AdminSpec:
     search: tuple[str, ...] = ()
     ordering: tuple[str, ...] = ()
     singleton: bool = False
+    # Model fields never read from the database by the list or the form (the Django admin deferred them too). A path
+    # through a foreign key is allowed ("employee__loginpass"): the related row is selected, its field is deferred.
+    defer: tuple[str, ...] = ()
+    # The lookup path from the model to the employee it belongs to ("pk" for the employee itself, "employee" for a
+    # record about one). The list and the form show only the rows whose employee the user may see (employees.access
+    # visible_employees). "" means no person scope.
+    employee_scope: str = ""
+
+
+# The order of the tile groups on the admin home (2026-12-03). Before, the groups were sorted by letter, which put
+# «Бүтэц» before «Тохиргоо» for no reason. By task: people and roles first, then settings, then the assistant, then
+# the templates and the structure lists; any other group (the Django-only apps, «Хүсэлт») follows by letter.
+GROUP_ORDER: tuple[str, ...] = (
+    "Хэрэглэгч ба эрх",
+    "Тохиргоо",
+    "Туслах ба AI холболт",
+    "Загвар",
+    "Бүтэц",
+    "Ажилтны өгөгдөл",
+)
+
+# Screens that still open in the Django admin are grouped by their app's name, which says nothing to an admin
+# («MACS өгөгдөл», «Ажилтан»). They are put in one group by what they hold.
+APP_NAME_GROUP: dict[str, str] = {"MACS өгөгдөл": "Ажилтны өгөгдөл", "Ажилтан": "Ажилтны өгөгдөл"}
+
+
+def group_rank(label: str) -> tuple[int, str]:
+    """Sort key of a tile group: the listed groups in GROUP_ORDER, then the rest by letter."""
+    return (GROUP_ORDER.index(label), "") if label in GROUP_ORDER else (len(GROUP_ORDER), label)
 
 
 SPECS: dict[str, AdminSpec] = {
@@ -47,7 +85,7 @@ SPECS: dict[str, AdminSpec] = {
         slug="annual-leave-rule",
         model=AnnualLeaveRule,
         label="Ээлжийн амралтын хуулийн тохиргоо",
-        group="Чөлөө",
+        group="Тохиргоо",
         fields=(
             "effective_from",
             "base_days",
@@ -58,6 +96,52 @@ SPECS: dict[str, AdminSpec] = {
         ),
         columns=("effective_from", "base_days", "min_continuous_part", "eligibility_months"),
         ordering=("-effective_from",),
+    ),
+    # Read-only: the four models below are written only by services (rules.py gives them no add, change or delete).
+    # The employee's login password (loginpass) is never listed, searched or shown in a form.
+    "employees": AdminSpec(
+        slug="employees",
+        model=Employee,
+        label="Ажилтан (MACS)",
+        group="Ажилтны өгөгдөл",
+        fields=("code", "family_name", "given_name", "register_no", "branch", "department", "position", "status"),
+        columns=("register_no", "family_name", "given_name", "branch", "department"),
+        search=("family_name", "given_name", "register_no"),
+        defer=("loginpass",),
+        employee_scope="pk",
+    ),
+    "job-records": AdminSpec(
+        slug="job-records",
+        model=JobRecord,
+        label="Ажлын түүх",
+        group="Ажилтны өгөгдөл",
+        fields=("employee", "position", "department", "start_date", "end_date", "status", "note"),
+        columns=("employee", "position", "department", "start_date", "end_date"),
+        ordering=("-start_date", "-pk"),
+        defer=("employee__loginpass",),
+        employee_scope="employee",
+    ),
+    "salary-records": AdminSpec(
+        slug="salary-records",
+        model=SalaryRecord,
+        label="Цалингийн түүх",
+        group="Ажилтны өгөгдөл",
+        fields=("employee", "base_salary", "start_date", "end_date", "change_type", "note"),
+        columns=("employee", "base_salary", "start_date", "end_date"),
+        ordering=("-start_date", "-pk"),
+        defer=("employee__loginpass",),
+        employee_scope="employee",
+    ),
+    "activity-log": AdminSpec(
+        slug="activity-log",
+        model=ActivityEntry,
+        label="Үйл ажиллагааны аудит",
+        group="Ажилтны өгөгдөл",
+        fields=("at", "by", "kind", "employee", "message", "order"),
+        columns=("at", "by", "kind", "employee"),
+        ordering=("-at", "-pk"),
+        defer=("employee__loginpass",),
+        employee_scope="employee",
     ),
 }
 
@@ -116,7 +200,7 @@ REVIEW: dict[str, ReviewSpec] = {
         slug="help-questions",
         model=HelpQuestion,
         label="Туслахын асуултууд",
-        group="Туслах",
+        group="Туслах ба AI холболт",
         columns=(
             "asked_at",
             "user",
@@ -142,8 +226,8 @@ REVIEW: dict[str, ReviewSpec] = {
     "help-examples": ReviewSpec(
         slug="help-examples",
         model=HelpExample,
-        label="Сурсан жишээ, тест",
-        group="Туслах",
+        label="Туслахын сургалтын жишээ",
+        group="Туслах ба AI холболт",
         columns=("question", "entry_title", "kind", "active", "usage", "created_by", "created_at", "source"),
         filters=("kind", "active", "entry"),
         search=("question",),
@@ -155,7 +239,7 @@ REVIEW: dict[str, ReviewSpec] = {
         slug="verified-queries",
         model=VerifiedQuery,
         label="Баталгаажуулсан асуултууд",
-        group="Туслах",
+        group="Туслах ба AI холболт",
         columns=("created_at", "question", "status", "views", "proposed_by", "reviewed_by", "reviewed_at"),
         filters=("status",),
         search=("question",),
@@ -166,7 +250,7 @@ REVIEW: dict[str, ReviewSpec] = {
         slug="saved-tables",
         model=SavedTable,
         label="Хадгалсан хүснэгтүүд",
-        group="Туслах",
+        group="Туслах ба AI холболт",
         columns=("name", "visibility", "author", "updated_at"),
         filters=("visibility",),
         search=("name",),
@@ -174,8 +258,8 @@ REVIEW: dict[str, ReviewSpec] = {
     "mcp-tokens": ReviewSpec(
         slug="mcp-tokens",
         model=McpToken,
-        label="MCP токенууд",
-        group="MCP хандалт",
+        label="AI холболтын токенууд",
+        group="Туслах ба AI холболт",
         columns=("name", "user", "prefix", "created_at", "last_used_at", "revoked_at"),
         filters=("state",),
         search=("name", "prefix"),
@@ -185,8 +269,8 @@ REVIEW: dict[str, ReviewSpec] = {
     "mcp-calls": ReviewSpec(
         slug="mcp-calls",
         model=McpCall,
-        label="MCP дуудлагын түүх",
-        group="MCP хандалт",
+        label="AI холболтын дуудлагын түүх",
+        group="Туслах ба AI холболт",
         columns=("at", "token", "tool", "ok", "reason", "row_count", "duration_ms"),
         filters=("ok", "tool"),
         ordering=("-at",),
@@ -197,7 +281,8 @@ REVIEW: dict[str, ReviewSpec] = {
 @dataclass(frozen=True)
 class BespokeSpec:
     """A model with its own React screen (not the generic AdminSpec form). The screen lives at /admin-app/<slug>/ and
-    /admin-app/<slug>/<pk>/; its rights still come from the model's ModelAdmin (adminpanel.rights). `singleton` is a
+    /admin-app/<slug>/<pk>/; its rights still come from the model's rule in adminpanel/rules.py
+    (through adminpanel.rights). `singleton` is a
     model with one row: its screen is /admin-app/<slug>/ alone, and its home tile shows no count."""
 
     slug: str
@@ -231,41 +316,41 @@ BESPOKE: dict[str, BespokeSpec] = {
     "help-examples": BespokeSpec(
         slug="help-examples",
         model=HelpExample,
-        label="Сурсан жишээ, тест",
-        group="Туслах",
+        label="Туслахын сургалтын жишээ",
+        group="Туслах ба AI холболт",
     ),
     "assistant-settings": BespokeSpec(
         slug="assistant-settings",
         model=AssistantSettings,
         label="Туслахын тохиргоо",
-        group="Туслах",
+        group="Тохиргоо",
         singleton=True,
     ),
     "checklist-templates": BespokeSpec(
         slug="checklist-templates",
         model=ChecklistTemplate,
         label=str(ChecklistTemplate._meta.verbose_name_plural),
-        group="Жагсаалт",
+        group="Загвар",
     ),
     # The Django tile sat under the employees app's name («Ажилтан»); the screen is its own React page now.
     "order-templates": BespokeSpec(
         slug="order-templates",
         model=OrderTemplate,
         label=str(OrderTemplate._meta.verbose_name_plural),
-        group="Ажилтан",
+        group="Загвар",
     ),
     # Production list tables with an HR active flag; the Django admin tiles for them sat under the macs app's name.
     "departments": BespokeSpec(
         slug="departments",
         model=Department,
         label=str(Department._meta.verbose_name_plural),
-        group="MACS өгөгдөл",
+        group="Бүтэц",
     ),
     "positions": BespokeSpec(
         slug="positions",
         model=Position,
         label=str(Position._meta.verbose_name_plural),
-        group="MACS өгөгдөл",
+        group="Бүтэц",
     ),
 }
 

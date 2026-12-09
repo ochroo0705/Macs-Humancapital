@@ -7,10 +7,10 @@ from datetime import date, timedelta
 import pytest
 from accounts.models import User
 from django.utils import timezone
-from employees.tests.helpers import next_order_number
 from employees.models import Employee
 from employees.services import history, macs_writes
 from employees.tests.conftest import _no_offboarding_templates, hire_values  # noqa: F401 (autouse)
+from employees.tests.helpers import next_order_number
 
 from assistant import entries, services
 from assistant.entries import HelpEntry

@@ -72,7 +72,7 @@ RESTRICTED_TABLES = frozenset(
     {
         "IHR_ACCOUNTS_SYSTEMLOGENTRY",
         "IHR_EMPLOYEES_ACTIVITYENTRY",
-        "IHR_DJANGO_ADMIN_LOG",
+        "IHR_ADMINPANEL_ADMINACTION",
         "IHR_AUTH_PERMISSION",
         "IHR_DJANGO_CONTENT_TYPE",
         "IHR_ACCOUNTS_USER_GROUPS",
@@ -164,7 +164,7 @@ def _column_grants(out: str, table: str) -> list[str]:
     return [line for line in _table_statements(out, table) if "(" in line]
 
 
-APPEND_ONLY_TABLES = ("IHR_ACCOUNTS_SYSTEMLOGENTRY", "IHR_EMPLOYEES_ACTIVITYENTRY", "IHR_DJANGO_ADMIN_LOG")
+APPEND_ONLY_TABLES = ("IHR_ACCOUNTS_SYSTEMLOGENTRY", "IHR_EMPLOYEES_ACTIVITYENTRY", "IHR_ADMINPANEL_ADMINACTION")
 
 
 def test_append_only_tables_never_get_update_or_delete() -> None:
@@ -199,7 +199,9 @@ def test_audit_logs_update_only_the_user_column() -> None:
     ]
     assert _rights_on(out, "IHR_ACCOUNTS_SYSTEMLOGENTRY") == {"SELECT", "INSERT"}
     assert _rights_on(out, "IHR_EMPLOYEES_ACTIVITYENTRY") == {"SELECT", "INSERT"}
-    assert _column_grants(out, "IHR_DJANGO_ADMIN_LOG") == []
+    assert _column_grants(out, "IHR_ADMINPANEL_ADMINACTION") == [
+        f"GRANT UPDATE (USER_ID) ON IHR_ADMINPANEL_ADMINACTION TO {USER};"
+    ]
 
 
 GUARD_CODE = """

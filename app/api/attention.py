@@ -3,8 +3,8 @@
 from typing import Any, Literal
 
 from accounts.models import User
+from config import paths
 from django.http import HttpRequest, HttpResponse
-from django.urls import reverse
 from django.utils import timezone
 from employees import access, attention
 from employees import today as facts
@@ -71,7 +71,7 @@ def item_out(item: attention.Attention, clash: bool) -> dict[str, object]:
             if person is not None
             else None
         ),
-        "url": reverse("employees:detail", args=[person.pk]) if person is not None else item.url,
+        "url": paths.employee(person.pk) if person is not None else item.url,
         "anchor": item.anchor,
         "clash": clash,
         "can_dismiss": person is not None,

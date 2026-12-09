@@ -3,10 +3,10 @@
 from urllib.parse import urlsplit
 
 from accounts.nav import NavGroup, top_nav
+from config.spa_match import match_spa_path
 from django.http import HttpRequest
-from django.urls import Resolver404, resolve
-from employees.templatetags.hr import own_record
-from leave.templatetags.leave_tags import requests_nav
+from employees.hr_format import own_record
+from leave.services.requests_nav import requests_nav
 from ninja import Router, Schema
 from ninja.security import django_auth
 
@@ -33,12 +33,18 @@ class NavGroupOut(Schema):
 
 
 def _match_path(request: HttpRequest, path: str) -> None:
-    """Set the request's resolver match from the SPA path, so the existing `active` rules work unchanged.
-    A path that resolves to no page leaves nothing active."""
+    """Set the request's resolver match from the SPA path, so the existing `active` rules work unchanged. The match
+    comes from config/spa_match.py (no Django resolver: the React pages have no Django route). A path that matches no
+    React page leaves nothing active. The bare path is kept on the request too, for the pages the table does not name
+    (such as /me/saved/). A malformed URL such as "//[" trusts no SPA path at all."""
     try:
-        request.resolver_match = resolve(urlsplit(path).path)
-    except (Resolver404, ValueError):
-        request.resolver_match = None
+        spa_path = urlsplit(path).path
+    except ValueError:
+        request.spa_path = ""  # type: ignore[attr-defined]
+        request.resolver_match = None  # type: ignore[assignment]
+        return
+    request.spa_path = spa_path  # type: ignore[attr-defined]
+    request.resolver_match = match_spa_path(spa_path)  # type: ignore[assignment]
 
 
 def _group_out(group: NavGroup) -> dict[str, object]:

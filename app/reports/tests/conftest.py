@@ -11,7 +11,6 @@ from django.contrib.auth.models import Group
 from django.db import connection
 from django.test import Client
 from django.test.utils import CaptureQueriesContext
-from employees.tests.helpers import next_order_number
 from employees.models import Employee, Event, ensure_ext
 from employees.services import history, macs_writes
 from employees.tests.conftest import (  # noqa: F401 (fixtures; _no_offboarding_templates is autouse)
@@ -22,7 +21,7 @@ from employees.tests.conftest import (  # noqa: F401 (fixtures; _no_offboarding_
     job_values,
     named,
 )
-from employees.tests.helpers import record_signed
+from employees.tests.helpers import next_order_number, record_signed
 from macs.models import FiredReason
 
 from reports.filters import Filters

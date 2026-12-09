@@ -25,11 +25,6 @@ const h = vi.hoisted(() => {
 });
 const fetchMock = h.fetchMock;
 
-vi.mock("../../lib/AppLink", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../lib/AppLink")>();
-  return { ...actual, openLegacyEmployee: vi.fn() };
-});
-
 type PersonalListOut = components["schemas"]["EmployeePersonalListOut"];
 type FormOut = components["schemas"]["EmployeeFormOut"];
 type FormField = FormOut["fields"][number];

@@ -168,3 +168,13 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
                 )
             if FIREBIRD_TEST_DB:
                 item.add_marker(pytest.mark.skip(reason=f"PostgreSQL only: {reason}"))
+
+
+@pytest.fixture(autouse=True)
+def _workspace_permission_open(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The workspace gate also asks for the role permission «Туслах ашиглах». Most tests are about the gate's other
+    parts and use users with no role, so the permission check answers yes here; assistant/tests/test_ws_permission.py
+    puts the real check back."""
+    from assistant import ws_gate
+
+    monkeypatch.setattr(ws_gate, "_may_use", lambda user: True)

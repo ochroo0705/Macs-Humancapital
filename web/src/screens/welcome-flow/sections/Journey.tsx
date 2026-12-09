@@ -2,7 +2,6 @@ import { useGSAP } from "@gsap/react";
 import type { ReactNode } from "react";
 import { useRef } from "react";
 import { copy } from "../copy";
-import { STOPS, dayLight } from "../dayLight";
 import { AssistantMock } from "../mock/AssistantMock";
 import { ReportsMock } from "../mock/ReportsMock";
 import { ScrollTrigger, canAnimate, gsap, registerGsap } from "../motion";
@@ -31,12 +30,21 @@ const PINNED_QUERY = "(min-width: 960px) and (min-height: 700px) and (prefers-re
 // Where on the stage, across, the chip stays while the rail moves.
 const FOCUS = 0.34;
 // How many pixels of page scroll one pixel of rail travel costs: higher is slower and longer.
-const SCROLL_PER_PX = 1.2;
+const SCROLL_PER_PX = 1.6;
+// The first HOLD of the scroll keeps the chip on the first station and plays that station's motion by the scroll, so a fast
+// scroller still sees the request being built. The track is longer by the same share, so the chip's speed afterwards is unchanged.
+const HOLD = 0.12;
+// How far behind the scroll the journey trails: low enough that a fast flick does not look skipped (was 1).
+const SCRUB_LAG = 0.6;
+// The entrance follows the scroll too, from the section's top edge entering the screen until it pins.
+const INTRO_START = "top 85%";
 // A station's motion runs from ANIM_LEAD card widths before the chip reaches its centre, over ANIM_SPAN card widths.
-const ANIM_LEAD = 0.75;
-const ANIM_SPAN = 0.85;
-const DIM_AHEAD = 0.38;
-const DIM_BEHIND = 0.6;
+// Raised so the stations ahead stay readable and their motion starts earlier (was 0.75 / 0.85 / 0.38 / 0.6).
+const ANIM_LEAD = 1.0;
+const ANIM_SPAN = 0.9;
+const DIM_AHEAD = 0.6;
+const DIM_BEHIND = 0.7;
+const SLIP_WIDTH = 30;
 const ATTENTION_FOCUS = "#fdf0ee";
 
 const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
@@ -102,10 +110,17 @@ const BUILDERS: Record<string, Builder> = {
   order: (el) => {
     const lines = within(el, '[data-anim="order-line"]');
     const seal = within(el, '[data-anim="order-seal"]');
+    const balance = within(el, '[data-anim="order-balance"]');
+    const count = { v: copy.journey.cards.order.balanceBefore };
+    const showCount = () => balance.forEach((b) => (b.textContent = String(Math.round(count.v))));
+    showCount();
     gsap.set(lines, { scaleX: 0, transformOrigin: "0 50%" });
     gsap.set(seal, { opacity: 0, scale: 1.9, rotate: -14 });
     return done(
       make()
+        .to(count, { v: copy.journey.cards.order.balanceAfter, duration: 0.3, ease: "none", onUpdate: showCount }, 0.15)
+        .to(balance, { scale: 1.3, duration: 0.08, ease: "power2.out" }, 0.42)
+        .to(balance, { scale: 1, duration: 0.18, ease: "power2.inOut" }, 0.5)
         .to(lines, { scaleX: 1, duration: 0.3, stagger: 0.12 }, 0.05)
         .to(seal, { opacity: 1, scale: 1, rotate: 0, duration: 0.3, ease: "back.out(2.4)" }, 0.55),
     );
@@ -113,11 +128,14 @@ const BUILDERS: Record<string, Builder> = {
   template: (el) => {
     const rows = within(el, '[data-anim="tpl-row"]');
     const stamp = within(el, '[data-anim="tpl-stamp"]');
-    gsap.set(rows, { opacity: 0, y: 6 });
+    const sheet = within(el, '[data-anim="tpl-sheet"]');
+    gsap.set(sheet, { y: 28, opacity: 0 });
+    gsap.set(rows, { clipPath: "inset(0 100% 0 0)" });
     gsap.set(stamp, { opacity: 0, scale: 1.8, rotate: -12 });
     return done(
       make()
-        .to(rows, { opacity: 1, y: 0, duration: 0.3, stagger: 0.14 }, 0.05)
+        .to(sheet, { y: 0, opacity: 1, duration: 0.25 }, 0)
+        .to(rows, { clipPath: "inset(0 0% 0 0)", duration: 0.22, stagger: 0.14, ease: "steps(14)" }, 0.22)
         .to(stamp, { opacity: 1, scale: 1, rotate: -4, duration: 0.3, ease: "back.out(2.4)" }, 0.65),
     );
   },
@@ -191,6 +209,7 @@ export function Journey() {
       const rail = root.querySelector<HTMLElement>(".w-journey-rail");
       const railFill = root.querySelector<HTMLElement>(".w-journey-rail-fill");
       const token = root.querySelector<HTMLElement>(".w-journey-token");
+      const slip = root.querySelector<HTMLElement>(".w-journey-slip");
       const clockEl = root.querySelector<HTMLElement>('[data-anim="journey-clock"]');
       const progressEl = root.querySelector<HTMLElement>('[data-anim="journey-progress"]');
       const stations = within(root, ".w-journey-station");
@@ -216,12 +235,38 @@ export function Journey() {
         let tween: gsap.core.Tween | undefined;
         let removeRefresh: (() => void) | undefined;
         const state = { p: 0 };
-        const everything = [strip, token, railFill, progressEl, ...stations];
+        // The entrance (clock count-up, rail drawing, chip dropping on, first card rising) plays once as the track scrolls in,
+        // before the scrub starts. While it is armed the scrub must not write the clock; the first scrub step finishes it.
+        let intro: gsap.core.Timeline | undefined;
+        let introTrigger: ScrollTrigger | undefined;
+        let introActive = false;
+        const first = stations[0];
+        const introCard = first.querySelector<HTMLElement>(".w-journey-card");
+        const introCaption = first.querySelector<HTMLElement>(".w-journey-caption");
+        const introHead = within(root, ".w-journey-intro");
+        const introTargets = [clockEl, ...introHead, rail, ...(introCard ? [introCard] : []), ...(introCaption ? [introCaption] : [])];
+        const clearIntroInline = () => {
+          for (const el of introTargets) {
+            el.style.removeProperty("opacity");
+            el.style.removeProperty("transform");
+            el.style.removeProperty("translate");
+            el.style.removeProperty("clip-path");
+          }
+        };
+        const everything = [strip, token, railFill, progressEl, ...(slip ? [slip] : []), ...stations];
 
         const setStripX = gsap.quickSetter(strip, "x", "px") as (v: number) => void;
         const setTokenX = gsap.quickSetter(token, "x", "px") as (v: number) => void;
         const setRailFill = gsap.quickSetter(railFill, "scaleX") as (v: number) => void;
         const setProgress = gsap.quickSetter(progressEl, "scaleX") as (v: number) => void;
+        const setSlip = slip
+          ? {
+              x: gsap.quickSetter(slip, "x", "px") as (v: number) => void,
+              y: gsap.quickSetter(slip, "y", "px") as (v: number) => void,
+              scale: gsap.quickSetter(slip, "scale") as (v: number) => void,
+              opacity: gsap.quickSetter(slip, "opacity") as (v: number) => void,
+            }
+          : undefined;
 
         // Reads the layout: where each station's centre is along the strip, how far the chip has to travel, and how
         // long the track must be for that.
@@ -233,7 +278,7 @@ export function Journey() {
           travel = Math.max(1, centers[centers.length - 1] - centers[0]);
           rail.style.left = `${centers[0]}px`;
           rail.style.width = `${travel}px`;
-          track.style.setProperty("--journey-length", `${Math.round(travel * SCROLL_PER_PX)}px`);
+          track.style.setProperty("--journey-length", `${Math.round((travel * SCROLL_PER_PX) / (1 - HOLD))}px`);
         };
 
         // The chip's place on the rail for progress p, and everything that follows from it.
@@ -241,12 +286,28 @@ export function Journey() {
           if (!centers.length) {
             return;
           }
+          // The chip waits on the first station for the first HOLD of the scroll, then travels the rail.
+          const c = clamp((p - HOLD) / (1 - HOLD));
           const focusX = stageWidth * FOCUS;
-          const f = centers[0] + p * travel;
+          const f = centers[0] + c * travel;
           setStripX(focusX - f);
           setTokenX(f - tokenWidth / 2);
-          setRailFill(p);
+          setRailFill(c);
           setProgress(p);
+
+          // The request slip: lifted off the request once it is sent, it rides behind the chip to the approver and
+          // drops toward the approver's card as the chip arrives. Before and after that stretch it is not there.
+          if (setSlip) {
+            const from = centers[0] + widths[0] * 0.25;
+            const to = centers[1] - widths[1] * 0.02;
+            const u = clamp((f - from) / (to - from));
+            const visible = u > 0 && u < 1;
+            const land = smooth(clamp((u - 0.78) / 0.22));
+            setSlip.x(f - SLIP_WIDTH / 2 - 74);
+            setSlip.y(lerp(0, 70, land));
+            setSlip.scale(lerp(1, 0.55, land));
+            setSlip.opacity(visible ? Math.min(clamp(u / 0.1), clamp((1 - u) / 0.18)) : 0);
+          }
 
           // The clock: the stations' times, joined by a smooth step so it rests on each time while its card is here.
           let m: number = minutes[minutes.length - 1];
@@ -260,8 +321,10 @@ export function Journey() {
               }
             }
           }
-          clockEl.textContent = formatTime(m);
-          dayLight.set(m);
+          // Until the scrub starts, the entrance owns the clock text (it counts up while the section scrolls in).
+          if (!(introActive && p === 0)) {
+            clockEl.textContent = formatTime(m);
+          }
 
           stations.forEach((el, i) => {
             const w = widths[i];
@@ -275,7 +338,8 @@ export function Journey() {
             el.style.opacity = String(Math.round(opacity * 1000) / 1000);
             // The motion starts when the chip is ANIM_LEAD of a card away and is finished just after it arrives, so the
             // station is complete while the eye is on it.
-            subs[i].progress(clamp((f - (centers[i] - w * ANIM_LEAD)) / (w * ANIM_SPAN)));
+            // The first station plays through the hold, by the scroll; the others by how near the chip is.
+            subs[i].progress(i === 0 ? clamp(p / HOLD) : clamp((f - (centers[i] - w * ANIM_LEAD)) / (w * ANIM_SPAN)));
             const isReached = f >= centers[i] - w * 0.05;
             if (isReached !== reached[i]) {
               reached[i] = isReached;
@@ -297,11 +361,60 @@ export function Journey() {
           gsap.set(progressEl, { scaleX: 0, transformOrigin: "0 50%" });
           render(0);
 
+          try {
+            const count = { m: 360 };
+            const firstCard = [...(introCard ? [introCard] : []), ...(introCaption ? [introCaption] : [])];
+            // Every tween states its start explicitly, so nothing depends on what was hidden when it was built.
+            const lazy = { immediateRender: false };
+            intro = gsap
+              .timeline({ paused: true, defaults: { ease: "power3.out" } })
+              .fromTo(clockEl, { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.5, ...lazy }, 0)
+              .fromTo(
+                count,
+                { m: 360 },
+                {
+                  m: minutes[0],
+                  duration: 1.1,
+                  ease: "power2.out",
+                  ...lazy,
+                  onUpdate: () => {
+                    if (state.p === 0) {
+                      clockEl.textContent = formatTime(count.m);
+                    }
+                  },
+                },
+                0,
+              )
+              .fromTo(introHead, { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.5, ...lazy }, 0.12)
+              .fromTo(rail, { clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0% 0 0)", duration: 0.7, ease: "power2.inOut", ...lazy }, 0.3)
+              .fromTo(token, { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1.22, duration: 0.14, ease: "power2.out", ...lazy }, 0.85)
+              .to(token, { scale: 1, duration: 0.22, ease: "power2.inOut" }, 0.99)
+              .fromTo(firstCard, { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.5, ...lazy }, 1.05);
+            // The trigger exists before anything is hidden. The entrance is scrubbed by the scroll, from the track's top edge
+            // entering the screen until it pins, so a fast scroller sees it at their own speed and scrolling back undoes it.
+            introTrigger = ScrollTrigger.create({ trigger: track, start: INTRO_START, end: "top top", scrub: 0.5, animation: intro });
+            gsap.set(clockEl, { opacity: 0, y: 16 });
+            clockEl.textContent = formatTime(360);
+            gsap.set(introHead, { opacity: 0, y: 16 });
+            gsap.set(rail, { clipPath: "inset(0 100% 0 0)" });
+            gsap.set(token, { opacity: 0, scale: 0.6 });
+            gsap.set(firstCard, { opacity: 0, y: 16 });
+            introActive = true;
+          } catch {
+            introTrigger?.kill(true);
+            intro?.kill();
+            intro = undefined;
+            introActive = false;
+            clearIntroInline();
+            clockEl.textContent = formatTime(minutes[0]);
+            gsap.set(token, { opacity: 1, scale: 1 });
+          }
+
           tween = gsap.to(state, {
             p: 1,
             ease: "none",
             onUpdate: () => render(state.p),
-            scrollTrigger: { trigger: track, start: "top top", end: "bottom bottom", scrub: 1, invalidateOnRefresh: true },
+            scrollTrigger: { trigger: track, start: "top top", end: "bottom bottom", scrub: SCRUB_LAG, invalidateOnRefresh: true },
           });
           const onRefresh = () => {
             measure();
@@ -313,10 +426,17 @@ export function Journey() {
         } catch {
           // If anything fails, drop the pinned layout and every inline state: the stacked, finished stations show.
           removeRefresh?.();
+          introTrigger?.kill(true);
+          intro?.kill();
+          introActive = false;
+          clockEl.textContent = formatTime(minutes[0]);
           tween?.scrollTrigger?.kill(true);
           tween?.kill();
           subs.forEach((s) => s.kill());
           root.classList.remove(PINNED_CLASS);
+          for (const el of within(root, "[data-final]")) {
+            el.textContent = el.dataset.final ?? el.textContent;
+          }
           for (const el of within(root, "*")) {
             el.style.removeProperty("transform");
             el.style.removeProperty("opacity");
@@ -331,15 +451,22 @@ export function Journey() {
 
         return () => {
           removeRefresh?.();
+          introTrigger?.kill(true);
+          intro?.kill();
+          introActive = false;
+          clearIntroInline();
+          clockEl.textContent = STATIONS[0].time;
           tween?.scrollTrigger?.kill(true);
           tween?.kill();
           subs.forEach((s) => s.kill());
-          dayLight.set(STOPS[0]);
           root.classList.remove(PINNED_CLASS);
           track.style.removeProperty("--journey-length");
           rail.style.removeProperty("left");
           rail.style.removeProperty("width");
           stations.forEach((el) => el.classList.remove("is-reached"));
+          for (const el of within(root, "[data-final]")) {
+            el.textContent = el.dataset.final ?? el.textContent;
+          }
           for (const el of [...everything, ...within(root, "[data-anim]"), ...within(root, '[data-focus="row"] > td')]) {
             el.style.removeProperty("transform");
             el.style.removeProperty("opacity");
@@ -390,6 +517,7 @@ export function Journey() {
             <span className="w-journey-token" aria-hidden="true">
               {copy.journey.person}
             </span>
+            <span className="w-journey-slip" aria-hidden="true" />
             <ol className="w-journey-stations">
               {STATIONS.map((station) => (
                 <li key={station.key} className="w-journey-station" data-station={station.key}>

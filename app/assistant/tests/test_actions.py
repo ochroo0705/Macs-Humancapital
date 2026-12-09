@@ -5,12 +5,12 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 from accounts import roles
 from accounts.models import AccessScope, User
+from config import paths
 from django.contrib.auth.models import Group
-from django.urls import reverse
-from employees.tests.helpers import next_order_number
 from employees.models import Employee
 from employees.services import history, macs_writes
 from employees.tests.conftest import _no_offboarding_templates, hire_values, link_login  # noqa: F401 (autouse)
+from employees.tests.helpers import next_order_number
 from leave.models import LeaveTypeExt
 from macs.models import Branch, LeaveTypeRow
 
@@ -49,7 +49,9 @@ def _person(actor: User, given: str = "Номин", family: str = "Туяа", ph
         "contract_type": "open_ended",
     }
     values = {**hire_values(f"УБ{next(_REGISTER):08d}"), "given_name": given, "family_name": family}
-    person = history.hire(values, {}, start=date(2026, 1, 5), job=job, salary=None, by=actor, order_number=next_order_number())
+    person = history.hire(
+        values, {}, start=date(2026, 1, 5), job=job, salary=None, by=actor, order_number=next_order_number()
+    )
     if phone:
         macs_writes.update_employee_columns(person, {"private_phone": phone})
     return person
@@ -75,7 +77,7 @@ def test_one_match_gives_the_value_and_the_address(actor: User, hr: User) -> Non
     assert answer.text == "88112233"
     assert [hit.employee.pk for hit in answer.people] == [person.pk]
     assert answer.field_label
-    assert answer.url == reverse("employees:detail", args=[person.pk]) + "#personal-private_phone"
+    assert answer.url == paths.employee(person.pk) + "#personal-private_phone"
 
 
 def test_empty_value_gives_empty_status(actor: User, hr: User) -> None:
@@ -83,7 +85,7 @@ def test_empty_value_gives_empty_status(actor: User, hr: User) -> None:
     answer = field_answer(hr, "Номины утас", TODAY, "private_phone", own=False)
     assert answer.status == "empty"
     assert answer.text == ""
-    assert answer.url == reverse("employees:detail", args=[person.pk]) + "#personal-private_phone"
+    assert answer.url == paths.employee(person.pk) + "#personal-private_phone"
 
 
 def test_two_people_give_a_pick_without_url(actor: User, hr: User) -> None:
@@ -158,7 +160,7 @@ def test_own_field_with_a_linked_login(actor: User) -> None:
     answer = field_answer(me, "миний утас", TODAY, "private_phone", own=True)
     assert answer.status == "value"
     assert answer.text == "99887766"
-    assert answer.url == reverse("employees:detail", args=[person.pk]) + "#personal-private_phone"
+    assert answer.url == paths.employee(person.pk) + "#personal-private_phone"
 
 
 def test_own_field_with_an_unlinked_login_is_no_answer(actor: User) -> None:
@@ -178,7 +180,7 @@ def test_own_flag_without_the_own_word_names_the_person(actor: User, hr: User) -
     assert answer.status == "value"
     assert answer.text == "88112233"
     assert [hit.employee.pk for hit in answer.people] == [named.pk]
-    assert answer.url == reverse("employees:detail", args=[named.pk]) + "#personal-private_phone"
+    assert answer.url == paths.employee(named.pk) + "#personal-private_phone"
 
 
 def test_question_without_a_name_asks_whose() -> None:
@@ -235,6 +237,7 @@ def test_leave_form_with_one_person_type_and_dates(actor: User, hr: User, annual
     assert answer.people[0].employee.pk == person.pk
     query = _query(answer.url)
     assert query == {
+        "popup": ["leave_add"],  # the React pop-up address (config.paths.popup), not a Django page
         "employee": [str(person.pk)],
         "type": [str(annual.pk)],
         "start": ["2026-11-10"],
@@ -278,6 +281,7 @@ def test_leave_form_pick_rows_carry_the_same_type_and_dates(actor: User, hr: Use
     for person in answer.people:
         pk = str(person.employee.pk)
         assert _query(leave_address(person.employee.pk, answer.shared)) == {
+            "popup": ["leave_add"],
             "employee": [pk],
             **{k: [v] for k, v in shared.items()},
         }

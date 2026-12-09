@@ -151,7 +151,7 @@ export function ActivityDrawer({ pk, count, canManage, open, onClose }: Activity
           "fixed top-14 bottom-0 right-0 z-30 flex w-full flex-col border-l border-slate-200 bg-surface transition-transform duration-200 lg:w-(--drawer-w)",
           !open && "translate-x-full",
         )}
-        aria-label="Үйл ажиллагааны бүртгэл"
+        aria-label="Үйл ажиллагааны аудит"
         aria-hidden={open ? "false" : "true"}
         inert={!open}
       >
@@ -162,7 +162,7 @@ export function ActivityDrawer({ pk, count, canManage, open, onClose }: Activity
               !canManage && "mb-4 border-b border-slate-100",
             )}
           >
-            <h2 className="mr-auto font-medium">Үйл ажиллагааны бүртгэл</h2>
+            <h2 className="mr-auto font-medium">Үйл ажиллагааны аудит</h2>
             {logUrl ? (
               <AppLink to={logUrl} className="shrink-0 whitespace-nowrap text-sm text-violet-700 hover:underline">
                 Бүрэн харах

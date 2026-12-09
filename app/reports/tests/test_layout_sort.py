@@ -2,14 +2,11 @@
 aligned; None values, the blank «—» and the folded «Бусад» stay last in that order; a line chart and a date category
 ignore the sort; the layout bar shows the «Эрэмбэ» select for a chart only."""
 
-from collections.abc import Callable
 from datetime import date
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from accounts.models import User
-from django.test import Client
 
 from reports import layouts as layouts_mod
 from reports.filters import Filters
@@ -155,25 +152,6 @@ def sort_report(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setitem(REPORTS, KEY, report)
 
 
-@pytest.mark.django_db
-def test_layout_bar_shows_the_sort_select_for_a_chart_only(
-    client: Client, login_as: Callable[..., User], sort_report: None
-) -> None:
-    login_as(client, "HR")
-    chart = client.get(PAGE, {"layout": "chart", "lby": "dept", "lsort": "valueasc"})
-    assert chart.context["spec"].layout == "chart"
-    content = chart.content.decode()
-    assert 'name="lsort"' in content
-    assert "Эрэмбэ" in content
-    assert '<option value="valueasc" selected>Утгаар өсөх</option>' in content
-    assert '<option value="value">Утгаар буурах</option>' in content
-    assert '<option value="">Ангилалаар</option>' in content
-
-    board = client.get(PAGE, {"layout": "board", "lby": "dept"})
-    assert board.context["spec"].layout == "board"
-    assert 'name="lsort"' not in board.content.decode()
-
-
 DATED_ROWS = [
     _row("alpha", 4, pos="X", when=date(2026, 1, 5)),
     _row("bravo", 9, pos="Y", when=date(2026, 2, 3)),
@@ -196,17 +174,3 @@ def dated_sort_report(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setitem(REPORTS, KEY, report)
 
 
-@pytest.mark.django_db
-def test_sort_select_follows_the_category_not_the_second_one(
-    client: Client, login_as: Callable[..., User], dated_sort_report: None
-) -> None:
-    login_as(client, "HR")
-    # a text category stacked by a date second category: the sort applies to the text category, so the select shows
-    stacked = client.get(PAGE, {"layout": "chart", "lchart": "stacked", "lby": "dept", "lby2": "when"})
-    assert stacked.context["spec"].by.key == "dept"
-    assert stacked.context["spec"].by2.key == "when"
-    assert 'name="lsort"' in stacked.content.decode()
-    # a date category: the sort is a no-op there, so the select is hidden
-    dated = client.get(PAGE, {"layout": "chart", "lby": "when"})
-    assert dated.context["spec"].by.key == "when"
-    assert 'name="lsort"' not in dated.content.decode()

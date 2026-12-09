@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import json
-import re
 from pathlib import Path
 
 from starlette.requests import Request
@@ -12,6 +10,7 @@ FONT_PREFIX = "/fonts/"
 ASSET_CACHE = "public, max-age=31536000, immutable"
 FONT_CACHE = "public, max-age=86400"
 INDEX_CACHE = "no-cache"
+API_PREFIX = "/api/"
 APPLY_PREFIX = "/apply/"
 APPLY_PAGE = "apply.html"
 # The public self-form link carries a secret token in its path: nothing may cache it or leak it in a Referer.
@@ -46,20 +45,6 @@ APPLY_HEADERS = {
 MISSING_BUILD_TEXT = "Run npm run build in web/"
 
 
-def load_patterns(dist_dir: Path) -> list[re.Pattern[str]]:
-    """Compile the regex sources that the web build wrote to ported.json."""
-    manifest = dist_dir / "ported.json"
-    if not manifest.is_file():
-        return []
-    sources: list[str] = json.loads(manifest.read_text(encoding="utf-8"))
-    return [re.compile(source) for source in sources]
-
-
-def is_ported(path: str, patterns: list[re.Pattern[str]]) -> bool:
-    """True when the path (without query string) is a React-ported route."""
-    return any(pattern.search(path) for pattern in patterns)
-
-
 def is_apply(path: str) -> bool:
     """True when the path is under the public self-form address (/apply/...)."""
     return path.startswith(APPLY_PREFIX)
@@ -77,8 +62,12 @@ def _file_under(root: Path, relative: str) -> Path | None:
     return candidate
 
 
-async def serve_static(request: Request, dist_dir: Path, patterns: list[re.Pattern[str]]) -> Response | None:
-    """Answer a GET/HEAD the static side owns; return None so the caller can pass it on."""
+async def serve_static(request: Request, dist_dir: Path) -> Response | None:
+    """Answer a GET/HEAD the static side owns; return None so the caller can pass it on.
+
+    Order: /assets/ and /fonts/, then /apply/, then /api/ (None: proxied to Django), then every other
+    page path gets the React index.html. Any other method returns None.
+    """
     if request.method not in ("GET", "HEAD"):
         return None
     path = request.url.path
@@ -95,9 +84,9 @@ async def serve_static(request: Request, dist_dir: Path, patterns: list[re.Patte
         if page is None:
             return PlainTextResponse(MISSING_BUILD_TEXT, status_code=503, headers=APPLY_HEADERS)
         return FileResponse(page, headers=APPLY_HEADERS)
-    if is_ported(path, patterns):
-        index = _file_under(dist_dir, "index.html")
-        if index is None:
-            return PlainTextResponse(MISSING_BUILD_TEXT, status_code=503)
-        return FileResponse(index, headers={"Cache-Control": INDEX_CACHE})
-    return None
+    if path.startswith(API_PREFIX):
+        return None
+    index = _file_under(dist_dir, "index.html")
+    if index is None:
+        return PlainTextResponse(MISSING_BUILD_TEXT, status_code=503)
+    return FileResponse(index, headers={"Cache-Control": INDEX_CACHE})

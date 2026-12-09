@@ -7,12 +7,15 @@ list, and the card builder `card_of`, which builds the entry, table, field, leav
 
 import json
 from dataclasses import dataclass, field, replace
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING
+from zoneinfo import ZoneInfo
 
 from accounts.models import User
+from config import paths
 from django.core.exceptions import TooManyFieldsSent
 from django.http import QueryDict
-from django.urls import reverse
+from django.utils import timezone
 from employees.palette import PersonHit
 from employees.services.palette_rows import PaletteOpen, open_target
 from reports.filters import parse_filters, to_query
@@ -179,7 +182,7 @@ def chart_of(user: User, ta: TableAnswer) -> dict[str, str] | None:
         replace(f, columns=(), sort="", group="", layout="chart", lby=column.key, lchart="donut" if pie else "")
     )
     return {
-        "url": f"{reverse('reports:report', args=[REPORT.key])}?{params}",
+        "url": f"{paths.report(REPORT.key)}?{params}",
         "label": column.label,
         "kind": "дугуй" if pie else "багана",
     }
@@ -189,6 +192,11 @@ def chart_of(user: User, ta: TableAnswer) -> dict[str, str] | None:
 _NO_ANSWER = "Энэ асуултад хариулт олдсонгүй. Асуултаа өөрөөр бичээд үзнэ үү."
 _ERROR = "Хариулт авч чадсангүй. Дахин оролдоно уу."
 _LIMITED = "Нэг цагт 20-оос олон асуулт асуух боломжгүй. Түр хүлээгээд дахин оролдоно уу."
+# The AI proxy's limit: {time} is the reset time, HH:MM in Asia/Ulaanbaatar. Wording provisional (UI_RULES review).
+_PROXY_LIMIT = "Хиймэл оюуны хязгаар дүүрсэн байна. {time} цагт дахин ашиглах боломжтой."
+# Used when the reset falls on a later local day: {date} is YYYY-MM-DD. Wording provisional (UI_RULES review).
+_PROXY_LIMIT_DATED = "Хиймэл оюуны хязгаар дүүрсэн байна. {date} {time} цагт дахин ашиглах боломжтой."
+_LOCAL_TIME = ZoneInfo("Asia/Ulaanbaatar")
 _SQL_LINES = {
     "off": "Энэ боломж одоогоор идэвхгүй байна. Байгууллагын тохиргооноос асаана.",
     "unavailable": "Энэ асуултад өгөгдлөөс хариулах боломжгүй байна.",
@@ -216,6 +224,22 @@ _SQL_HANDOFF_HEADLINE = "Хүснэгт бэлэн боллоо"
 _SQL_HANDOFF_NOTE = (  # needs native read
     "Хүснэгт энд багтахгүй тул тусдаа хуудсанд нээж харна уу. Тэнд эрэмбэлэх, шүүх, Excel-ээр татах боломжтой."
 )
+
+
+def _local(moment: datetime) -> datetime:
+    """The moment in Asia/Ulaanbaatar. A naive time is taken as UTC."""
+    aware = moment if moment.tzinfo is not None else moment.replace(tzinfo=UTC)
+    return aware.astimezone(_LOCAL_TIME)
+
+
+def _limit_line(reset_at: datetime) -> str:
+    """The limit line with the reset time as HH:MM in Asia/Ulaanbaatar. When the reset is on a later local day than
+    today (the local date of timezone.now()), the line also gives the date as YYYY-MM-DD: not read as tonight."""
+    reset = _local(reset_at)
+    clock = reset.strftime("%H:%M")
+    if reset.date() == _local(timezone.now()).date():
+        return _PROXY_LIMIT.format(time=clock)
+    return _PROXY_LIMIT_DATED.format(date=reset.date().isoformat(), time=clock)
 
 
 def _link(path: str, label: str, modal: bool = False) -> CardLink:
@@ -422,7 +446,7 @@ def _sql_card(user: User, result: "Answer") -> AnswerCard:
     """The card of a governed SQL answer: the lines saying where the answer came from, and its table (the checker
     already cut it to 100 rows). With the workspace right and a saved question, the headline is the hand-off one and
     the table is opened on its own page. The workspace gate fails closed and never raises."""
-    from assistant.ws_views import can_use_workspace  # imported here: ws_views loads the workspace service layer
+    from assistant.ws_gate import can_use_workspace  # imported here: the workspace service layer loads late
 
     qid = result.question_id
     sql = result.sql_card
@@ -469,4 +493,6 @@ def card_of(user: User, result: "Answer") -> AnswerCard:
         return _message(qid, _NO_ANSWER)
     if result.outcome == Outcome.LIMITED:
         return _message(qid, _LIMITED)
+    if result.limit_reset_at is not None:  # only an ERROR answer carries it (services._limit_answer)
+        return _message(qid, _limit_line(result.limit_reset_at))
     return _message(qid, _ERROR)

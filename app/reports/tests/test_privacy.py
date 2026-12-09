@@ -1,19 +1,15 @@
 """Small-group protection: a chart or pivot money figure over fewer rows than REPORTS_MIN_GROUP is not shown."""
 
-import io
-from collections.abc import Callable
 from datetime import date
 from decimal import Decimal
 from types import SimpleNamespace
 from typing import Any
 
-import openpyxl
 import pytest
 from accounts.models import User
-from django.test import Client
-from employees.tests.helpers import next_order_number
 from employees.models import Employee
 from employees.services import history, macs_writes
+from employees.tests.helpers import next_order_number
 
 from reports import layouts as layouts_mod
 from reports import privacy
@@ -185,50 +181,11 @@ def staff(actor: User, job_values: dict[str, Any]) -> list[Employee]:
                 start=date(2026, 1, 5),
                 job=job,
                 salary=Decimal("2500000"),
-                by=actor,
+                by=actor,
+
                 order_number=next_order_number(),
             )
         )
     return people
 
 
-@pytest.mark.django_db
-def test_screen_chart_shows_the_note_for_a_one_person_department(
-    client: Client, login_as: Callable[..., User], staff: list[Employee]
-) -> None:
-    login_as(client, "Admin")
-    page = client.get(SCREEN).content.decode()
-    assert NOTE in page
-
-
-@pytest.mark.django_db
-def test_screen_chart_has_no_note_when_the_setting_is_one(
-    client: Client, login_as: Callable[..., User], staff: list[Employee], settings: Any
-) -> None:
-    settings.REPORTS_MIN_GROUP = 1
-    login_as(client, "Admin")
-    page = client.get(SCREEN).content.decode()
-    assert NOTE not in page
-
-
-@pytest.mark.django_db
-def test_print_page_shows_the_note_under_the_summary(
-    client: Client, login_as: Callable[..., User], staff: list[Employee]
-) -> None:
-    login_as(client, "Admin")
-    page = client.get(f"{PRINT}?layout=chart&lby=department&lval=salary:avg").content.decode()
-    assert NOTE in page
-    assert page.index(NOTE) < page.index("<table>")  # the note sits with the summary, above the row table
-
-
-@pytest.mark.django_db
-def test_excel_summary_writes_the_note_under_its_last_row(
-    client: Client, login_as: Callable[..., User], staff: list[Employee]
-) -> None:
-    login_as(client, "Admin")
-    resp = client.get(f"{EXCEL}?layout=chart&lby=department&lval=salary:avg")
-    wb = openpyxl.load_workbook(io.BytesIO(resp.content))
-    ws: Any = wb["Нэгтгэл"]
-    # the summary has two categories (rows 4 and 5); the note is the row after them
-    assert ws["B4"].value is None
-    assert NOTE in ws["A6"].value

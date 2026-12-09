@@ -1,7 +1,7 @@
 """GET /api/v1/company: the company figures page (`employees/company.html` and `_company.html`), as display strings.
 
 The figures come from employees.company_stats.company (the same numbers the Django page and the Today strip use).
-The chart geometry comes from the same template-tag functions the Django page calls (employees.templatetags.charts),
+The chart geometry comes from the same plain functions the Django page used (employees.charts_geometry),
 so the polylines and bars match the page exactly. This module only presents them.
 """
 
@@ -12,8 +12,8 @@ from django.http import HttpRequest
 from django.utils import timezone
 from django.utils.formats import localize
 from employees import access, company_stats
+from employees.charts_geometry import bar_chart, line_chart
 from employees.listing import employee_rows
-from employees.templatetags.charts import bar_chart, line_chart
 from ninja import Router, Schema
 from ninja.errors import HttpError
 from ninja.security import django_auth

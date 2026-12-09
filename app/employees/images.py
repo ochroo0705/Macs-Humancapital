@@ -6,7 +6,6 @@ from collections.abc import Iterable
 from io import BytesIO
 from pathlib import Path
 
-from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile, UploadedFile
 from macs.dialect import is_firebird
 from PIL import Image, ImageOps
@@ -68,7 +67,10 @@ def shrink_photo(upload: UploadedFile) -> SimpleUploadedFile:
 # Where the square thumbnail is cut from: centred across, and a third of the way down. Staff photos are usually
 # taller than wide with the face in the upper part, so a middle crop cut off foreheads; a wide photo is unaffected.
 THUMB_CENTERING = (0.5, 0.3)
-CROP_TAG = "c30"
+# A stored photo declaring more pixels than this is treated as no photo: decoding it per request would cost too
+# much memory. Pillow's own decompression-bomb guard stays on too. Legacy rows are not shrunk on upload, so the check
+# reads the header size before any pixel is decoded.
+MAX_PHOTO_PIXELS = 40_000_000
 
 
 def attach_photo_digests(employees: Iterable[Employee]) -> None:
@@ -104,42 +106,110 @@ def attach_photo_digests(employees: Iterable[Employee]) -> None:
         by_pk[employee_id]._photo_md5 = digest or ""  # type: ignore[attr-defined]
 
 
-def thumbnail_url(employee: Employee, side: int) -> str:
-    """URL of a side x side JPEG made from the photo in emp_photo; "" when there is no photo.
+def photo_digest_of(raw: bytes | memoryview | None) -> str:
+    """md5 hex of the stored photo bytes as they are in emp_photo (the value attach_photo_digests looks up)."""
+    return hashlib.md5(bytes(raw or b""), usedforsecurity=False).hexdigest()
 
-    Cached on disk by a hash of the stored photo bytes, so a replaced photo gets a new file.
+
+def _within_pixel_cap(jpeg: bytes) -> bool:
+    """True when the image header declares at most MAX_PHOTO_PIXELS pixels. Only the header is read (Image.open is
+    lazy); a broken header, or Pillow's own decompression-bomb guard, answers False."""
+    try:
+        with Image.open(BytesIO(jpeg)) as source:
+            width, height = source.size
+    except Exception:  # broken header, or DecompressionBombError
+        return False
+    return width * height <= MAX_PHOTO_PIXELS
+
+
+_UNREAD = object()
+
+
+def stored_photo(employee: Employee) -> tuple[bytes, str] | None:
+    """(JPEG bytes, photo digest) of the employee's stored photo; None when there is no usable photo.
+
+    One query per employee object. The result is kept on the instance, so the three thumb() calls of one header, and
+    the bytes and the ETag of one 200 response, all come from one read. The digest is md5 of the stored bytes.
     """
-    from django.core.files.storage import default_storage
     from macs.models import EmployeePhoto
 
-    known = getattr(employee, "_photo_md5", None)  # set by attach_photo_digests for a whole list
-    if known == "":
+    cached = getattr(employee, "_stored_photo", _UNREAD)
+    if cached is not _UNREAD:
+        return cached  # type: ignore[return-value]
+    raw = EmployeePhoto.objects.filter(employee=employee).values_list("data", flat=True).first()
+    jpeg = photo_bytes(raw)
+    result = (jpeg, photo_digest_of(raw)) if jpeg is not None and _within_pixel_cap(jpeg) else None
+    employee._stored_photo = result  # type: ignore[attr-defined]
+    return result
+
+
+def forget_stored_photo(employee: Employee) -> None:
+    """Drop the photo memo of this object after its photo was written (macs_writes.save_photo calls this)."""
+    employee.__dict__.pop("_stored_photo", None)
+    employee.__dict__.pop("_photo_md5", None)
+
+
+def photo_bytes_for(employee: Employee, side: int) -> tuple[bytes, str] | None:
+    """The side x side JPEG of the employee's photo and the photo digest; None when there is no usable photo.
+
+    The crop is made in memory on every call and never written to storage. The digest and the bytes come from the same
+    stored read (`stored_photo`). The caller checks the employee's rights first.
+    """
+    stored = stored_photo(employee)
+    if stored is None:
+        return None
+    cut = _cut_square(stored[0], side)
+    if cut is None:
+        return None
+    return cut, stored[1]
+
+
+def _cut_square(jpeg: bytes, side: int) -> bytes | None:
+    """The JPEG cut to a side x side square with THUMB_CENTERING, full colour; None for broken image data."""
+    try:
+        with Image.open(BytesIO(jpeg)) as source:
+            image = ImageOps.fit(
+                ImageOps.exif_transpose(source).convert("RGB"),
+                (side, side),
+                Image.Resampling.LANCZOS,
+                centering=THUMB_CENTERING,
+            )
+            buffer = BytesIO()
+            # Full-colour (4:4:4) JPEG keeps edges around eyes and hair crisp at small sizes.
+            image.save(buffer, "JPEG", quality=95, subsampling=0)
+    except Exception:  # Pillow raises several types for broken data
+        return None
+    return buffer.getvalue()
+
+
+def nearest_side(side: int) -> int:
+    """The allowed photo side closest to `side` (a tie goes to the smaller side). Keeps a stray size from failing."""
+    from employees.services.photo_file import ALLOWED_SIDES
+
+    return min(ALLOWED_SIDES, key=lambda allowed: (abs(allowed - side), allowed))
+
+
+def photo_digest(employee: Employee) -> str:
+    """The photo digest (md5 hex) of the employee's stored photo; "" when there is none.
+
+    A list that ran attach_photo_digests uses the digest it pre-attached: no row is read and the bytes are not checked
+    (accepted: a corrupt or over-cap row on a list gets a URL that the endpoint then refuses with 404). Anywhere else
+    the digest comes from `stored_photo`, which validates the photo (one read per employee object).
+    """
+    known = getattr(employee, "_photo_md5", None)  # set only by attach_photo_digests
+    if known is not None:
+        return known
+    stored = stored_photo(employee)
+    return stored[1] if stored else ""
+
+
+def thumbnail_url(employee: Employee, side: int) -> str:
+    """URL of the employee's side x side photo, served by GET /api/v1/employees/{pk}/photo; "" when there is no photo.
+
+    `side` is mapped to the nearest allowed side. `v` is the first 8 hex digits of the photo digest: a replaced photo
+    gets a new URL, so the browser refetches it, and the same photo keeps the same URL. No file is written here.
+    """
+    digest = photo_digest(employee)
+    if not digest:
         return ""
-    raw = None
-    if known is None:
-        raw = EmployeePhoto.objects.filter(employee=employee).values_list("data", flat=True).first()
-        if photo_bytes(raw) is None:
-            return ""
-        known = hashlib.md5(bytes(raw or b""), usedforsecurity=False).hexdigest()
-    name = f"employees/thumbs/{employee.pk}_{side}_{known[:12]}_{CROP_TAG}.jpg"  # new crop -> new file
-    if not default_storage.exists(name):
-        if raw is None:  # the hash came from the list lookup: read the photo now (once per new thumbnail)
-            raw = EmployeePhoto.objects.filter(employee=employee).values_list("data", flat=True).first()
-        jpeg = photo_bytes(raw)
-        if jpeg is None:
-            return ""
-        try:
-            with Image.open(BytesIO(jpeg)) as source:
-                image = ImageOps.fit(
-                    ImageOps.exif_transpose(source).convert("RGB"),
-                    (side, side),
-                    Image.Resampling.LANCZOS,
-                    centering=THUMB_CENTERING,
-                )
-                buffer = BytesIO()
-                # Full-colour (4:4:4) JPEG keeps edges around eyes and hair crisp at small sizes.
-                image.save(buffer, "JPEG", quality=95, subsampling=0)
-        except Exception:  # Pillow raises several types for broken data
-            return ""
-        default_storage.save(name, ContentFile(buffer.getvalue()))
-    return default_storage.url(name)
+    return f"/api/v1/employees/{employee.pk}/photo?side={nearest_side(side)}&v={digest[:8]}"

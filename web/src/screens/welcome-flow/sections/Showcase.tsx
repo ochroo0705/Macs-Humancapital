@@ -199,7 +199,7 @@ function buildStepTimelines(t: Targets): gsap.core.Timeline[] {
     .fromTo(
       t.leaveBars,
       { scaleX: 0 },
-      { scaleX: 1, transformOrigin: "0 50%", duration: 0.6, stagger: 0.09, immediateRender: false },
+      { scaleX: 1, transformOrigin: "0 50%", duration: 0.9, stagger: 0.09, ease: "expo.out", immediateRender: false },
       0,
     );
 

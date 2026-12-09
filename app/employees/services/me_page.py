@@ -11,6 +11,7 @@ from datetime import date, timedelta
 from typing import Any
 
 from accounts.models import User
+from config import paths
 from django.utils import timezone
 from leave.models import LeaveRequest, RequestStatus
 from leave.services import ledger, rows
@@ -151,7 +152,7 @@ def me_facts(user: User, employee: Employee, day: date) -> dict[str, Any]:
     """Everything the My page shows for `user` (whose own record is `employee`) on `day`, composed once. The keys are
     the context of the Django page; `periods` is unfiltered (the presentation picks the current and upcoming ones),
     and `tasks` carry `can_tick`."""
-    from leave.templatetags.leave_tags import leave_start_missing  # local import: the tag module loads the leave app
+    from leave.services.entitlement import employment_start  # local import: keeps the leave app off this module's import path
 
     periods, nowhere = ledger.periods(employee, day)
     year_start, year_end = date(day.year, 1, 1), date(day.year, 12, 31)
@@ -170,11 +171,16 @@ def me_facts(user: User, employee: Employee, day: date) -> dict[str, Any]:
         "periods": periods,
         "leave_nowhere": nowhere,
         "leave_configured": ledger.annual_configured(),
-        "start_missing": leave_start_missing(employee),
+        "start_missing": employment_start(employee) is None,
         "recorded": recorded,
         "requests": own_requests(employee, day),
         "queue": waiting_queue(user, day),
         "tasks": my_tasks(user, day),
+        "checklists_api": paths.checklists_api(),
+        "checklists_mine_url": paths.checklists_mine(),
+        "me_api": paths.me_api(),
+        "leave_request_url": paths.popup("leave_request"),  # the «Чөлөө хүсэх» pop-up on the home screen
+        "leave_requests_url": paths.leave_requests(),
         "has_team": bool(team),
         "team_away": team_away(employee, day, team),
         "holidays": facts.holidays_ahead(day),

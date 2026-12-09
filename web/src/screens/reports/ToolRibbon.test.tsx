@@ -2,7 +2,6 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, useLocation } from "react-router";
 import type { components } from "../../api/schema";
-import { legacyOrigin } from "../../lib/AppLink";
 import { ReportPopUp, ToolRibbon } from "./ToolRibbon";
 import { useReportSelection } from "./useReportSelection";
 
@@ -274,14 +273,38 @@ describe("ToolRibbon", () => {
     expect(where()).toBe("/reports/staff/?view=5");
   });
 
+  it("saved_select_to_any_address_goes_through_the_router, with no full page load", () => {
+    const assign = vi.fn();
+    const original = window.location;
+    Object.defineProperty(window, "location", { value: { href: "", assign }, writable: true, configurable: true });
+    try {
+      renderRibbon(
+        headFixture({
+          saved: {
+            can_edit_view: false,
+            current_view: null,
+            options: [{ name: "Бусад", selected: false, url: "/hire/5/" }],
+            plain_url: "/reports/staff/?view=plain",
+            template_current: false,
+            templates: [],
+          },
+        }),
+      );
+      fireEvent.change(screen.getByLabelText("Хадгалсан харагдац"), { target: { value: "/hire/5/" } });
+      expect(where()).toBe("/hire/5/");
+      expect(assign).not.toHaveBeenCalled();
+      expect(window.location.href).toBe("");
+    } finally {
+      Object.defineProperty(window, "location", { value: original, writable: true, configurable: true });
+    }
+  });
+
   it("the reset link and the staff buttons follow their rules", () => {
     renderRibbon(headFixture({ staff_actions: true }));
 
     const reset = document.querySelector("[data-reset-all]") as HTMLElement;
     expect(reset.getAttribute("href")).toBe("/reports/staff/?view=plain");
-    expect(screen.getByLabelText("Ажилтан импортлох").getAttribute("href")).toBe(
-      legacyOrigin() + "/employees/import/",
-    );
+    expect(screen.getByLabelText("Ажилтан импортлох").getAttribute("href")).toBe("/employees/import/");
     // The add button is an in-app link: a plain click moves the router to the hire page.
     fireEvent.click(screen.getByLabelText("Ажилтан нэмэх"));
     expect(where()).toBe("/employees/new/");

@@ -7,7 +7,7 @@ from datetime import date
 from typing import Any
 
 from accounts.models import User
-from django.urls import reverse
+from config import paths
 from employees import listing
 from employees.services.order_register import age_on
 
@@ -69,7 +69,7 @@ def position(p: Person) -> str | None:
 
 
 def detail_url(p: Person) -> str:
-    return reverse("employees:detail", args=[p.row.employee.pk])
+    return paths.employee(p.row.employee.pk)
 
 
 def on_person(col: Column, person_of: Callable[[Any], Person]) -> Column:

@@ -1,6 +1,6 @@
 """Request-free service for the company settings page of the admin panel. This file holds the load half (load_company)
 and the save half (save_company). Every call takes a User and plain values, never an HttpRequest. Rights come from
-adminpanel.rights (the CompanySettings ModelAdmin). The form, its sections and its fields come from
+adminpanel.rights (the CompanySettings rule in adminpanel/rules.py). The form, its sections and its fields come from
 employees.company_form, the one table the Django admin also uses."""
 
 import posixpath
@@ -11,8 +11,6 @@ from accounts import modules
 from accounts.audit import Category, record_safe
 from accounts.models import User
 from django import forms
-from django.contrib.admin.models import ADDITION, CHANGE, LogEntry
-from django.contrib.admin.utils import construct_change_message
 from django.core.exceptions import NON_FIELD_ERRORS, PermissionDenied
 from django.core.files.uploadedfile import UploadedFile
 from django.db import transaction
@@ -20,6 +18,8 @@ from django.http import Http404
 from employees import company_form
 from employees.models import CompanySettings
 
+from adminpanel import audit
+from adminpanel.models import ADDITION, CHANGE
 from adminpanel.rights import NOT_FOUND_MESSAGE, can
 from adminpanel.service import SaveResult
 
@@ -101,7 +101,7 @@ def save_company(
     """Save the company settings page. The first save creates the one row (pk 1) and needs the change right only
     (CompanySettings has no add permission). A user who may not view the settings gets a 404, one who may not change
     them a PermissionDenied (403). An invalid form answers ok False and writes nothing. A valid one is saved in one
-    transaction: the row, the module switches (only the ones named in values) and one LogEntry for the saving user.
+    transaction: the row, the module switches (only the ones named in values) and one audit row for the saving user.
     The module lines (module_switched) are record_safe, as in the Django admin: a failed convenience line does not undo
     a switch. The strict audit of a switch is the setting_changed line that set_state's row.save writes; if that fails,
     the whole save rolls back. The module cache is cleared after the transaction, committed or not."""
@@ -156,13 +156,7 @@ def save_company(
                     target_type="module",
                     target_label=module.label,
                 )
-            LogEntry.objects.log_actions(
-                user.pk,
-                [obj],
-                ADDITION if is_add else CHANGE,
-                construct_change_message(form, None, is_add),
-                single_object=True,
-            )
+            audit.log_action(user, obj, ADDITION if is_add else CHANGE, audit.change_message(form, is_add))
     finally:
         modules.clear_cache()
     return SaveResult(ok=True, id=obj.pk, form_errors=[], field_errors={})

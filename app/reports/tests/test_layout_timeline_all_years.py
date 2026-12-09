@@ -9,7 +9,6 @@ from typing import Any
 import pytest
 from accounts.models import User
 from django.http import QueryDict
-from django.test import Client
 
 from reports import layouts as layouts_mod
 from reports.filters import Filters, parse_filters
@@ -158,14 +157,3 @@ def use_rows(monkeypatch: pytest.MonkeyPatch) -> Callable[[list[Any]], None]:
     return _use
 
 
-def test_page_with_lyear_all_shows_every_year_and_no_clip_note(
-    client: Client, login_as: Callable[..., User], use_rows: Callable[[list[Any]], None]
-) -> None:
-    use_rows(SPAN_ROWS)
-    login_as(client, "HR")
-    page = client.get(PAGE, {"layout": "timeline", "lby": "start", "lby2": "end", "lyear": "all"}).content.decode()
-    assert page.count("data-bar") == 2
-    assert "Хугацааны хүрээ" not in page  # the 5-year note is gone with «Бүгд»
-    assert "Хүрээнээс гадуур" not in page
-    assert ">2009</span>" in page  # the first January inside the axis
-    assert ">2025</span>" in page  # the years in between are labelled too

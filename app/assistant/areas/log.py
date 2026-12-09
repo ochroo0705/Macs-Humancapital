@@ -1,7 +1,7 @@
-"""Help entries for the logs «Бүртгэл» (inventory rows 58-60 of docs/assistant-coverage-inventory.md).
+"""Help entries for the logs «Аудит» (inventory rows 58-60 of docs/assistant-coverage-inventory.md).
 
-The employee log needs macs.view_employees (`logs.views.employee_log`); the system log needs accounts.view_audit
-(`logs.views.system_log`). The Excel download of each log needs accounts.export_lists: it is said in the note, not as
+The employee log needs macs.view_employees (the React page /logs/ and its API); the system log needs accounts.view_audit
+(the React page /logs/system/). The Excel download of each log needs accounts.export_lists: it is said in the note, not as
 a label, because that switch can be turned off.
 """
 
@@ -25,33 +25,33 @@ def _system_log(user: User, day: date) -> bool:
 ENTRIES: tuple[HelpEntry, ...] = (
     HelpEntry(
         key="log.employee",
-        title="Ажилтны бүртгэл",
+        title="Ажилтны аудит",
         steps=(
-            "Дээд цэсээс «Бүртгэл»-ийг сонгоно (ихэвчлэн «Тайлан» цэсний доор байна). "
-            "Нээгдсэн хуудсанд «Ажилтны бүртгэл» таб идэвхтэй байна.",
+            "Дээд цэсээс «Аудит»-ыг сонгоно (ихэвчлэн «Тайлан» цэсний доор байна). "
+            "Нээгдсэн хуудсанд «Ажилтны аудит» таб идэвхтэй байна.",
             "Хайлтад ажилтны нэр эсвэл өөрчлөлтийн тайлбарын үг бичнэ. «Хугацаа» талбараар огнооны хязгаар тавина.",
         ),
         url_name="logs:employee",
         modal=False,
         need=_employee_log,
-        labels=("Тайлан", "Бүртгэл", "Ажилтны бүртгэл", "Хугацаа"),
+        labels=("Тайлан", "Аудит", "Ажилтны аудит", "Хугацаа"),
         words=("ажилтны өөрчлөлтийн түүх", "хэн юу өөрчилсөн", "мэдээллийн түүх", "өөрчлөлтийн бүртгэл"),
         examples=("ажилтны мэдээлэл хэзээ өөрчлөгдсөнийг хаанаас харах вэ", "хэн ажилтны мэдээлэл засснаа харах"),
         note=EXCEL_NOTE,
     ),
     HelpEntry(
         key="log.system",
-        title="Системийн бүртгэл",
+        title="Системийн аудит",
         steps=(
-            "Дээд цэсээс «Бүртгэл»-ийг сонгоно. «Системийн бүртгэл» табыг сонгоно.",
+            "Дээд цэсээс «Аудит»-ыг сонгоно. «Системийн аудит» табыг сонгоно.",
             "Хайлтад хэн хийснийг, IP хаяг эсвэл зорилтын үгийг бичиж шүүнэ. «Ангилал»-аар төрлөөр шүүнэ.",
         ),
         url_name="logs:system",
         modal=False,
         need=_system_log,
-        labels=("Бүртгэл", "Системийн бүртгэл", "Ангилал"),
+        labels=("Аудит", "Системийн аудит", "Ангилал"),
         words=("системийн бүртгэл", "нэвтрэлт", "хэн нэвтэрсэн", "IP хаяг", "эрх солигдсон"),
         examples=("систем дээр хэн нэвтэрснийг хаанаас харах вэ", "IP хаягаар үйлдлүүдийг шүүж харах"),
-        note=f"Системийн бүртгэлд нэвтрэлт, эрх солигдох зэрэг системийн үйлдлүүд бичигдэнэ. {EXCEL_NOTE}",
+        note=f"Системийн аудитад нэвтрэлт, эрх солигдох зэрэг системийн үйлдлүүд бичигдэнэ. {EXCEL_NOTE}",
     ),
 )

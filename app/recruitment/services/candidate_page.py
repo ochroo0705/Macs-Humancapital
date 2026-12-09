@@ -9,7 +9,7 @@ from urllib.parse import urlencode
 
 from accounts.models import User
 from accounts.roles import ADMIN
-from django.urls import reverse
+from config import paths
 from employees import access as employee_access
 
 from recruitment.models import (
@@ -141,4 +141,4 @@ def convert_answer(user: User, candidate: Candidate, today: date) -> tuple[str, 
     if not convert.can_convert(candidate):
         return "", convert.refusal(candidate)
     query = urlencode(convert.prefill_params(candidate, today))
-    return f"{reverse('employees:add')}?{query}", ""
+    return f"{paths.employee_new()}?{query}", ""

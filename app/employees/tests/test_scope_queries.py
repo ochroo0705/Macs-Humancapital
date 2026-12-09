@@ -14,13 +14,12 @@ from django.contrib.auth.models import Group
 from django.db import connection
 from django.test import Client
 from django.test.utils import CaptureQueriesContext
-from django.urls import reverse
 from macs.models import Branch
 
 from employees import access
-from employees.tests.helpers import next_order_number
 from employees.models import Department, Employee
 from employees.services import history, macs_writes
+from employees.tests.helpers import next_order_number
 
 from .conftest import hire_values, link_login
 from .helpers import make_branch
@@ -119,9 +118,9 @@ def _list_page_queries(pk: int) -> int:
     client = Client()
     client.force_login(User.objects.get(pk=pk))
     # warm-up: the first request of the day can run the daily sync
-    client.get(reverse("reports:report", args=["staff-list"]))
+    client.get("/api/v1/reports/staff-list")
     with CaptureQueriesContext(connection) as ctx:
-        response = client.get(reverse("reports:report", args=["staff-list"]))
+        response = client.get("/api/v1/reports/staff-list")
     assert response.status_code == 200
     return len(ctx.captured_queries)
 

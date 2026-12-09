@@ -11,7 +11,6 @@ from typing import Any
 import pytest
 from accounts.models import User
 from django.core.files.base import ContentFile
-from django.test import Client
 from docx import Document
 from fpdf import FPDF
 from fpdf.enums import MethodReturnValue
@@ -20,7 +19,6 @@ from PIL import Image
 from employees.models import Employee, HrOrder, OrderTemplate
 from employees.services import order_docs
 from employees.services.order_docs import SIGNATURE_TOKEN, SignatureStamp
-from employees.tests.test_views import login_as
 
 from .test_order_docs import _need_pdf_font, hire_order
 from .test_order_sign_views import _registered_transfer
@@ -215,20 +213,6 @@ def test_a_wide_picture_is_still_40_mm_wide(log: list[tuple[str, Any, dict[str, 
     ((_name, _text, kwargs),) = [entry for entry in log if entry[0] == "image"]
     assert kwargs["w"] == 40
     assert kwargs["h"] == pytest.approx(40 / 3)
-
-
-def test_bulk_print_draws_a_blank_line_per_order_and_no_picture(
-    hired: Employee, actor: User, log: list[tuple[str, Any, dict[str, Any]]]
-) -> None:
-    _need_pdf_font()
-    first = _registered_transfer(hired, actor, number="41", day=datetime.date(2026, 3, 1))
-    second = _registered_transfer(hired, actor, number="42", day=datetime.date(2026, 3, 2))
-    client = Client()
-    login_as(client, "HR", "hr_bulk_print")
-    response = client.post("/employees/orders/print/selected/", {"ids": [first.pk, second.pk]})
-    assert response.status_code == 200 and b"".join(response.streaming_content).startswith(b"%PDF-")
-    assert not any(name == "image" for name, _text, _kwargs in log)
-    assert sum(text.startswith(order_docs.BLANK_SIGNATURE + " /") for text in _texts(log, "multi_cell")) == 2
 
 
 def test_bulk_print_still_raises_for_a_corrupt_template_zip(hired: Employee, actor: User) -> None:

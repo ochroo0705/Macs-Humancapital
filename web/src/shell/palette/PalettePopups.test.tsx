@@ -121,7 +121,6 @@ function ActivateButton({ row }: { row: PaletteRowOut }) {
   const deps: ActivateDeps = {
     closePanel: vi.fn(),
     goPorted: vi.fn(),
-    legacy: vi.fn(),
     popups,
   };
   return (

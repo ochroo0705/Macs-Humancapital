@@ -43,7 +43,7 @@ export interface DatePickerProps {
   invalid?: boolean;
   // The id of the element that describes the error (aria-describedby on the text box). Unset: no attribute.
   describedBy?: string;
-  // The hint in an empty box. Unset: the default for the mode (ЖЖЖЖ-СС-ӨӨ, or ЖЖЖЖ-СС in month mode).
+  // The hint in an empty box. Unset: the default for the mode (YYYY-MM-DD, or YYYY-MM in month mode).
   placeholder?: string;
   // The aria-label of the text box. Unset: no attribute.
   ariaLabel?: string;
@@ -418,7 +418,7 @@ export function DatePicker({
           required={required}
           disabled={disabled}
           maxLength={month ? 7 : 10}
-          placeholder={placeholder ?? (month ? "ЖЖЖЖ-СС" : "ЖЖЖЖ-СС-ӨӨ")}
+          placeholder={placeholder ?? (month ? "YYYY-MM" : "YYYY-MM-DD")}
           title={month ? "Жил-сар" : "Жил-сар-өдөр"}
           onChange={onTyped}
           onBlur={onBlur}

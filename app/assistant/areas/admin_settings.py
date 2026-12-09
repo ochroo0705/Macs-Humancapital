@@ -12,6 +12,7 @@ from datetime import date
 from accounts import modules
 from accounts.models import User
 from accounts.roles import ADMIN
+from config import paths
 from employees.models import CompanySettings
 
 from assistant.entry import HelpEntry
@@ -131,7 +132,8 @@ ENTRIES: tuple[HelpEntry, ...] = (
             "«Үзэх хүрээ» хэсэгт хэрэглэгч аль салбар, хэлтсийн ажилтныг харахыг тохируулна.",
             "Ажлаас гарсан хүний «Идэвхтэй»-г унтраана.",
         ),
-        url_name="admin:accounts_user_changelist",
+        url_name="",
+        path=paths.admin_app("users"),
         modal=False,
         need=_users,
         labels=("Тохиргоо", "Хэрэглэгчид", "Түр нууц үг үүсгэх", "Үзэх хүрээ", "Идэвхтэй"),
@@ -147,7 +149,8 @@ ENTRIES: tuple[HelpEntry, ...] = (
             "Бүлгийг нээгээд эрхийн карт дээр хэрэгтэй эрхийг тэмдэглэнэ эсвэл арилгана.",
             "«Хадгалах» дарна.",
         ),
-        url_name="admin:auth_group_changelist",
+        url_name="",
+        path=paths.admin_app("roles"),
         modal=False,
         need=_roles,
         labels=("Тохиргоо", "Эрхийн бүлгүүд", "Хадгалах"),
@@ -165,7 +168,8 @@ ENTRIES: tuple[HelpEntry, ...] = (
             "«Орон тоогоор хязгаарлах»-ыг асаавал орон тоо дүүрсэн үед ажилд авахыг хориглоно.",
             "«Хадгалах» дарна.",
         ),
-        url_name="admin:employees_companysettings_changelist",
+        url_name="",
+        path=paths.admin_app("company"),
         modal=False,
         need=_company,
         labels=(
@@ -191,7 +195,8 @@ ENTRIES: tuple[HelpEntry, ...] = (
             "Файл оруулаагүй бол стандарт загвар ашиглагдана.",
             "«Хадгалах» дарна.",
         ),
-        url_name="admin:employees_ordertemplate_changelist",
+        url_name="",
+        path=paths.admin_app("order-templates"),
         modal=False,
         need=_order_templates,
         labels=("Тохиргоо", "Тушаалын загварууд", "Хадгалах"),
@@ -208,7 +213,8 @@ ENTRIES: tuple[HelpEntry, ...] = (
             "Ашиглагдаж байгаа хэлтсийг устгах боломжгүй.",
             "Албан тушаалыг «Албан тушаалууд» хуудаснаас ижил журмаар засна; тэр хуудсыг нээх эрх хэрэгтэй.",
         ),
-        url_name="admin:macs_department_changelist",
+        url_name="",
+        path=paths.admin_app("departments"),
         modal=False,
         need=_departments,
         labels=("Тохиргоо", "Хэлтсүүд", "Албан тушаалууд", "Идэвхтэй"),
@@ -223,7 +229,8 @@ ENTRIES: tuple[HelpEntry, ...] = (
             "Мөрийг нээгээд татгалзсан ажил хүсэгчийг хадгалах хугацааг сараар бичнэ.",
             "«Хадгалах» дарна.",
         ),
-        url_name="admin:recruitment_recruitmentsettings_changelist",
+        url_name="",
+        path=paths.admin_app("recruitment-settings"),
         modal=False,
         need=_recruitment_settings,
         labels=("Тохиргоо", "Ажилд авах тохиргоо", "Хадгалах"),
@@ -243,7 +250,8 @@ ENTRIES: tuple[HelpEntry, ...] = (
             "Буруу хариулт гарсан асуултын мөрийн «Засах» дарвал зөв хариулттай шинэ жишээ нээгдэнэ.",
             "«Сурсан жишээ, тест» хуудсанд засварыг идэвхтэй болгох эсвэл идэвхгүй болгоно.",
         ),
-        url_name="admin:assistant_helpquestion_changelist",
+        url_name="",
+        path=paths.admin_app("help-questions"),
         modal=False,
         need=_assistant,
         labels=("Тохиргоо", "Туслахын асуултууд", "Засах", "Сурсан жишээ, тест"),

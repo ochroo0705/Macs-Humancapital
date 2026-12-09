@@ -14,9 +14,9 @@ from datetime import date
 from typing import Any
 
 from accounts.models import User
+from config import paths
 from django.db.models import Case, CharField, F, Func, IntegerField, Q, QuerySet, Value, When
 from django.db.models.functions import Coalesce, Lower
-from django.urls import reverse
 from django.utils import timezone
 from logs.foldtext import fold
 from macs.dialect import is_firebird, search_match, search_prefix
@@ -111,7 +111,7 @@ def _has_own_record(user: User) -> bool:
 
 
 def _sees_requests(user: User) -> bool:
-    """The top bar's «Хүсэлт» rule (leave_tags.requests_nav): request screens are in use, and the user may view leave
+    """The top bar's «Хүсэлт» rule (leave.services.requests_nav.requests_nav): request screens are in use, and the user may view leave
     or has a request waiting for their decision."""
     from leave import access as leave_access  # local import: the leave screens import employees (import cycle)
     from leave.services.approvers import may_decide, requests_active, waiting_for_cached
@@ -137,7 +137,7 @@ def _manages_recruitment(user: User) -> bool:
 
 
 def _may_request_leave(user: User) -> bool:
-    """The rule of the leave request form (leave/views_requests._requester): own record, the right, approval on."""
+    """The leave request form's rule (api/leave_requests._requester): own record, the right, approval on."""
     from leave.services.approvers import approval_enabled  # local import: import cycle, as above
 
     return user.has_perm("leave.request_own_leave") and _has_own_record(user) and approval_enabled(user)
@@ -153,6 +153,43 @@ def _allowed(user: User, need: Need) -> bool:
     return not need or user.has_perm(need)
 
 
+# The address of each screen the palette and the assistant open (config/paths.py). A pop-up is a paths.popup address.
+_PATHS: dict[str, Callable[[], str]] = {
+    "employees:today": paths.employees_today,
+    "employees:list": paths.people_list,
+    "employees:add": paths.employee_new,
+    "employees:orders": paths.orders,
+    "employees:slots": paths.slots,
+    "me": paths.me,
+    "checklists:mine": paths.checklists_mine,
+    "leave:list": paths.leave,
+    "leave:requests": paths.leave_requests,
+    "leave:calendar": paths.leave_calendar,
+    "leave:settings": paths.leave_settings,
+    "recruitment:vacancies": paths.recruitment,
+    "reports:catalogue": paths.reports,
+    "logs:employee": paths.logs_employee,
+    "logs:system": paths.logs_system,
+    "lists:index": paths.lists_index,
+    "lists:meaning": paths.lists_meaning,
+    "admin-app:home": paths.admin_home,
+    "leave:balances": paths.leave_balances,
+    "leave:holidays": paths.leave_holidays,
+    "employees:import": paths.staff_import,
+    "employees:orders_print": paths.orders_print,
+    "password_change": paths.password_change,
+    "leave:add": lambda: paths.popup("leave_add"),
+    "leave:request_new": lambda: paths.popup("leave_request"),
+    "recruitment:vacancy_add": lambda: paths.popup("vacancy_add"),
+    "employees:slot_add": lambda: paths.popup("slot_add"),
+}
+
+
+def _url(url_name: str) -> str:
+    """The address of a screen or pop-up by its name (a key of _PATHS)."""
+    return _PATHS[url_name]()
+
+
 # (title, URL name, who may see it)
 _CATALOGUE: tuple[tuple[str, str, Need], ...] = (
     ("Өнөөдөр", "employees:today", "macs.view_employees"),  # as the top bar; HR's home page, so first for them
@@ -165,8 +202,8 @@ _CATALOGUE: tuple[tuple[str, str, Need], ...] = (
     ("Амралтын үлдэгдэл", "leave:balances", "leave.view_leave"),
     ("Ажилд авах", "recruitment:vacancies", _sees_recruitment),
     ("Тайлан", "reports:catalogue", "reports.view_reports"),
-    ("Ажилтны бүртгэл", "logs:employee", "macs.view_employees"),
-    ("Системийн бүртгэл", "logs:system", "accounts.view_audit"),
+    ("Ажилтны аудит", "logs:employee", "macs.view_employees"),
+    ("Системийн аудит", "logs:system", "accounts.view_audit"),
     ("Жагсаалтууд", "lists:index", "lists.manage_lists"),
     ("Орон тооны төлөвлөгөө", "employees:slots", "employees.manage_position_slots"),
 )
@@ -179,7 +216,7 @@ _DEEP: tuple[tuple[str, str, Need], ...] = (
     ("Баярын өдрүүд", "leave:holidays", "leave.manage_leave_settings"),
     ("Амралтын төрөл, тохиргоо", "leave:settings", "leave.manage_leave_settings"),
     ("Утгын холбоо", "lists:meaning", "lists.manage_lists"),
-    ("Админ хэсэг", "admin:index", _is_staff),
+    ("Админ хэсэг", "admin-app:home", _is_staff),
 )
 
 # Quick actions (create forms, or a page to print or to change the password): their own group in the palette.
@@ -265,7 +302,7 @@ def actions(user: User, q: str) -> list[Action]:
         if not all(_allowed(user, need) for need in perms):
             continue
         if all(w in _fold(title) for w in words):
-            found.append((title, Action(title, reverse(url_name), modal)))
+            found.append((title, Action(title, _url(url_name), modal)))
     return _ranked(words, found)
 
 
@@ -299,7 +336,7 @@ def _month_screens(user: User, q: str) -> list[Screen]:
     """«Багийн хуанли · YYYY-MM» for each month the typed words name, for users who may view leave."""
     if not user.has_perm("leave.view_leave"):
         return []
-    base = reverse("leave:calendar")
+    base = paths.leave_calendar()
     return [Screen(f"Багийн хуанли · {month}", f"{base}?month={month}", "calendar") for month in _typed_months(q)]
 
 
@@ -337,7 +374,7 @@ def orders(user: User, q: str) -> list[OrderHit]:
             order.pk,
             f"№ {order.number} · {order.employee.full_name} · {order.get_order_type_display()}",
             order.date.isoformat() if order.date else "",
-            reverse("employees:order_detail", args=[order.employee_id, order.pk]),
+            paths.popup("order_detail", employee=str(order.employee_id), order=str(order.pk)),
         )
         for order in found
     ]
@@ -349,7 +386,7 @@ def _matching(user: User, words: list[str], entries: tuple[tuple[str, str, Need]
     found: list[tuple[str, Screen]] = []
     for title, url_name, need in entries:
         if all(w in _fold(title) for w in words) and _allowed(user, need):
-            found.append((title, Screen(title, reverse(url_name), _SCREEN_KINDS.get(url_name, "page"))))
+            found.append((title, Screen(title, _url(url_name), _SCREEN_KINDS.get(url_name, "page"))))
     return _ranked(words, found)
 
 
@@ -360,7 +397,7 @@ def _list_screens(user: User, words: list[str]) -> list[Screen]:
     from lists.registry import LISTS  # local import: employees must not import lists at module level (import cycle)
 
     found: list[tuple[str, Screen]] = [
-        (spec.label, Screen(f"Жагсаалт · {spec.label}", reverse("lists:list", args=[spec.slug])))
+        (spec.label, Screen(f"Жагсаалт · {spec.label}", paths.list_page(spec.slug)))
         for spec in LISTS.values()
         if all(w in _fold(spec.label) for w in words)
     ]
@@ -375,7 +412,7 @@ def _report_screens(user: User, words: list[str]) -> list[Screen]:
 
     former = {entry.key: " ".join(entry.aliases) for entry in CATALOGUE}  # old names are found too
     found: list[tuple[str, Screen]] = [
-        (report.title, Screen(f"Тайлан · {report.title}", reverse("reports:report", args=[report.key])))
+        (report.title, Screen(f"Тайлан · {report.title}", paths.report(report.key)))
         for report in registry.REPORTS.values()
         if all(w in _fold(f"{report.title} {former.get(report.key, '')}") for w in words)
         and registry.can_open(user, report)
@@ -389,7 +426,7 @@ def _saved_view_screens(user: User, words: list[str]) -> list[Screen]:
     view's name together; at most REPORT_LIMIT. One query."""
     from reports import registry  # local import: import cycle, as in `_report_screens`
     from reports.models import SavedView
-    from reports.views import PLAIN_VIEW  # an empty query opens this view, not the report's default view
+    from reports.page_rules import PLAIN_VIEW  # an empty query opens this view, not the report's default view
 
     reports = {key: r for key, r in registry.REPORTS.items() if r.saved_views and registry.can_open(user, r)}
     if not reports:
@@ -399,7 +436,7 @@ def _saved_view_screens(user: User, words: list[str]) -> list[Screen]:
         report = reports[view.report]
         if not all(w in _fold(f"{report.title} {view.name}") for w in words):
             continue
-        base = reverse("reports:report", args=[report.key])
+        base = paths.report(report.key)
         url = f"{base}?{view.query}" if view.query else f"{base}?{PLAIN_VIEW}"  # as reports.views._view_url
         found.append((view.name, Screen(f"Тайлан · {report.title} · {view.name}", url)))
     return _ranked(words, found)[:REPORT_LIMIT]
@@ -582,7 +619,7 @@ def recent(user: User, refs: list[str], today: date) -> list[Recent]:
         if ref.startswith("p:"):
             hit = hits.get(int(ref[2:]))
             if hit is not None:
-                url = reverse("employees:detail", args=[hit.employee.pk])
+                url = paths.employee(hit.employee.pk)
                 out.append(Recent(ref, hit.employee.full_name, url, hit))
         elif ref[2:] in pages:
             screen = pages[ref[2:]]
@@ -606,8 +643,8 @@ def person_actions(user: User, hit: PersonHit) -> list[Action]:
         return []
     found: list[Action] = []
     if all(user.has_perm(perm) for perm in _LEAVE_PERMS):
-        found.append(Action("Чөлөө бүртгэх", f"{reverse('leave:add')}?employee={hit.employee.pk}", True))
+        found.append(Action("Чөлөө бүртгэх", paths.popup("leave_add", employee=str(hit.employee.pk)), True))
     if access.can_record_event(user, EventType.CONTRACT):
-        url = reverse("employees:event", args=[hit.employee.pk, EventType.CONTRACT.value])
+        url = paths.popup("event", employee=str(hit.employee.pk), event_type=EventType.CONTRACT.value)
         found.append(Action("Гэрээ сунгах / өөрчлөх", url, True))
     return found

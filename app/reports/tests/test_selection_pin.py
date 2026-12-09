@@ -1,20 +1,15 @@
 """Pinned columns on a selectable report: the checkbox column is sticky at the far left and the pinned columns sit after
 it (Task B of the selection UI). Without pins, and on other reports or layouts, nothing changes."""
 
-from collections.abc import Callable
-from dataclasses import replace
 from html.parser import HTMLParser
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from accounts.models import User
-from django.test import Client
 from employees.models import Employee
 
 from reports.filters import Filters
-from reports.registry import REPORTS
-from reports.staff_list import REPORT as STAFF
 from reports.table import build_table, pin_style
 from reports.tests.conftest import legacy
 from reports.types import Column, Report
@@ -72,50 +67,6 @@ def _check_offsets(html: str, name: str) -> None:
     assert _style(first) == FIRST_LEFT and _style(second) == SECOND_LEFT
 
 
-def test_header_body_and_footer_offsets_after_the_checkbox(
-    client: Client, login_hr: User, staff: list[Employee]
-) -> None:
-    html = client.get(PAGE + PINNED).content.decode()
-    _check_offsets(html, "thead")
-    _check_offsets(html, "tbody")
-    _check_offsets(html, "tfoot")
-
-
-def test_checkbox_cells_are_not_pinned_without_pins(client: Client, login_hr: User, staff: list[Employee]) -> None:
-    html = client.get(PAGE, {"cols": ["name", "years_worked"]}).content.decode()
-    header_check = _cells(html, "thead", 1)[0]
-    body_check = _cells(html, "tbody", 1)[0]
-    for cell in (header_check, body_check):
-        assert cell.get("class") == "w-10"  # exactly the plain width class, no sticky classes
-        assert "style" not in cell  # and no inline offset
-        assert "sticky" not in (cell.get("class") or "").split()
-
-
-def test_footer_checkbox_cell_is_plain_without_pins(client: Client, login_hr: User, staff: list[Employee]) -> None:
-    html = client.get(PAGE + TOTALS_QUERY).content.decode()  # selectable, a totals rule, no pin
-    assert "data-select-all" in html and "<tfoot>" in html
-    leading = _cells(html, "tfoot", 1)[0]
-    assert "class" not in leading and "style" not in leading
-    assert "left: 0rem" not in _section(html, "tfoot")
-
-
-def test_non_selectable_report_keeps_its_pin_offsets(
-    client: Client, monkeypatch: pytest.MonkeyPatch, login_as: Callable[..., User], staff: list[Employee]
-) -> None:
-    monkeypatch.setitem(REPORTS, "staff-plain", replace(STAFF, key="staff-plain", person=None))
-    login_as(client, "HR", "plain-pin-viewer")
-    html = client.get("/reports/staff-plain/" + PINNED).content.decode()
-    first, second = _cells(html, "thead", 2)
-    assert _style(first) == "left: 0rem" and _style(second) == "left: 12rem"
-    assert "data-select-all" not in html and "2.5rem" not in html
-
-
-@pytest.mark.parametrize("layout", ["cards", "board"])
-def test_other_layouts_are_unaffected(client: Client, login_hr: User, staff: list[Employee], layout: str) -> None:
-    html = client.get(PAGE + "?pin=2&layout=" + layout).content.decode()
-    assert "data-select-all" not in html and "left: 2.5rem" not in html
-
-
 def test_pin_style_offsets_each_pinned_column() -> None:
     assert pin_style(0, 2) == "left: 0rem"
     assert pin_style(1, 2) == "left: 12rem"
@@ -127,17 +78,6 @@ def test_pin_style_adds_the_base_before_the_pinned_columns() -> None:
     assert pin_style(0, 2, 2.5) == "left: 2.5rem"
     assert pin_style(1, 2, 2.5) == "left: 14.5rem"  # 2.5rem checkbox plus one 12rem column
     assert pin_style(0, 0, 2.5) == ""  # no pin, no offset, even with a base
-
-
-def test_clamp_to_the_shown_columns_keeps_the_offsets_consistent(
-    client: Client, login_hr: User, staff: list[Employee]
-) -> None:
-    html = client.get(PAGE + TOTALS_QUERY + "&pin=3").content.decode()  # two columns shown
-    cells = _cells(html, "thead", 10)
-    assert len(cells) == 3  # the checkbox column and the two shown columns, nothing more
-    check, first, second = cells
-    assert _style(check) == CHECK_LEFT
-    assert _style(first) == FIRST_LEFT and _style(second) == SECOND_LEFT  # the pin of 3 stops at the two shown columns
 
 
 def test_no_shown_columns_means_no_pin_and_no_base(hr_user: User) -> None:

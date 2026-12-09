@@ -9,12 +9,12 @@ from typing import Any
 
 import pytest
 from accounts.models import AccessScope, User
-from django.urls import reverse
+from config import paths
 from django.utils import timezone
-from employees.tests.helpers import next_order_number
 from employees.models import Employee
 from employees.services import history, macs_writes
 from employees.tests.conftest import _no_offboarding_templates, hire_values  # noqa: F401 (autouse)
+from employees.tests.helpers import next_order_number
 from macs.models import Branch
 
 from assistant import services
@@ -89,7 +89,9 @@ def _person(given: str = "Номин", family: str = "Туяа", phone: str = PH
         "contract_type": "open_ended",
     }
     values = {**hire_values(f"УБ{next(_REGISTER):08d}"), "given_name": given, "family_name": family}
-    person = history.hire(values, {}, start=date(2026, 1, 5), job=job, salary=None, by=actor, order_number=next_order_number())
+    person = history.hire(
+        values, {}, start=date(2026, 1, 5), job=job, salary=None, by=actor, order_number=next_order_number()
+    )
     if phone:
         macs_writes.update_employee_columns(person, {"private_phone": phone})
     return person
@@ -111,7 +113,7 @@ def test_field_plan_with_one_visible_person_is_an_action(role_user: Callable[[st
     assert result.field is not None
     assert result.field.status == "value"
     assert result.field.text == PHONE
-    assert result.field.url == reverse("employees:detail", args=[person.pk]) + "#personal-private_phone"
+    assert result.field.url == paths.employee(person.pk) + "#personal-private_phone"
     assert result.leave is None
 
 

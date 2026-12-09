@@ -4,7 +4,6 @@ from django import forms
 from django.contrib.auth.models import Group
 from employees.models import EmployeeType
 from macs.models import FiredReason
-from unfold.widgets import UnfoldAdminCheckboxSelectMultiple
 
 from checklists.models import ChecklistKind, ChecklistTemplate, ChecklistTemplateTask
 
@@ -26,7 +25,7 @@ def template_match_choices(kind: str) -> list[tuple[str, str]]:
     return []
 
 
-class GroupedChips(UnfoldAdminCheckboxSelectMultiple):  # type: ignore[misc]
+class GroupedChips(forms.CheckboxSelectMultiple):
     """Checkboxes as ticking chips, one fieldset per kind (the group name is the kind value)."""
 
     template_name = "checklists/widgets/grouped_chips.html"
@@ -48,9 +47,6 @@ class ChecklistTemplateForm(forms.ModelForm):  # type: ignore[type-arg]
     class Meta:
         model = ChecklistTemplate
         fields = ("kind", "name", "is_default", "reasons", "active")
-
-    class Media:
-        js = ("js/admin_checklist_kind.js",)
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)

@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from accounts.models import User
+from config import paths
 
 from employees import access, attention, company_stats
 from employees import today as facts
@@ -63,6 +64,9 @@ def today_facts(user: User, day: date) -> dict[str, Any]:
         "show_birthdays": user.has_perm("macs.view_personal"),  # without it the count is always 0: no line
         "holidays": facts.holidays_ahead(day),  # Ойрын 30 хоног: holidays line
         "open_vacancies": facts.open_vacancies(user),  # Ойрын 30 хоног: vacancies line (None: no line)
+        "recruitment_url": paths.recruitment(),  # the vacancies line's link (the React Recruitment page)
+        "leave_add_url": paths.popup("leave_add"),  # the «Чөлөө бүртгэх» pop-up on the home screen
+        "leave_calendar_url": paths.leave_calendar(),  # the away strip's «Бүтэн хуанли» link
         "checklist_summary": facts.checklist_summary(user, rows, day),  # Ойрын 30 хоног: checklist line
         "company": company_stats.company(user, rows, day),
         "has_own_page": access.own_employee(user) is not None,  # header link to My page (Миний хуудас)

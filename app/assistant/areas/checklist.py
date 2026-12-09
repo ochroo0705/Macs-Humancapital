@@ -1,6 +1,6 @@
 """Help entries for the checklists «Чеклист» (inventory rows 44-49 of docs/assistant-coverage-inventory.md).
 
-«Миний даалгавар» is the owner's list: any signed-in user may open it (`checklists.views.mine`), and it is empty for a
+«Миний даалгавар» is the owner's list: any signed-in user may open it (the React My page), and it is empty for a
 user who owns no task. The employee page's Ажил tab holds the offboarding panel (`checklists/_employee_section.html`):
 undo and cancel need `access.can_untick` / `access.can_cancel` (manage_employees), starting needs `access.can_start`
 (the termination right). The templates are the Admin's (manage_checklists), as the admin screens check.
@@ -10,6 +10,7 @@ from datetime import date
 
 from accounts.models import User
 from checklists import access as checklist_access
+from config import paths
 
 from assistant.entry import HelpEntry
 
@@ -109,7 +110,8 @@ ENTRIES: tuple[HelpEntry, ...] = (
             "«Хугацаа (өдөр)» талбарт загвар эхлэх өдрөөс хэдэн өдрийн дараах хугацааг бичээд хадгална. "
             "Хасах утгатай байж болно.",
         ),
-        url_name="admin:checklists_checklisttemplate_changelist",
+        url_name="",
+        path=paths.admin_app("checklist-templates"),
         modal=False,
         need=_templates,
         labels=("Тохиргоо", "Жагсаалтын загвар", "Хариуцах", "Шууд удирдлага", "Хугацаа (өдөр)"),

@@ -4,20 +4,14 @@ same options, labels and shown values, so the two cannot drift apart; and that a
 never offered."""
 
 import re
-from collections.abc import Callable
 from datetime import date, timedelta
 from types import SimpleNamespace
 from typing import Any
-from urllib.parse import urlencode
 
 import pytest
-from accounts.models import User
-from django.http import QueryDict
-from django.test import Client
 
-from reports.filters import Filters, parse_filters
+from reports.filters import Filters
 from reports.layouts import LayoutSpec
-from reports.registry import REPORTS
 from reports.services import layout_page
 from reports.types import Column, Report
 
@@ -192,49 +186,6 @@ def _template_selects(page: str) -> list[tuple[str, str, list[tuple[str, str]], 
 
 def _model_selects(bar: layout_page.LayoutBar) -> list[tuple[str, str, list[tuple[str, str]], str]]:
     return [(s.name, s.label, s.options, _effective(s.options, s.selected)) for s in bar.selects]
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize(
-    "params",
-    [
-        {"layout": "board", "lby": "dept"},
-        {"layout": "calendar", "lby": "start", "lby2": "end"},
-        {"layout": "timeline", "lby": "start", "lby2": "end", "lgroup": "dept"},
-        {"layout": "chart", "lby": "dept", "lchart": "bar"},
-        {"layout": "chart", "lby": "dept", "lby2": "name", "lchart": "stacked"},
-        {"layout": "chart", "lby": "start", "lgrain": "month", "lchart": "line"},
-        {"layout": "pivot", "lby": "dept", "lby2": "name"},
-        {"layout": "board", "lby": "dept", "lorder": "count", "lval": "pay:sum"},
-        {"layout": "calendar", "lby": "start", "lby2": "end", "lrep": "1"},
-        {"layout": "timeline", "lby": "start", "lby2": "end", "lgroup": "name"},
-        {"layout": "chart", "lby": "dept", "lval": "pay:avg", "lshow": "pct", "lsort": "value", "lchart": "donut"},
-        {"layout": "chart", "lby": "dept", "lby2": "name", "lchart": "stacked", "lval": "pay:sum"},
-        {"layout": "pivot", "lby": "dept", "lby2": "name", "lval": "pay:sum", "lval2": "count", "lshow": "colpct"},
-    ],
-)
-def test_template_and_model_offer_the_same_options(
-    client: Client, login_as: Callable[..., User], monkeypatch: pytest.MonkeyPatch, params: dict[str, str]
-) -> None:
-    """The rendered bar and the model agree on every select: its name, label, options (value and text, in order) and
-    the value it shows (the template's selected option, or the first one)."""
-    monkeypatch.setitem(REPORTS, KEY, _report())
-    login_as(client, "HR")
-    response = client.get(PAGE, params)
-    assert response.status_code == 200
-    page = response.content.decode()
-    spec = response.context["spec"]
-    f = parse_filters(QueryDict(urlencode(params)))
-    bar = layout_page.layout_bar(
-        _report(),
-        response.wsgi_request.user,
-        spec,
-        f,
-        [],
-        response.context["layout_dated"],
-        response.context["layout_sort_ok"],
-    )
-    assert _template_selects(page) == _model_selects(bar)
 
 
 @pytest.mark.parametrize(

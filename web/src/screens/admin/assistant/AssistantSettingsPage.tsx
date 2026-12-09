@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import {
   useAssistantSettings,
   useSaveAssistantSettings,
@@ -27,11 +33,15 @@ const SAVED_TEXT = "Хадгалагдлаа";
 const TEST_FAILED = "Холбоос шалгаж чадсангүй.";
 const READ_ONLY = "Зөвхөн харах эрхтэй.";
 const MODEL_LIST_ID = "assistant-model-options";
-const NAV_LINK = "inline-flex min-h-11 items-center text-violet-700 hover:underline";
+// The proxy address box belongs to the MACS AI provider only (UI_RULES §2: a dependent field is hidden, and cleared when
+// it cannot apply). The server keeps the same rule: the address is only needed, and only used, for this provider.
+const PROXY_PROVIDER = "proxy";
+const PROXY_FIELD = "proxy_url";
 const SAVE_BUTTON_CLASS =
   "min-h-11 rounded-lg bg-violet-600 px-4 py-2 text-sm text-white hover:bg-violet-700 disabled:opacity-60";
 const TEXT_INPUT = `${BOXED} min-h-11`;
-const SELECT_BOX = "w-full rounded-lg border border-slate-300 px-3 py-2 pr-9 text-sm min-h-11";
+const SELECT_BOX =
+  "w-full rounded-lg border border-slate-300 px-3 py-2 pr-9 text-sm min-h-11";
 
 type Errors = Record<string, string[]>;
 
@@ -49,7 +59,14 @@ interface SettingsFieldProps {
 }
 
 // One box of the settings form. The look matches AdminField (§4f): the label above, the help and the errors below.
-function SettingsField({ field, value, disabled, error, models, onChange }: SettingsFieldProps): ReactNode {
+function SettingsField({
+  field,
+  value,
+  disabled,
+  error,
+  models,
+  onChange,
+}: SettingsFieldProps): ReactNode {
   const id = `assistant-${field.name}`;
   const errorId = `${id}-error`;
   const hasError = error.length > 0;
@@ -64,7 +81,10 @@ function SettingsField({ field, value, disabled, error, models, onChange }: Sett
         name={field.name}
         value={value}
         onChange={onChange}
-        options={field.choices.map(([optionValue, label]) => ({ value: optionValue, label }))}
+        options={field.choices.map(([optionValue, label]) => ({
+          value: optionValue,
+          label,
+        }))}
         required={field.required}
         disabled={disabled}
         invalid={invalid}
@@ -138,7 +158,9 @@ function SettingsField({ field, value, disabled, error, models, onChange }: Sett
           ))}
         </datalist>
       ) : null}
-      {field.help ? <span className="mt-1 block text-xs text-slate-500">{field.help}</span> : null}
+      {field.help ? (
+        <span className="mt-1 block text-xs text-slate-500">{field.help}</span>
+      ) : null}
       {hasError ? (
         <div id={errorId}>
           {error.map((message, index) => (
@@ -173,9 +195,12 @@ export function AssistantSettingsPage() {
     setSaved(null);
   }, [data]);
 
-  const baseline: AssistantValues = data === undefined ? {} : (saved ?? baselineOf(data.fields));
+  const baseline: AssistantValues =
+    data === undefined ? {} : (saved ?? baselineOf(data.fields));
   const valueOf = (name: string): string => edits[name] ?? baseline[name] ?? "";
-  const dirty = Object.keys(edits).some((name) => edits[name] !== baseline[name]);
+  const dirty = Object.keys(edits).some(
+    (name) => edits[name] !== baseline[name],
+  );
 
   // The unsaved registry (unsaved.ts): the app's leave question and the browser's close guard read it.
   useUnsavedFlag("assistant-settings", dirty);
@@ -201,9 +226,16 @@ export function AssistantSettingsPage() {
     if (status === 404) return <NotFound />;
   }
 
-  // The four fields as they stand on the page (typed or stored).
+  // The fields as they stand on the page (typed or stored). The proxy address is sent empty for any other provider.
   const valuesNow = (): AssistantValues =>
-    Object.fromEntries((data?.fields ?? []).map((field) => [field.name, valueOf(field.name)]));
+    Object.fromEntries(
+      (data?.fields ?? []).map((field) => [
+        field.name,
+        field.name === PROXY_FIELD && valueOf("provider") !== PROXY_PROVIDER
+          ? ""
+          : valueOf(field.name),
+      ]),
+    );
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -234,7 +266,11 @@ export function AssistantSettingsPage() {
       setSavedNote(false);
       const failure = error as Partial<ApiFailure>;
       setFieldErrors(failure.fieldErrors ?? {});
-      setFormErrors(failure.formErrors && failure.formErrors.length > 0 ? failure.formErrors : [SAVE_FAILED_TEXT]);
+      setFormErrors(
+        failure.formErrors && failure.formErrors.length > 0
+          ? failure.formErrors
+          : [SAVE_FAILED_TEXT],
+      );
     } finally {
       inFlight.current = false;
     }
@@ -252,16 +288,12 @@ export function AssistantSettingsPage() {
 
   const pending = save.isPending;
   const selectedProvider = valueOf("provider");
-  const models = data?.providers.find((provider) => provider.value === selectedProvider)?.models ?? [];
+  const models =
+    data?.providers.find((provider) => provider.value === selectedProvider)
+      ?.models ?? [];
 
   return (
     <>
-      <nav className="flex flex-wrap items-center gap-2 text-sm" aria-label="Замын хэсэг">
-        <AppLink to="/admin-app/" className={NAV_LINK}>
-          Админ хэсэг
-        </AppLink>
-      </nav>
-
       {data === undefined ? (
         query.isError ? (
           <p role="alert" className="mt-4 text-sm text-red-600">
@@ -274,9 +306,16 @@ export function AssistantSettingsPage() {
         <>
           <h1 className="mt-3 text-xl font-semibold">{TITLE}</h1>
 
-          <form noValidate className="mt-4 max-w-2xl space-y-4" onSubmit={submit}>
+          <form
+            noValidate
+            className="mt-4 max-w-2xl space-y-4"
+            onSubmit={submit}
+          >
             {formErrors.length > 0 ? (
-              <div role="alert" className="rounded bg-red-50 p-2 text-sm text-red-700">
+              <div
+                role="alert"
+                className="rounded bg-red-50 p-2 text-sm text-red-700"
+              >
                 {formErrors.map((message, index) => (
                   <p key={index}>{message}</p>
                 ))}
@@ -288,23 +327,37 @@ export function AssistantSettingsPage() {
               </p>
             ) : null}
 
-            {data.fields.map((field) => (
-              <SettingsField
-                key={field.name}
-                field={field}
-                value={valueOf(field.name)}
-                disabled={!data.can_change}
-                error={fieldErrors[field.name] ?? []}
-                models={models}
-                onChange={(value) => setField(field.name, value)}
-              />
-            ))}
+            {data.fields
+              .filter(
+                (field) =>
+                  field.name !== PROXY_FIELD ||
+                  selectedProvider === PROXY_PROVIDER,
+              )
+              .map((field) => (
+                <SettingsField
+                  key={field.name}
+                  field={field}
+                  value={valueOf(field.name)}
+                  disabled={!data.can_change}
+                  error={fieldErrors[field.name] ?? []}
+                  models={models}
+                  onChange={(value) => setField(field.name, value)}
+                />
+              ))}
 
             {data.can_change ? (
               <>
-                <ConnectionTest pending={test.isPending} line={testLine} onTest={() => void runTest()} />
+                <ConnectionTest
+                  pending={test.isPending}
+                  line={testLine}
+                  onTest={() => void runTest()}
+                />
                 <div className="flex items-center gap-2 pt-2">
-                  <button type="submit" disabled={pending} className={SAVE_BUTTON_CLASS}>
+                  <button
+                    type="submit"
+                    disabled={pending}
+                    className={SAVE_BUTTON_CLASS}
+                  >
                     Хадгалах
                   </button>
                 </div>

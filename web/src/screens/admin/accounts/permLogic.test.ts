@@ -14,17 +14,17 @@ const CARDS: PermCard[] = [
   {
     label: "Ажилтан",
     items: [
-      { id: 1, label: "Харах" },
-      { id: 2, label: "Засах" },
+      { id: 1, label: "Харах", help: "" },
+      { id: 2, label: "Засах", help: "" },
     ],
   },
-  { label: "Цалин", items: [{ id: 3, label: "Харах" }] },
-  { label: "Тайлан", items: [{ id: 4, label: "Үзэх" }] },
+  { label: "Цалин", items: [{ id: 3, label: "Харах", help: "" }] },
+  { label: "Тайлан", items: [{ id: 4, label: "Үзэх", help: "" }] },
 ];
 
 const SIX: PermCard = {
   label: "Бүгд",
-  items: [1, 2, 3, 4, 5, 6].map((id) => ({ id, label: `Зөвшөөрөл ${id}` })),
+  items: [1, 2, 3, 4, 5, 6].map((id) => ({ id, label: `Зөвшөөрөл ${id}`, help: "" })),
 };
 
 describe("matchesSearch", () => {

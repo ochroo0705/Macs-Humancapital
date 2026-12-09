@@ -4,15 +4,9 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useEmployeeSalary } from "../../api/employee";
 import type { components } from "../../api/schema";
-import { openLegacyEmployee } from "../../lib/AppLink";
 import { QuickAddProvider } from "../lists/QuickAddHost";
 import { PageFormElement, PageFormProvider } from "./PageForm";
 import { SalarySection } from "./SalarySection";
-
-vi.mock("../../lib/AppLink", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../lib/AppLink")>();
-  return { ...actual, openLegacyEmployee: vi.fn() };
-});
 
 // A row's «Цуцлах» calls the event cancel opener from the provider. The test renders SalarySection alone, so the hook
 // returns stubs.
@@ -251,7 +245,6 @@ function mockSalary(data: EmployeeSalaryOut | undefined, error: unknown = null) 
 }
 
 beforeEach(() => {
-  vi.mocked(openLegacyEmployee).mockClear();
   Object.values(popups).forEach((open) => open.mockClear());
   fetchMock.mockReset();
   meta.perms = null;
@@ -356,7 +349,6 @@ describe("SalarySection", () => {
     fireEvent.click(button);
     await screen.findByRole("heading", { name: "Цалин тогтоох" });
     expect(callsTo("/salary/set/form")).toBe(1);
-    expect(openLegacyEmployee).not.toHaveBeenCalled();
   });
 
   it("a row's «Засвар» opens the correction pop-up of that salary record (not the legacy page)", async () => {
@@ -365,7 +357,6 @@ describe("SalarySection", () => {
     fireEvent.click(screen.getByRole("button", { name: "Засвар" }));
     await screen.findByRole("heading", { name: "Цалин засварлах" });
     expect(callsTo("/salary/5/correct/form")).toBe(1);
-    expect(openLegacyEmployee).not.toHaveBeenCalled();
   });
 
   it("a stale row whose correction the server refuses (403) shows the load failure in the pop-up", async () => {
@@ -408,7 +399,6 @@ describe("SalarySection", () => {
     expect(cancel.className).toBe("rounded px-2 py-1 text-red-600 hover:bg-red-50");
     fireEvent.click(cancel);
     expect(popups.openEventCancel).toHaveBeenCalledWith(21);
-    expect(openLegacyEmployee).not.toHaveBeenCalled();
   });
 
   it("a cancellable row with no event id (null) calls no opener", () => {
@@ -421,7 +411,6 @@ describe("SalarySection", () => {
     renderWithPage(<SalarySection pk={7} />);
     fireEvent.click(screen.getByRole("button", { name: "Цуцлах" }));
     expect(popups.openEventCancel).not.toHaveBeenCalled();
-    expect(openLegacyEmployee).not.toHaveBeenCalled();
   });
 
   it("a correctable row's button still opens the correction pop-up, never the cancel opener", async () => {
@@ -430,7 +419,6 @@ describe("SalarySection", () => {
     fireEvent.click(screen.getByRole("button", { name: "Засвар" }));
     await screen.findByRole("heading", { name: "Цалин засварлах" });
     expect(popups.openEventCancel).not.toHaveBeenCalled();
-    expect(openLegacyEmployee).not.toHaveBeenCalled();
   });
 
   it("a row without an action label draws no button in its last cell", () => {

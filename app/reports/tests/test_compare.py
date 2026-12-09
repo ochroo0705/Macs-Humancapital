@@ -1,15 +1,12 @@
-from collections.abc import Callable
 from datetime import date
 from typing import Any
 
 import pytest
 from accounts.models import User
-from django.test import Client
 from django.utils import timezone
-from employees.tests.helpers import next_order_number
 from employees.models import Employee
 from employees.services import history, macs_writes
-from employees.tests.helpers import record_signed
+from employees.tests.helpers import next_order_number, record_signed
 from macs.models import Department, FiredReason
 
 from reports.compare import JOINED, LEFT, MOVED, days, rows
@@ -144,24 +141,3 @@ def test_report_is_registered_as_a_row_report_with_selection() -> None:
     assert report.layouts  # the registry gives every row report its views
 
 
-def test_page_opens_for_hr_with_the_count_and_selection(
-    client: Client, login_hr: User, people: dict[str, Employee]
-) -> None:
-    page = client.get(f"/reports/staff-compare/?from={FROM.isoformat()}&to={TO.isoformat()}")
-    assert page.status_code == 200
-    body = page.content.decode()
-    assert "Нийт: 4" in body
-    assert 'type="checkbox"' in body
-    assert f'data-person="{people["D"].pk}"' in body
-
-
-def test_page_says_legacy_people_are_read_on_todays_state(
-    client: Client, login_hr: User, people: dict[str, Employee]
-) -> None:
-    page = client.get(f"/reports/staff-compare/?from={FROM.isoformat()}&to={TO.isoformat()}")
-    assert "Хуучин програмаас ирсэн, ажлын түүхгүй ажилтныг" in page.content.decode()
-
-
-def test_page_is_refused_without_view_employees(client: Client, login_as: Callable[..., User]) -> None:
-    login_as(client, "Employee", "own")
-    assert client.get("/reports/staff-compare/").status_code == 403

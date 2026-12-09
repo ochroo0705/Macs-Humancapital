@@ -3,12 +3,12 @@
 import ipaddress
 from collections.abc import Callable
 
+from config import paths
 from django.conf import settings
-from django.http import HttpRequest, HttpResponse, JsonResponse
-from django.shortcuts import redirect
-from django.urls import reverse
+from django.http import HttpRequest, HttpResponse, HttpResponseRedirect, JsonResponse
 
 from accounts import audit_context
+from accounts.auth_service import PASSWORD_CHANGE_EXEMPT_API, PASSWORD_CHANGE_EXEMPT_API_PREFIXES
 
 
 def client_ip(request: HttpRequest) -> str | None:
@@ -47,15 +47,11 @@ class AuditContextMiddleware:
             audit_context.clear_context()
 
 
-API_EXEMPT_PREFIXES = ("/api/v1/auth/",)
-API_EXEMPT_PATHS = ("/api/v1/meta", "/api/v1/meta/")
-
-
 class ForcePasswordChangeMiddleware:
     """While `must_change_password` is set, every page redirects to the change form.
 
-    The change form itself, logout and static files stay reachable. htmx requests get an
-    HX-Redirect header instead of a 302, so the whole page moves rather than a fragment.
+    The change form itself, logout and static files stay reachable. API paths get a JSON 403 with the
+    password_change_required code instead of a redirect (the SPA reads it).
     """
 
     def __init__(self, get_response: Callable[[HttpRequest], HttpResponse]) -> None:
@@ -67,25 +63,21 @@ class ForcePasswordChangeMiddleware:
             if not self._exempt(request.path):
                 if request.path.startswith("/api/"):
                     # The SPA reads this code and shows the change form; a redirect would hand it an HTML page.
-                    exempt = request.path.startswith(API_EXEMPT_PREFIXES) or request.path in API_EXEMPT_PATHS
+                    exempt = request.path.startswith(PASSWORD_CHANGE_EXEMPT_API_PREFIXES) or (
+                        request.path in PASSWORD_CHANGE_EXEMPT_API
+                    )
                     if not exempt:
                         return JsonResponse(
                             {"field_errors": {}, "form_errors": [], "code": "password_change_required"}, status=403
                         )
                     return self.get_response(request)
-                target = reverse("password_change")
-                if request.headers.get("HX-Request"):
-                    response = HttpResponse(status=200)
-                    response["HX-Redirect"] = target
-                    return response
-                return redirect(target)
+                return HttpResponseRedirect(paths.password_change())
         return self.get_response(request)
 
     @staticmethod
     def _exempt(path: str) -> bool:
         return (
-            path == reverse("password_change")
-            or path == reverse("logout")
+            path.rstrip("/") == paths.password_change().rstrip("/")  # React's path; the Django twin has a slash
+            or path == "/logout/"
             or path.startswith(settings.STATIC_URL)
-            or path.startswith("/admin/jsi18n/")
         )

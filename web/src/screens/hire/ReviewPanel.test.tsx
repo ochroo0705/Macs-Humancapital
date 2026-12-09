@@ -3,7 +3,13 @@ import type { ComponentProps, FormEvent } from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { rejectSubmission, sendBack, type HireDuplicateOut, type HireReviewOut } from "../../api/hire";
+import {
+  rejectSubmission,
+  sendBack,
+  type HireDecisionOut,
+  type HireDuplicateOut,
+  type HireReviewOut,
+} from "../../api/hire";
 import { ReviewPanel } from "./ReviewPanel";
 
 vi.mock("../../api/hire", () => ({
@@ -51,6 +57,7 @@ const HIDDEN_DUPLICATE: HireDuplicateOut = {
 };
 
 const SELF_FORMS = "/employees/self-forms/";
+const SUCCESS_TEXT = "Анкетыг буцаалаа. Ажилтанд мэдэгдэнэ.";
 
 // The panel sits inside the hire form on the add-employee page (Task 13). The wrapper is that form; its submit event is
 // spied so a click or Enter that reached it would show.
@@ -162,14 +169,14 @@ describe("ReviewPanel duplicate warning", () => {
 });
 
 describe("ReviewPanel decisions", () => {
-  it("sends the trimmed note and calls onDone once with the redirect", async () => {
-    sendBackMock.mockResolvedValue({ ok: true, form_errors: [], redirect: SELF_FORMS });
+  it("sends the trimmed note and calls onDone once with the redirect and the message", async () => {
+    sendBackMock.mockResolvedValue({ ok: true, form_errors: [], redirect: SELF_FORMS, message: SUCCESS_TEXT });
     const { container, onDone } = renderPanel();
     fireEvent.change(noteBox(container), { target: { value: "  Нэрээ засна уу  " } });
     fireEvent.click(screen.getByRole("button", { name: "Буцаах" }));
     await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
     expect(sendBackMock).toHaveBeenCalledWith(expect.anything(), 31, "Нэрээ засна уу");
-    expect(onDone).toHaveBeenCalledWith(SELF_FORMS);
+    expect(onDone).toHaveBeenCalledWith(SELF_FORMS, SUCCESS_TEXT);
   });
 
   it("shows the refusal message under the box and does not call onDone", async () => {
@@ -177,6 +184,7 @@ describe("ReviewPanel decisions", () => {
       ok: false,
       form_errors: ["Энэ анкетыг аль хэдийн шийдсэн байна."],
       redirect: "",
+      message: "",
     });
     const { container, onDone } = renderPanel();
     fireEvent.change(noteBox(container), { target: { value: "Тайлбар" } });
@@ -197,14 +205,14 @@ describe("ReviewPanel decisions", () => {
   });
 
   it("disables the button while the request runs", async () => {
-    const pending = deferred<{ ok: boolean; form_errors: string[]; redirect: string }>();
+    const pending = deferred<HireDecisionOut>();
     sendBackMock.mockReturnValue(pending.promise);
     const { container, onDone } = renderPanel();
     fireEvent.change(noteBox(container), { target: { value: "Тайлбар" } });
     const button = screen.getByRole("button", { name: "Буцаах" }) as HTMLButtonElement;
     fireEvent.click(button);
     expect(button.disabled).toBe(true);
-    pending.resolve({ ok: true, form_errors: [], redirect: SELF_FORMS });
+    pending.resolve({ ok: true, form_errors: [], redirect: SELF_FORMS, message: "" });
     await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
   });
 
@@ -235,17 +243,17 @@ describe("ReviewPanel decisions", () => {
   });
 
   it("sends the trimmed reason through rejectSubmission", async () => {
-    rejectMock.mockResolvedValue({ ok: true, form_errors: [], redirect: SELF_FORMS });
+    rejectMock.mockResolvedValue({ ok: true, form_errors: [], redirect: SELF_FORMS, message: "" });
     const { container, onDone } = renderPanel();
     fireEvent.change(reasonBox(container), { target: { value: " Давхар анкет " } });
     fireEvent.click(screen.getByRole("button", { name: "Тийм, татгалзах" }));
-    await waitFor(() => expect(onDone).toHaveBeenCalledWith(SELF_FORMS));
+    await waitFor(() => expect(onDone).toHaveBeenCalledWith(SELF_FORMS, ""));
     expect(rejectMock).toHaveBeenCalledWith(expect.anything(), 31, "Давхар анкет");
     expect(sendBackMock).not.toHaveBeenCalled();
   });
 
   it("a fast double click on Буцаах sends once and calls onDone once", async () => {
-    sendBackMock.mockResolvedValue({ ok: true, form_errors: [], redirect: SELF_FORMS });
+    sendBackMock.mockResolvedValue({ ok: true, form_errors: [], redirect: SELF_FORMS, message: "" });
     const { container, onDone } = renderPanel();
     fireEvent.change(noteBox(container), { target: { value: "Тайлбар" } });
     const button = screen.getByRole("button", { name: "Буцаах" });
@@ -258,13 +266,13 @@ describe("ReviewPanel decisions", () => {
 
   it("unmounting during a pending request does not warn and does not call onDone", async () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    const pending = deferred<{ ok: boolean; form_errors: string[]; redirect: string }>();
+    const pending = deferred<HireDecisionOut>();
     sendBackMock.mockReturnValue(pending.promise);
     const { container, onDone, unmount } = renderPanel();
     fireEvent.change(noteBox(container), { target: { value: "Тайлбар" } });
     fireEvent.click(screen.getByRole("button", { name: "Буцаах" }));
     unmount();
-    pending.resolve({ ok: true, form_errors: [], redirect: SELF_FORMS });
+    pending.resolve({ ok: true, form_errors: [], redirect: SELF_FORMS, message: "" });
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(onDone).not.toHaveBeenCalled();
     expect(errorSpy).not.toHaveBeenCalled();
@@ -286,7 +294,7 @@ describe("ReviewPanel inside the hire form", () => {
   });
 
   it("Enter in the note box sends back only, and stops the form submit", async () => {
-    sendBackMock.mockResolvedValue({ ok: true, form_errors: [], redirect: SELF_FORMS });
+    sendBackMock.mockResolvedValue({ ok: true, form_errors: [], redirect: SELF_FORMS, message: "" });
     const { container, onDone, onWrapperSubmit } = renderPanel();
     fireEvent.change(noteBox(container), { target: { value: "Нэрээ засна уу" } });
     const notPrevented = fireEvent.keyDown(noteBox(container), { key: "Enter" });
@@ -298,7 +306,7 @@ describe("ReviewPanel inside the hire form", () => {
   });
 
   it("Enter in the reason box rejects only, and stops the form submit", async () => {
-    rejectMock.mockResolvedValue({ ok: true, form_errors: [], redirect: SELF_FORMS });
+    rejectMock.mockResolvedValue({ ok: true, form_errors: [], redirect: SELF_FORMS, message: "" });
     const { container, onDone, onWrapperSubmit } = renderPanel();
     fireEvent.change(reasonBox(container), { target: { value: "Давхар" } });
     const notPrevented = fireEvent.keyDown(reasonBox(container), { key: "Enter" });

@@ -136,8 +136,8 @@ describe("SystemLogPage", () => {
     renderPage("/logs/system/");
 
     expect(await screen.findByText("Нэвтэрсэн")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Системийн бүртгэл" })).toBeTruthy();
-    expect(screen.queryByRole("link", { name: "Ажилтны бүртгэл" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Системийн аудит" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Ажилтны аудит" })).toBeNull();
     expect(document.getElementById("log-excel")).toBeNull();
   });
 

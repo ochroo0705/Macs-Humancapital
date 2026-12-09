@@ -1,9 +1,7 @@
-from collections.abc import Callable
 from typing import Any
 
 import pytest
 from accounts.models import User
-from django.test import Client
 from django.utils import timezone
 from employees.services import macs_writes
 from macs.models import Branch, NazgRow, Position
@@ -88,42 +86,10 @@ def test_person_in_a_position_without_budget_has_no_line(
     assert _lines(hr_user, Filters()) == {("Main", "Инженер"): (2, 0)}
 
 
-def test_employee_role_refused(client: Client, login_as: Callable[..., User]) -> None:
-    login_as(client, "Employee", "emp")
-    assert client.get("/reports/engineers/").status_code == 403
-
-
-def test_accountant_may_open(client: Client, login_as: Callable[..., User]) -> None:
-    login_as(client, "Accountant", "acc")
-    assert client.get("/reports/engineers/").status_code == 200
-
-
-def test_page_shows_title(client: Client, login_as: Callable[..., User]) -> None:
-    login_as(client, "HR", "hr")
-    response = client.get("/reports/engineers/")
-    assert response.status_code == 200
-    assert "Инженер, техникийн ажилтны судалгаа" in response.content.decode()
-
-
 def _engineers_card(page: str) -> str:
     """The catalogue card of the engineers report: the text from its marker up to the next card."""
     cards = page.split("data-report-card")[1:]
     return next(c for c in cards if 'href="/reports/engineers/"' in c)
-
-
-def test_catalogue_marks_empty_budget(client: Client, login_as: Callable[..., User]) -> None:
-    login_as(client, "HR", "hr")
-    card = _engineers_card(client.get("/reports/").content.decode())
-    assert "бүртгэл алга" in card
-
-
-def test_catalogue_card_loses_the_marker_once_a_budget_row_exists(
-    client: Client, login_as: Callable[..., User]
-) -> None:
-    _budget(macs_writes.save_position("Инженер"), "Main", 1, Branch.objects.create(name="Төв"))
-    login_as(client, "HR", "hr")
-    card = _engineers_card(client.get("/reports/").content.decode())
-    assert "бүртгэл алга" not in card
 
 
 def test_note_says_the_people_counted_are_within_the_users_rights() -> None:

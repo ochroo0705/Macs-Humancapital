@@ -49,6 +49,7 @@ function head(overrides: Partial<EmployeeHeadOut> = {}): EmployeeHeadOut {
       manage: false,
       manage_salary: false,
       record_leave: false,
+      view_staff_list: true,
       view_personal: true,
       view_salary: true,
     },
@@ -101,8 +102,6 @@ function factValue(label: string): HTMLElement {
 }
 
 beforeEach(() => {
-  // No Django origin unless a test sets one, so paths are left as sent.
-  vi.stubEnv("VITE_LEGACY_ORIGIN", "");
   fetchMock.mockReset();
   fetchMock.mockImplementation(async (input: unknown) => {
     const request = input as Request;
@@ -131,12 +130,9 @@ describe("Rail", () => {
     expect(container.querySelector("#rail-who img")?.getAttribute("src")).toBe("/media/photos/1.jpg");
   });
 
-  it("prefixes a photo path with the Django origin when one is set", () => {
-    vi.stubEnv("VITE_LEGACY_ORIGIN", "http://127.0.0.1:8000");
-    const { container } = renderRail(head({ photo_url: "/media/photos/1.jpg" }));
-    expect(container.querySelector("#rail-who img")?.getAttribute("src")).toBe(
-      "http://127.0.0.1:8000/media/photos/1.jpg",
-    );
+  it("keeps an API photo path as it comes", () => {
+    const { container } = renderRail(head({ photo_url: "/api/v1/employees/1/photo" }));
+    expect(container.querySelector("#rail-who img")?.getAttribute("src")).toBe("/api/v1/employees/1/photo");
   });
 
   it("leaves a photo path unprefixed when the origin is empty", () => {
@@ -176,6 +172,13 @@ describe("Rail", () => {
     renderRail(head());
     const link = screen.getByText("← Ажилтнууд").closest("a");
     expect(link?.getAttribute("href")).toBe("/employees/");
+  });
+
+  it("sends the back link to My page when the viewer cannot open the staff list", () => {
+    renderRail(head({ can: { ...head().can, view_staff_list: false } }));
+    const link = screen.getByText("← Миний хуудас").closest("a");
+    expect(link?.getAttribute("href")).toBe("/me/");
+    expect(screen.queryByText("← Ажилтнууд")).toBeNull();
   });
 
   it("hides the salary link without the salary right", () => {

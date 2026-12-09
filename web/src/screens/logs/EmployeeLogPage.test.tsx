@@ -169,8 +169,8 @@ describe("EmployeeLogPage", () => {
     renderPage("/logs/");
 
     expect(await screen.findByText("Бат Болд")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Ажилтны бүртгэл" })).toBeTruthy();
-    expect(screen.queryByRole("link", { name: "Системийн бүртгэл" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Ажилтны аудит" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Системийн аудит" })).toBeNull();
     expect(document.getElementById("log-excel")).toBeNull();
   });
 

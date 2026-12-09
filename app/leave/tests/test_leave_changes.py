@@ -4,7 +4,6 @@ from datetime import date
 
 import pytest
 from accounts.models import User
-from django.template.loader import render_to_string
 from employees.models import ActivityEntry, ActivityKind, Employee
 from macs.models import Entitlement, LeaveAssign, LeaveTypeRow
 
@@ -87,21 +86,15 @@ def test_balance_adjustment_logs_the_entered_days(employee: Employee, annual: Le
     assert entry.changes == [{"field": "Засварласан хоног", "old": "", "new": "-2"}]
 
 
-def _header(entry: ActivityEntry) -> str:
-    return render_to_string("employees/_activity_latest.html", {"latest_activity": entry, "today": TODAY})
-
-
 def test_header_shows_the_message_for_leave_writes(
     employee: Employee, annual: LeaveTypeRow, actor: User, grants_on: None
 ) -> None:
     leave = records.record(_draft(employee, annual, date(2026, 11, 2), date(2026, 11, 6)), actor, TODAY)
     recorded = _latest(employee)
     assert recorded.header_change is None
-    assert recorded.message[:50] in _header(recorded)
     records.cancel(leave, writes.snapshot(leave), "Шалтгаан", actor, TODAY)
     cancelled = _latest(employee)
     assert cancelled.header_change is None
-    assert cancelled.message[:50] in _header(cancelled)
 
 
 def test_header_shows_the_message_for_a_balance_adjustment(
@@ -113,4 +106,3 @@ def test_header_shows_the_message_for_a_balance_adjustment(
     ledger.adjust(employee, date(2025, 3, 1), date(2026, 2, 28), -2, "Өмнө авсан", actor)
     entry = _latest(employee)
     assert entry.header_change is None
-    assert entry.message[:50] in _header(entry)

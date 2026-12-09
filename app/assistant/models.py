@@ -135,6 +135,7 @@ class AssistantSettings(models.Model):
     .env values apply (see `assistant.config`). The key is written there and never shown again."""
 
     provider = models.CharField("Үйлчилгээ үзүүлэгч", max_length=20, choices=PROVIDER_CHOICES, blank=True)
+    proxy_url = models.CharField("Төв үйлчилгээний хаяг", max_length=200, blank=True)
     api_key = models.CharField("API түлхүүр", max_length=300, blank=True)
     model = models.CharField("Загвар", max_length=60, blank=True)
     timeout = models.PositiveSmallIntegerField(
@@ -174,6 +175,7 @@ class WorkspaceTab(models.Model):
         ordering = ["created_at"]
         verbose_name = "Ажлын хуудасны таб"
         verbose_name_plural = "Ажлын хуудасны табууд"
+        permissions = [("use_assistant", "Туслах ашиглах")]
 
     def __str__(self) -> str:
         return self.title

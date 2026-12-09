@@ -1,6 +1,6 @@
 """The request-free read services of the workspace and the saved tables: the data half of the workspace page, the chat
-pane and the saved list. The Django views in ws_views.py and saved_views.py call these and add the HTML, the links and
-the messages; the React pages call the JSON endpoints that wrap them.
+pane and the saved list. The React pages call the JSON endpoints in app/api/assistant_workspace.py, which wrap these
+and add the answer.
 
 Nothing here touches a request, a session or a template. Owners and visibility are checked here, so a caller cannot
 forget them: a tab that is not the viewer's raises `WorkspaceTab.DoesNotExist`, and a saved table outside

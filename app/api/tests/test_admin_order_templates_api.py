@@ -19,14 +19,12 @@ from django.core.files.uploadedfile import InMemoryUploadedFile, SimpleUploadedF
 from django.test import Client
 from docx import Document
 from employees.models import CompanySettings, Employee, Event, HrOrder, OrderTemplate, OrderType
-from employees.order_template_editor_views import (
+from employees.services import history, macs_writes, order_docs
+from employees.services.order_template_admin import (
     BAD_EMPLOYEE_MESSAGE,
     BAD_LETTERHEAD_MESSAGE,
     BAD_REQUEST_MESSAGE,
     BAD_UPDATED_AT_MESSAGE,
-)
-from employees.services import history, macs_writes, order_docs
-from employees.services.order_template_admin import (
     MAX_TEMPLATE_BYTES,
     NOT_DOCX_MESSAGE,
     NOT_EDITABLE_MESSAGE,

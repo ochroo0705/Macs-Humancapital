@@ -1,4 +1,3 @@
-from collections.abc import Callable
 from datetime import date
 from decimal import Decimal
 from typing import Any
@@ -6,7 +5,6 @@ from typing import Any
 import pytest
 from accounts.models import User
 from django.contrib.auth.models import Group
-from django.test import Client
 from django.utils import timezone
 from employees.models import Employee
 from employees.services import macs_writes
@@ -122,25 +120,6 @@ def test_other_year_rows_are_left_out(hr_user: User, hired: Employee) -> None:
     assert REPORT.rows(hr_user, Q1) == []
 
 
-def test_accountant_and_employee_role_refused(client: Client, login_as: Callable[..., User]) -> None:
-    login_as(client, "Accountant", "acc")
-    assert client.get("/reports/performance/").status_code == 403
-    login_as(client, "Employee", "emp")
-    assert client.get("/reports/performance/").status_code == 403
-
-
-def test_hr_may_open_and_title_shows(client: Client, login_as: Callable[..., User]) -> None:
-    login_as(client, "HR", "hr")
-    response = client.get("/reports/performance/")
-    assert response.status_code == 200
-    assert "Нэмэгдэх гүйцэтгэлийн үнэлгээний тайлан" in response.content.decode()
-
-
-def test_bad_year_and_quarter_values_do_not_crash(client: Client, login_as: Callable[..., User]) -> None:
-    login_as(client, "HR", "hr")
-    assert client.get("/reports/performance/?year=--5&quarter=9").status_code == 200
-
-
 def test_query_count_does_not_grow_with_rows(
     hr_user: User, actor: User, job_values: dict[str, Any], hired: Employee
 ) -> None:
@@ -179,58 +158,6 @@ PAGE = "/reports/performance/"
 def _query(**extra: Any) -> dict[str, Any]:
     """The address parameters of the page for the test year and quarter, plus the given ones."""
     return {"year": YEAR, "quarter": 1, **extra}
-
-
-def test_page_sorts_by_a_month_column(
-    client: Client, login_as: Callable[..., User], actor: User, job_values: dict[str, Any], hired: Employee
-) -> None:
-    login_as(client, "HR", "hr-sort")
-    high = legacy(actor, job_values)
-    stat = _stat()
-    _budget(hired, stat.pk, budget1=Decimal("10"), exec1=Decimal("3"))  # 30 %
-    _budget(high, stat.pk, budget1=Decimal("10"), exec1=Decimal("9"))  # 90 %
-    for sort, expected in (
-        ("p_first", [Decimal("30.0"), Decimal("90.0")]),
-        ("-p_first", [Decimal("90.0"), Decimal("30.0")]),
-    ):
-        response = client.get(PAGE, _query(sort=sort))
-        assert response.status_code == 200
-        table = response.context["table"]
-        idx = [c.key for c in table.columns].index("p_first")
-        assert [row[idx].value for row in table.groups[0][1]] == expected
-
-
-def test_page_picks_one_month_column_with_cols(client: Client, login_as: Callable[..., User], hired: Employee) -> None:
-    login_as(client, "HR", "hr-cols")
-    _budget(hired, _stat().pk, budget2=Decimal("10"), exec2=Decimal("5"))
-    response = client.get(PAGE, _query(cols="p_second"))
-    assert [c.key for c in response.context["table"].columns] == ["p_second"]
-    assert response.context["table"].groups[0][1][0][0].value == Decimal("50.0")
-
-
-def test_page_employee_filter_shows_only_that_person(
-    client: Client, login_as: Callable[..., User], actor: User, job_values: dict[str, Any], hired: Employee
-) -> None:
-    login_as(client, "HR", "hr-emp")
-    other = legacy(actor, job_values)
-    stat = _stat()
-    _budget(hired, stat.pk, budget1=Decimal("10"), exec1=Decimal("9"))
-    _budget(other, stat.pk, budget1=Decimal("10"), exec1=Decimal("5"))
-    response = client.get(PAGE, _query(employee=other.pk))
-    assert response.context["table"].count == 1
-    assert response.context["table"].groups[0][1][0][0].value == other.code  # the code column of that person
-
-
-def test_page_employee_id_that_does_not_exist_is_dropped(
-    client: Client, login_as: Callable[..., User], hired: Employee
-) -> None:
-    """An id the user may not see (no such employee here) is reset by the page, not shown as a leak: the page
-    answers 200 with the unfiltered lines, and no employee filter is kept."""
-    login_as(client, "HR", "hr-noemp")
-    _budget(hired, _stat().pk, budget1=Decimal("10"), exec1=Decimal("9"))
-    response = client.get(PAGE, _query(employee=999999))
-    assert response.status_code == 200
-    assert response.context["filters"].employee is None
 
 
 # ---- D5: the summary per person ------------------------------------------------------------------------------
@@ -318,14 +245,6 @@ def test_average_and_weights_sum_over_indicators(hr_user: User, hired: Employee)
     assert found.kpi == Decimal(-2)
 
 
-def test_grade_column_hidden_without_salary_right(client: Client, login_as: Callable[..., User]) -> None:
-    login_as(client, "HR", "hr-grade")
-    response = client.get(SUMMARY_URL, _query())
-    assert response.status_code == 200
-    assert "Зэргийн хувь" not in response.content.decode()
-    assert "grade" not in [c.key for c in response.context["table"].columns]
-
-
 def _admin() -> User:
     user = User.objects.create_user("admin-perf", password="x-long-pass-123")  # noqa: S106
     user.groups.add(Group.objects.get(name="Admin"))
@@ -343,13 +262,6 @@ def test_left_people_are_not_listed(hr_user: User, left_employee: Employee, hire
     pks = {s.person.row.employee.pk for s in SUMMARY.rows(hr_user, Q1)}
     assert hired.pk in pks
     assert left_employee.pk not in pks
-
-
-def test_accountant_and_employee_role_refused_summary(client: Client, login_as: Callable[..., User]) -> None:
-    login_as(client, "Accountant", "acc-sum")
-    assert client.get(SUMMARY_URL).status_code == 403
-    login_as(client, "Employee", "emp-sum")
-    assert client.get(SUMMARY_URL).status_code == 403
 
 
 def test_summary_query_count_does_not_grow_with_rows(

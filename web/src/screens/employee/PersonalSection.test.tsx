@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useEmployeePersonal } from "../../api/employee";
 import type { components } from "../../api/schema";
-import { openLegacyEmployee } from "../../lib/AppLink";
 import { QuickAddProvider } from "../lists/QuickAddHost";
 import { PersonalSection } from "./PersonalSection";
 
@@ -40,11 +39,6 @@ function wrap(ui: ReactNode) {
 function renderPersonal(ui: ReactNode) {
   return render(wrap(ui));
 }
-
-vi.mock("../../lib/AppLink", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../lib/AppLink")>();
-  return { ...actual, openLegacyEmployee: vi.fn() };
-});
 
 vi.mock("../../api/employee", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../api/employee")>();
@@ -292,7 +286,6 @@ function mockPersonal(data: PersonalOut | undefined, error = false) {
 
 beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  vi.mocked(openLegacyEmployee).mockClear();
   // jsdom has no layout: the group scroll is only checked for its call.
   Element.prototype.scrollIntoView = vi.fn();
   // Reset the hash so each test starts on the same address.
@@ -377,7 +370,6 @@ describe("PersonalSection", () => {
     const nullCell = document.querySelector("#sec-identity dd span.text-slate-300");
     expect(nullCell?.textContent).toBe("—");
     fireEvent.click(document.querySelector("#list-family tbody tr") as HTMLElement);
-    expect(openLegacyEmployee).not.toHaveBeenCalled();
   });
 
   it("a manager gets soft boxes, and the add button opens the add pop-up (not the Django page)", () => {
@@ -392,7 +384,6 @@ describe("PersonalSection", () => {
     expect(gender.options[1].textContent).toBe("Эмэгтэй");
     fireEvent.click(screen.getAllByText("+ нэмэх")[0]);
     // A pop-up list opens its own RowModal (RowModal.test.tsx covers it); the Django page is not opened.
-    expect(openLegacyEmployee).not.toHaveBeenCalled();
   });
 
   it("a select with a quick-add list or 8+ options is a combo text box with its current text", () => {

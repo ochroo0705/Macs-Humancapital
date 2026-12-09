@@ -223,13 +223,13 @@ describe("DatePicker: className, invalid and placeholder (Soft's soft box)", () 
     render(<Plain />);
     const box = screen.getByLabelText("Огноо") as HTMLInputElement;
     expect(box.className).toContain("rounded-lg border border-slate-300");
-    expect(box.placeholder).toBe("ЖЖЖЖ-СС-ӨӨ");
+    expect(box.placeholder).toBe("YYYY-MM-DD");
     expect(box.getAttribute("aria-invalid")).toBeNull();
   });
 
   it("by default the month box keeps the month placeholder", () => {
     render(<Plain mode="month" />);
-    expect((screen.getByLabelText("Огноо") as HTMLInputElement).placeholder).toBe("ЖЖЖЖ-СС");
+    expect((screen.getByLabelText("Огноо") as HTMLInputElement).placeholder).toBe("YYYY-MM");
   });
 
   it("className replaces the FIELD classes on the box", () => {

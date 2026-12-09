@@ -63,9 +63,7 @@ def test_signing_a_legacy_change_order_writes_its_command_row(actor: User, hired
     event = Event.objects.get(pk=order.event_id)
     assert event.applied_at is not None
     history_ids = [row.history_id for row in event.prod_rows.all() if row.history_id]
-    assert history_ids and all(
-        EmployeeHistory.objects.get(pk=h).command_id_value == command.pk for h in history_ids
-    )
+    assert history_ids and all(EmployeeHistory.objects.get(pk=h).command_id_value == command.pk for h in history_ids)
     hired.refresh_from_db()
     assert hired.command_id_value == command.pk
 

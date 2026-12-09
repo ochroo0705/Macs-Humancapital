@@ -1,0 +1,10 @@
+# Layering allow-list (rule v1), P2 of the Django UI retirement.
+#
+# Each line is one banned import that exists today: file | module | tag.
+# Rule v1: the API, services, MCP and SQL-governance code must not import Django
+# view modules, the Django admin, django.template helpers, unfold or
+# django.contrib.messages. Django forms (django.forms and <app>.forms) are allowed.
+# Tag P2: to be removed by the P2 decoupling tasks (moved to a plain module).
+# Tag P3: Django messages flash tied to a redirect into the Django UI (api/hire.py); removed in P3 when the redirect goes.
+# Lines may only be REMOVED from this file as violations are fixed, never added.
+# A line whose violation no longer exists fails app/tests_guard/test_layering.py.

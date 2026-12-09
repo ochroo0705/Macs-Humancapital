@@ -25,7 +25,7 @@ export function AppShell() {
           <TopBar />
           <PageScrollbar />
           <div id="page">
-            <main className={`mx-auto ${width ?? DEFAULT_MAIN_WIDTH} py-6`}>
+            <main className={`mx-auto ${width ?? DEFAULT_MAIN_WIDTH} py-6 max-sm:pb-24`}>
               <QuickAddProvider>
                 <Outlet />
               </QuickAddProvider>

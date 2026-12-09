@@ -1,8 +1,8 @@
 // The harness is imported first: it stubs fetch before ../../../api/client (and so the reports api) load.
 import "../../../api/testSupport";
-import { cleanup, render, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, Route, Routes } from "react-router";
 import type { components } from "../../../api/schema";
 import { THEMES, type ChartOption } from "./chartTheme";
 import { ChartFigure, ChartLayout, resetChartLibraryForTests } from "./ChartLayout";
@@ -193,6 +193,57 @@ describe("ChartFigure", () => {
       expect(option.animation).toBe(false);
     } finally {
       delete (window as { matchMedia?: unknown }).matchMedia;
+    }
+  });
+});
+
+// A click on a bar: the link of a React page opens in-app (the router), a link that is not a React page is logged and the
+// page stays. Neither is a full page load.
+describe("chart bar clicks", () => {
+  function barClick(href: string) {
+    mocks.instance.on.mockClear();
+    render(
+      <MemoryRouter initialEntries={["/reports/staff/"]}>
+        <Routes>
+          <Route path="/reports/staff/" element={<ChartLayout chart={chart({ hrefs: [href, ""] })} />} />
+          <Route path="/employees/:pk/" element={<p>Ажилтны хуудас</p>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    return waitFor(() => expect(mocks.instance.on).toHaveBeenCalled()).then(() => {
+      const handler = mocks.instance.on.mock.calls.find((call) => call[0] === "click")?.[1] as (p: object) => void;
+      act(() => handler({ dataIndex: 0 }));
+    });
+  }
+
+  it("a React page link opens in-app, with no full page load", async () => {
+    const assign = vi.fn();
+    const original = window.location;
+    Object.defineProperty(window, "location", { value: { href: "", assign }, writable: true, configurable: true });
+    try {
+      await barClick("/employees/7/");
+      expect(await screen.findByText("Ажилтны хуудас")).toBeTruthy();
+      expect(assign).not.toHaveBeenCalled();
+      expect(window.location.href).toBe("");
+    } finally {
+      Object.defineProperty(window, "location", { value: original, writable: true, configurable: true });
+    }
+  });
+
+  it("any link goes through the router, with no full page load", async () => {
+    const assign = vi.fn();
+    const original = window.location;
+    Object.defineProperty(window, "location", { value: { href: "", assign }, writable: true, configurable: true });
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await barClick("/hire/7/");
+      expect(error).not.toHaveBeenCalled();
+      expect(assign).not.toHaveBeenCalled();
+      expect(window.location.href).toBe("");
+      expect(screen.queryByText("Ажилтны хуудас")).toBeNull();
+    } finally {
+      error.mockRestore();
+      Object.defineProperty(window, "location", { value: original, writable: true, configurable: true });
     }
   });
 });

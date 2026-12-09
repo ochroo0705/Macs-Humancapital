@@ -10,7 +10,6 @@ from django.core.files.uploadedfile import UploadedFile
 from django.db.models import F, Func, Model, Q, Value
 from django.db.models.functions import Upper
 from django.forms.models import fields_for_model, model_to_dict
-from django.urls import reverse
 from django.utils import timezone
 from lists.models import DEATH, MeaningfulEntry
 from lists.quick import mark_addable
@@ -31,6 +30,7 @@ from macs.models import (
     ForeignLanguage,
     LanguageLevel,
     MaterialHelpType,
+    NazgRow,
     PresentType,
     ProfessionType,
     QualificationType,
@@ -54,6 +54,7 @@ from employees.models import (
 )
 from employees.money import MoneyField
 from employees.scope import manager_error
+from employees.services import slots
 from employees.services.events import ALLOWED_FIELDS, REASON_CHOICES, SALARY_TYPES
 from employees.services.history import job_on
 from employees.services.orders import ISSUED_BY_MAX as ORDER_ISSUED_BY_MAX
@@ -61,6 +62,9 @@ from employees.services.orders import NUMBER_MAX as ORDER_NUMBER_MAX
 from employees.services.orders import NUMBER_REQUIRED
 from employees.services.orders import SUMMARY_MAX as ORDER_SUMMARY_MAX
 from employees.services.personal_writes import COMPLAINT_KINDS, COMPLAINT_TYPES, PAY_TYPES, TR_TYPES
+from employees.services.slot_page import MAX_YEAR, MIN_YEAR
+from employees.services.slot_page import exists_message as _exists_message
+from employees.slot_kind import MAIN, TEMPORARY
 from employees.validators import normalize_register_no, validate_register_no
 
 ORDER_FILE_MAGIC = (b"%PDF-", bytes([0xFF, 0xD8, 0xFF]), bytes([0x89]) + b"PNG" + bytes([13, 10, 26, 10]))
@@ -1509,7 +1513,6 @@ class HireAddressForm(AddressRowForm):
         # Changing the city re-fetches only the district select (employees:district_options), so it follows the city.
         self.fields["city"].widget.attrs.update(
             {
-                "hx-get": reverse("employees:district_options"),
                 "hx-trigger": "change",
                 "hx-target": "#addr-district-wrap",
                 "hx-swap": "outerHTML",
@@ -1591,3 +1594,28 @@ FORMS: dict[str, type[PersonalRowForm]] = {
     "address": AddressRowForm,
     "contact": ContactRowForm,
 }
+
+
+KIND_CHOICES = [(MAIN, slots.KIND_LABELS[MAIN]), (TEMPORARY, slots.KIND_LABELS[TEMPORARY])]
+
+
+class SlotForm(StyledForm):
+    position = forms.ModelChoiceField(Position.objects.order_by("name"), label="Албан тушаал")
+    branch = forms.ModelChoiceField(Branch.objects.order_by("name"), label="Салбар")
+    kind = forms.ChoiceField(choices=KIND_CHOICES, label="Төрөл")
+    year = forms.IntegerField(label="Он", min_value=MIN_YEAR, max_value=MAX_YEAR)
+    qty = forms.IntegerField(label="Орон тоо", min_value=0, max_value=100000)
+
+    def __init__(self, *args: Any, row: NazgRow | None = None, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.row = row
+
+    def clean(self) -> dict[str, Any]:
+        data = super().clean() or {}
+        if self.errors:
+            return data
+        key = {k: data[k] for k in ("position", "branch", "kind", "year")}
+        holder = NazgRow.objects.filter(**key).first()
+        if holder is not None and (self.row is None or holder.pk != self.row.pk):
+            self.add_error(None, _exists_message(holder))
+        return data

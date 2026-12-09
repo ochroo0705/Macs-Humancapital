@@ -7,9 +7,9 @@ from accounts.models import User
 from django.utils import timezone
 from macs.models import FiredReason
 
-from employees.tests.helpers import next_order_number
 from employees.models import Employee, HrOrder
 from employees.services import events, macs_writes, order_docs
+from employees.tests.helpers import next_order_number
 
 from .conftest import named
 from .helpers import sign_event

@@ -12,7 +12,7 @@ import json
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 
 from accounts.models import User
@@ -28,7 +28,7 @@ from assistant import sqlanswer
 from assistant.knownvalues import asker_line, known_values
 from assistant.likeprobe import missing_like
 from assistant.models import HelpQuestion, Outcome, WorkspaceMessage, WorkspaceTab, WorkspaceVersion
-from assistant.providers import Provider
+from assistant.providers import LimitReachedError, Provider
 from assistant.sqlanswer import (
     MAX_ATTEMPTS,
     NO_VIEWS_REASON,
@@ -211,6 +211,10 @@ OFF_LINE = "Өгөгдлөөс хариулт авах боломж одоо у�
 UNAVAILABLE_LINE = "Өгөгдөлд одоо хандах боломжгүй байна."
 NO_VIEWS_LINE = "Таны харах өгөгдлийн хүснэгт алга байна."
 ERROR_LINE = "Алдаа гарлаа. Дахин оролдоно уу."
+# The central AI proxy's usage limit. The reason carries the reset time ("limit_reached:<ISO time>") so _stored_line can
+# tell the viewer when to come back; the stored line is answer_card's limit line, the same one the assistant card shows.
+LIMIT_REASON_PREFIX = "limit_reached:"
+LIMIT_LINE_START = "Хиймэл оюуны хязгаар дүүрсэн байна."
 
 
 @dataclass(frozen=True)
@@ -263,7 +267,7 @@ def failed_turns_removed(messages: list[tuple[str, str]]) -> list[tuple[str, str
     fail |= {CHANGED_LINE, ERROR_LINE}
     kept: list[tuple[str, str]] = []
     for role, text in messages:
-        if role == "assistant" and text in fail:
+        if role == "assistant" and (text in fail or text.startswith(LIMIT_LINE_START)):
             if kept and kept[-1][0] == "user":
                 kept.pop()
             continue
@@ -305,6 +309,13 @@ def _stored_line(status: str, reason: str) -> str:
     """The Mongolian assistant line stored for an outcome. The English reason is never stored."""
     if status == "ok":
         return REFINED_TEXT
+    if reason.startswith(LIMIT_REASON_PREFIX):
+        from assistant.answer_card import _limit_line  # lazy: answer_card imports the services layer
+
+        try:
+            return _limit_line(datetime.fromisoformat(reason[len(LIMIT_REASON_PREFIX) :]))
+        except ValueError:
+            return PROVIDER_LINE
     lines = {
         PROVIDER_REASON: PROVIDER_LINE,
         NOT_ANSWERABLE_REASON: NOT_ANSWERABLE_LINE,
@@ -414,6 +425,9 @@ def _attempts(
     for _attempt in range(MAX_ATTEMPTS):
         try:
             reply = ask(refusal)
+        except LimitReachedError as error:  # before Exception: the viewer is told when the limit resets
+            logger.warning("refine_tab: the AI proxy limit is reached")
+            return "refused", f"{LIMIT_REASON_PREFIX}{error.reset_at.isoformat()}", "", "", "", ""
         except Exception as error:
             # Only the exception type is logged: its message can carry keys or payloads. Never shown to the viewer.
             logger.warning("refine_tab: provider call failed (%s)", type(error).__name__)

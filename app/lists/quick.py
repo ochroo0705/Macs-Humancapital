@@ -2,8 +2,8 @@
 
 from typing import Any
 
+from config import paths
 from django import forms
-from django.urls import reverse
 
 from lists.registry import QUICK, QUICK_BY_MODEL
 
@@ -17,7 +17,7 @@ def mark_addable(fields: Any) -> None:
         if slug is None:
             continue
         attrs = field.widget.attrs
-        attrs["data-add-url"] = reverse("lists:quick_add", args=[slug])
+        attrs["data-add-url"] = paths.list_quick_api(slug)
         attrs["data-add-slug"] = slug
         if QUICK[slug].modal:
             attrs["data-add-modal"] = "1"

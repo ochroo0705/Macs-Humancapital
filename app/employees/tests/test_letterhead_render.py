@@ -19,7 +19,7 @@ from fpdf import FPDF
 from fpdf.errors import FPDFException
 from PIL import Image
 
-from employees.models import CompanySettings, Employee, HrOrder, OrderState, OrderTemplate, OrderType
+from employees.models import CompanySettings, Employee, OrderTemplate, OrderType
 from employees.services import order_docs
 from employees.services.order_docs import SignatureStamp
 from employees.tests.test_views import login_as
@@ -291,36 +291,6 @@ def test_batch_reads_the_logo_file_once(
     assert len(printed) == 50 and data.startswith(b"%PDF-")
     assert len(reads) == 1
     assert len(images(drawn)) == 50
-
-
-def test_issued_order_with_stored_file_is_not_rerendered(hr_with_salary: Client, hired: Employee) -> None:
-    """A signed order serves the file stored at signing (HrOrder.file), byte for byte, after the letterhead is on."""
-    order = hire_order(hired)
-    stored = b"%PDF-1.4 the signed scan, stored at signing"
-    HrOrder.objects.filter(pk=order.pk).update(state=OrderState.SIGNED)
-    order.refresh_from_db()
-    order.file.save("signed.pdf", ContentFile(stored), save=True)
-    store_logo(png())
-    set_company(letterhead_every_page=True)
-    response = hr_with_salary.get(f"/employees/{hired.pk}/order/{order.pk}/file/")
-    assert response.status_code == 200
-    assert b"".join(response.streaming_content) == stored  # type: ignore[attr-defined]
-
-
-@pytest.mark.xfail(
-    strict=True,
-    reason="Known gap: the order PDF download re-renders signed orders from the current template and letterhead",
-)
-def test_issued_order_pdf_download_is_not_rerendered(hr_with_salary: Client, hired: Employee) -> None:
-    order = hire_order(hired)
-    stored = b"%PDF-1.4 the signed scan, stored at signing"
-    HrOrder.objects.filter(pk=order.pk).update(state=OrderState.SIGNED)
-    order.refresh_from_db()
-    order.file.save("signed.pdf", ContentFile(stored), save=True)
-    store_logo(png())
-    set_company()
-    response = hr_with_salary.get(f"/employees/{hired.pk}/order/{order.pk}/document/pdf/")
-    assert b"".join(response.streaming_content) == stored  # type: ignore[attr-defined]
 
 
 LONG_LINES = "\n".join(f"Урт бланкны мөр {index} " + "ж" * 110 for index in range(60))

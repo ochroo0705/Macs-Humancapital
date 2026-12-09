@@ -1,3 +1,0 @@
-{% load hr %}{% for label, value, money, href in item.extras_linked %}
-    <p class="{{ extras_class }}"><span class="text-slate-500">{{ label }}:</span> {% if money %}{{ value|mnt }}{% elif value.isoformat %}{{ value|date:"Y-m-d" }}{% else %}{% if href %}<a href="{{ href }}" class="relative z-10 text-violet-700 hover:underline">{{ value|default_if_none:"" }}</a>{% else %}{{ value|default_if_none:"" }}{% endif %}{% endif %}</p>
-    {% endfor %}

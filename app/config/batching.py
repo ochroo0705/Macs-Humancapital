@@ -1,7 +1,7 @@
 """Long lists that load in batches as the user scrolls (UI_RULES §picture cards: infinite scroll).
 
-A view slices its rows with `window`; the page's `_more_batch.html` pill asks for the next slice (`?offset=`) when it
-scrolls into view. The offset is read only from htmx requests, so a pasted link always opens the first batch.
+A view slices its rows with `window` (or `paged`); the React list asks for the next slice with `?offset=`. A junk or
+negative offset starts at the first batch.
 """
 
 from collections.abc import Callable
@@ -38,8 +38,7 @@ def batch_at[T](items: list[T], offset: int, size: int | None = None) -> Batch[T
 def window[T](request: HttpRequest, items: list[T], size: int | None = None) -> Batch[T]:
     size = size or LIST_BATCH  # read at call time so tests can shrink the batch
     raw = request.GET.get("offset", "")
-    htmx = request.headers.get("HX-Request") and not request.headers.get("HX-History-Restore-Request")
-    offset = int(raw) if htmx and raw.isdecimal() and len(raw) <= 18 else 0  # isdigit() accepts «²», int() does not
+    offset = int(raw) if raw.isdecimal() and len(raw) <= 18 else 0  # isdigit() accepts «²», int() does not
     batch = batch_at(items, offset, size)
     next_query = ""
     if batch.next_query:
@@ -56,8 +55,7 @@ def paged[T](
     more rows follow it, so the full list is never built (a register of thousands of rows)."""
     size = size or LIST_BATCH
     raw = request.GET.get("offset", "")
-    htmx = request.headers.get("HX-Request") and not request.headers.get("HX-History-Restore-Request")
-    offset = int(raw) if htmx and raw.isdecimal() and len(raw) <= 18 else 0  # isdigit() accepts «²», int() does not
+    offset = int(raw) if raw.isdecimal() and len(raw) <= 18 else 0  # isdigit() accepts «²», int() does not
     shown, more = fetch(offset, size)
     next_query = ""
     if more:

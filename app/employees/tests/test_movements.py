@@ -7,10 +7,10 @@ import pytest
 from accounts.models import User
 from macs.models import FiredReason
 
-from employees.tests.helpers import next_order_number
 from employees.models import Employee, Event, HrOrder, OrderState, ensure_ext
 from employees.services import history, macs_writes
 from employees.services.movements import changes
+from employees.tests.helpers import next_order_number
 
 from .conftest import hire_values, named
 from .helpers import record_signed

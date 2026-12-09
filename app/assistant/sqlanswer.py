@@ -25,7 +25,7 @@ from sqlcore.tools import describe_text
 
 from assistant.knownvalues import asker_line, known_values
 from assistant.likeprobe import missing_like
-from assistant.providers import Provider
+from assistant.providers import LimitReachedError, Provider
 from assistant.sqlask import ask_sql_reply
 from assistant.verified import examples_for
 
@@ -91,7 +91,8 @@ def _answered(outcome: Answered, catalogue: Catalogue, labels: dict[str, str]) -
 
 def sql_answer(user: User, text: str, day: date, provider: Provider, host: Host | None = None) -> SqlAnswer:
     """Answer one question with a governed query, or say why it cannot be answered. Never raises for a provider or
-    checker failure; the reason is for the log and for the card."""
+    checker failure; the reason is for the log and for the card. The one exception is a LimitReachedError (the central
+    proxy's limit): it is raised on, so services.answer can show the asker when the limit resets."""
     if not _setting_enabled():
         return _empty("off", OFF_REASON)
     if not _database_ready():
@@ -109,6 +110,8 @@ def sql_answer(user: User, text: str, day: date, provider: Provider, host: Host 
     for _attempt in range(MAX_ATTEMPTS):
         try:
             reply = ask_sql_reply(provider, catalogue_text, text, day, refusal=refusal, examples=examples)
+        except LimitReachedError:
+            raise  # the proxy's limit is not a refusal: services.answer shows the reset time
         except Exception as error:
             return _empty("refused", f"{PROVIDER_REASON} ({type(error).__name__})")
         sql = reply.sql

@@ -15,6 +15,8 @@
   @keyframes hr-fade { from { opacity: 0; } }
   @keyframes hr-pop { from { opacity: 0; transform: translateY(8px) scale(.98); } }
   @keyframes pal-in { from { opacity: 0; transform: scale(.97); } }
+  /* The phone menu sheet (shell/MobileNavDrawer.tsx) slides in from the left. */
+  @keyframes drawer-in { from { transform: translateX(-100%); } }
 
   /* input.css 233-234, 239: top bar drop-down menus (base.html): a soft card like the Today tiles, opening with the
      palette's quick scale-in. */

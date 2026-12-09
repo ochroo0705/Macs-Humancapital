@@ -19,9 +19,9 @@ from employees.services import history, macs_writes
 from employees.services.hire_page import CANDIDATE_GONE, SUBMISSION_GONE, SUBMISSION_NOT_SENT
 from employees.services.orders import OrderError
 from employees.services.page_writes import DB_REFUSED
+from employees.services.session_flash import ONE_TIME_LOGIN_KEY
 from employees.tests.conftest import named
 from employees.tests.helpers import next_order_number
-from employees.views import ONE_TIME_LOGIN_KEY
 from macs.models import Branch, Country, EmployeePhoto, NazgRow
 from PIL import Image
 from recruitment.models import Stage
@@ -202,7 +202,37 @@ def test_hire_outside_scope_redirects_to_list(hr_user: User, job_values: dict[st
     body = _post(_client(limited), _values(job_values)).json()
 
     assert body["ok"] is True
-    assert body["redirect"] == "/employees/"
+    assert body["redirect"] == "/reports/staff-list/"
+    assert body["one_time_login"] is None
+
+
+def test_hire_outside_scope_returns_one_time_login_in_body(hr_user: User, job_values: dict[str, Any]) -> None:
+    other = macs_writes.save_department("Бусад хэлтэс")
+    AccessScope.objects.create(user=hr_user, limited=True, department_ids=[other.pk])
+    limited = User.objects.get(pk=hr_user.pk)  # fresh scope
+    client = _client(limited)
+
+    response = _post(client, _values(job_values, create_login="on", username="bold.outside"))
+
+    assert response.status_code == 200, response.content
+    body = response.json()
+    assert body["ok"] is True
+    assert body["redirect"] == "/reports/staff-list/"
+    assert body["one_time_login"]["username"] == "bold.outside"
+    assert body["one_time_login"]["password"]
+    assert "no-store" in response["Cache-Control"]
+    assert ONE_TIME_LOGIN_KEY not in client.session  # the page this user lands on cannot show it, so it is not kept
+
+
+def test_hire_in_scope_keeps_login_in_session_not_in_body(admin_user: User, job_values: dict[str, Any]) -> None:
+    client = _client(admin_user)
+
+    body = _post(client, _values(job_values, create_login="on", username="bold.inside")).json()
+
+    assert body["ok"] is True
+    assert body["one_time_login"] is None
+    assert body["redirect"] == f"/employees/{body['pk']}/"
+    assert client.session[ONE_TIME_LOGIN_KEY]["employee"] == body["pk"]
 
 
 def test_malformed_values_is_400(hr_user: User) -> None:

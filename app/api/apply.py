@@ -25,8 +25,14 @@ from employees.selfform import throttle
 from employees.selfform.answers import MAX_BODY_BYTES, MSG_BODY_TOO_LARGE, MSG_SHAPE, AnswerErrors
 from employees.selfform.postform import EDU_PREFIX, FAM_PREFIX
 from employees.services import apply_page
-from employees.services.apply_page import MSG_TOO_MANY_FIELDS, ApplyField, ApplyPage, ApplyRow
-from employees.views_apply import UNKNOWN_TOKEN_LIMIT, UNKNOWN_TOKEN_WINDOW
+from employees.services.apply_page import (
+    MSG_TOO_MANY_FIELDS,
+    UNKNOWN_TOKEN_LIMIT,
+    UNKNOWN_TOKEN_WINDOW,
+    ApplyField,
+    ApplyPage,
+    ApplyRow,
+)
 from ninja import File, Form, Router, Schema
 from ninja.files import UploadedFile
 

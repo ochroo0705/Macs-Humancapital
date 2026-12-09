@@ -3,35 +3,26 @@
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
-from urllib.parse import parse_qs
 
 import pytest
 from accounts.models import User
-from config import batching
 from django.db import connection
-from django.test import Client
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from employees import listing
 from employees.tests.helpers import next_order_number
-from employees.models import Department, Employee, JobRecord, JobStatus
+from employees.models import Employee, JobRecord, JobStatus
 from employees.services import history, macs_writes
 from macs.models import LeaveAssign, LeaveTypeRow
 
-from leave.models import LeaveExt, LeaveTypeExt
-from leave.services import calendar, records, rows
-from leave.services.records import Draft
+from leave.models import LeaveExt
+from leave.services import calendar, rows
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("grants_on")]
 
 PEOPLE = 8
 BATCH = 3
 HTMX = {"HX-Request": "true"}
-
-
-@pytest.fixture(autouse=True)
-def small_batches(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(batching, "LIST_BATCH", BATCH)
 
 
 def _hire(by: User, i: int, position: Any, department: Any) -> Employee:
@@ -60,105 +51,6 @@ def staff(actor: User) -> list[Employee]:
     position = macs_writes.save_position("Мэргэжилтэн")
     finance, trade = macs_writes.save_department("Санхүү"), macs_writes.save_department("Худалдаа")
     return [_hire(actor, i, position, finance if i < 5 else trade) for i in range(PEOPLE)]
-
-
-@pytest.fixture
-def client(actor: User) -> Client:
-    c = Client()
-    c.force_login(actor)
-    return c
-
-
-def _names(body: str) -> list[str]:
-    return [f"Ажилтан{i}" for i in range(PEOPLE) if f"Ажилтан{i}" in body]
-
-
-def _next_query(body: str, url: str) -> dict[str, list[str]]:
-    marker = f'hx-get="{url}?'
-    if marker not in body:
-        return {}
-    return parse_qs(body.split(marker)[1].split('"')[0].replace("&amp;", "&"))
-
-
-def _department_id(name: str) -> int:
-    return Department.objects.get(name=name).pk
-
-
-def test_calendar_filters_by_department(client: Client, staff: list[Employee]) -> None:
-    everyone = client.get("/leave/calendar/", {"month": "2026-11"}).content.decode()
-    assert len(_names(everyone)) == PEOPLE
-    only = client.get(
-        "/leave/calendar/", {"month": "2026-11", "department": str(_department_id("Худалдаа"))}
-    ).content.decode()
-    assert _names(only) == ["Ажилтан5", "Ажилтан6", "Ажилтан7"]
-
-
-def test_calendar_keeps_the_department_in_the_month_links(client: Client, staff: list[Employee]) -> None:
-    body = client.get(
-        "/leave/calendar/", {"month": "2026-11", "department": str(_department_id("Санхүү"))}
-    ).content.decode()
-    assert f"?month=2026-10&department={_department_id('Санхүү')}" in body
-    assert f"?month=2026-12&department={_department_id('Санхүү')}" in body
-
-
-@pytest.mark.parametrize("bad", ["abc", "-1", "99999999999999", "0"])
-def test_calendar_ignores_a_bad_department(client: Client, staff: list[Employee], bad: str) -> None:
-    response = client.get("/leave/calendar/", {"department": bad})
-    assert response.status_code == 200
-
-
-def test_balances_load_in_batches_without_a_gap(client: Client, staff: list[Employee]) -> None:
-    first = client.get("/leave/balances/").content.decode()
-    assert first.count('class="hover:bg-violet-50 cursor-pointer"') == BATCH and "<html" in first
-    seen, query = first.count('class="hover:bg-violet-50 cursor-pointer"'), _next_query(first, "/leave/balances/")
-    while query:
-        body = client.get(f"/leave/balances/?offset={query['offset'][0]}", headers=HTMX).content.decode()
-        assert "<html" not in body
-        seen += body.count('class="hover:bg-violet-50 cursor-pointer"')
-        query = _next_query(body, "/leave/balances/")
-    assert seen == PEOPLE
-
-
-def test_balances_ignore_offset_without_htmx(client: Client, staff: list[Employee]) -> None:
-    body = client.get("/leave/balances/?offset=3").content.decode()
-    assert "<html" in body and body.count('class="hover:bg-violet-50 cursor-pointer"') == BATCH
-
-
-@pytest.fixture
-def many_leaves(actor: User, staff: list[Employee]) -> None:
-    row = LeaveTypeRow.objects.create(name="Чөлөө")
-    LeaveTypeExt.objects.create(leave_type=row, uses_annual_balance=False, is_paid=False)
-    start = timezone.localdate() + timedelta(days=14)
-    start += timedelta(days=(7 - start.weekday()) % 7)  # a Monday: one working day per leave, no overlap
-    for i in range(PEOPLE):
-        day = start + timedelta(days=7 * i)
-        draft = Draft(staff[0], row, day, day)
-        assert not records.check(draft, timezone.localdate()).errors
-        records.record(draft, actor, timezone.localdate())
-
-
-def test_leave_list_loads_in_batches(client: Client, many_leaves: None) -> None:
-    first = client.get("/leave/").content.decode()
-    assert first.count('/edit/"') == BATCH
-    seen, query = BATCH, _next_query(first, "/leave/")
-    assert query["offset"] == [str(BATCH)]
-    while query:
-        body = client.get(f"/leave/?offset={query['offset'][0]}", headers=HTMX).content.decode()
-        assert "<html" not in body
-        seen += body.count('/edit/"')
-        query = _next_query(body, "/leave/")
-    assert seen == PEOPLE
-
-
-def test_leave_list_next_batch_keeps_the_filters(client: Client, many_leaves: None) -> None:
-    body = client.get("/leave/", {"status": "recorded", "q": "Ажилтан0"}, headers=HTMX).content.decode()
-    query = _next_query(body, "/leave/")
-    assert query["q"] == ["Ажилтан0"] and query["status"] == ["recorded"]
-
-
-def test_leave_list_empty_text_only_on_the_first_batch(client: Client, staff: list[Employee]) -> None:
-    assert "Чөлөө бүртгэгдээгүй" in client.get("/leave/").content.decode()
-    assert "Чөлөө бүртгэгдээгүй" not in client.get("/leave/?offset=999", headers=HTMX).content.decode()
 
 
 def test_still_working_matches_the_row_by_row_rule(staff: list[Employee]) -> None:

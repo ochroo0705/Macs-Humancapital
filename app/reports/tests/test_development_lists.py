@@ -1,11 +1,9 @@
-from collections.abc import Callable
 from datetime import date
 from decimal import Decimal
 from typing import Any
 
 import pytest
 from accounts.models import User
-from django.test import Client
 from django.utils import timezone
 from employees.models import Employee
 from employees.services import macs_writes
@@ -106,21 +104,6 @@ def test_health_check_age_and_gender(hr_user: User, hired: Employee) -> None:
     assert _column(HEALTH_CHECKS, "gender").value(row) == "Эмэгтэй"
 
 
-@pytest.mark.parametrize("key", ["training", "health-checks"])
-@pytest.mark.parametrize("role", ["Accountant", "Employee"])
-def test_both_refuse_accountant_and_employee_role(
-    client: Client, login_as: Callable[..., User], key: str, role: str
-) -> None:
-    login_as(client, role, "viewer")
-    assert client.get(f"/reports/{key}/").status_code == 403
-
-
-@pytest.mark.parametrize("key", ["training", "health-checks"])
-def test_pages_print_and_excel_open(client: Client, login_hr: User, key: str) -> None:
-    for suffix in ("", "print/", "excel/"):
-        assert client.get(f"/reports/{key}/{suffix}").status_code == 200
-
-
 def _three_people(actor: User, job_values: dict[str, Any], hired: Employee) -> list[Employee]:
     """Three different people, legacy first (the one-person baseline is legacy too). Legacy people have no HR job row,
     so their job is built from MACS ids. The per-person job lookup (history.job_on) is inside rows() by design."""
@@ -211,21 +194,6 @@ def test_complaints_period_filter(hr_user: User, hired: Employee) -> None:
     _complaint(hired, date(2026, 12, 31))
     _complaint(hired, date(2025, 12, 31))
     assert [r.item.cdate for r in COMPLAINTS.rows(hr_user, YEAR)] == [date(2026, 2, 10), date(2026, 12, 31)]
-
-
-@pytest.mark.parametrize("key", ["skill-tasks", "complaints"])
-@pytest.mark.parametrize("role", ["Accountant", "Employee"])
-def test_skill_tasks_and_complaints_refuse_accountant_and_employee(
-    client: Client, login_as: Callable[..., User], key: str, role: str
-) -> None:
-    login_as(client, role, "viewer")
-    assert client.get(f"/reports/{key}/").status_code == 403
-
-
-@pytest.mark.parametrize("key", ["skill-tasks", "complaints"])
-def test_skill_tasks_and_complaints_pages_print_and_excel_open(client: Client, login_hr: User, key: str) -> None:
-    for suffix in ("", "print/", "excel/"):
-        assert client.get(f"/reports/{key}/{suffix}").status_code == 200
 
 
 def test_skill_task_query_count_does_not_grow_with_rows(

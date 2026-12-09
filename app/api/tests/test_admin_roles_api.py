@@ -104,7 +104,7 @@ def test_roles_list_shape_and_cards(admin: User) -> None:
     assert form["id"] is None
     assert form["cards"]
     assert set(form["cards"][0]) == {"label", "items"}
-    assert set(form["cards"][0]["items"][0]) == {"id", "label"}
+    assert set(form["cards"][0]["items"][0]) == {"id", "label", "help"}
 
 
 def test_form_has_no_store_header(admin: User) -> None:

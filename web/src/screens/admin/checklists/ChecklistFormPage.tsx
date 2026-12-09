@@ -28,6 +28,7 @@ import {
   visibleReasons,
   type ChecklistDraft,
 } from "./checklistLogic";
+import { AdminBack } from "../AdminBack";
 
 // One checklist template (docs/UI_RULES.md §4f): the add form (/admin-app/checklist-templates/new/) or the edit form of
 // template :pk (/admin-app/checklist-templates/:pk/). The header fields, the reasons of the chosen kind and the task rows
@@ -281,15 +282,7 @@ function ChecklistEditor({
 
   return (
     <>
-      <nav className="flex flex-wrap items-center gap-2 text-sm" aria-label="Замын хэсэг">
-        <AppLink to="/admin-app/" className="text-violet-700 hover:underline">
-          Админ хэсэг
-        </AppLink>
-        <span className="text-slate-400">/</span>
-        <AppLink to={LIST_PATH} className="text-violet-700 hover:underline">
-          Жагсаалт
-        </AppLink>
-      </nav>
+      <AdminBack to={LIST_PATH} />
 
       <h1 className="mt-3 text-xl font-semibold">{headingName}</h1>
 

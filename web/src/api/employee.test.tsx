@@ -4,8 +4,6 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useCompany } from "./company";
 import { useEmployee, useEmployeeActivity, useEmployeeSalary, useReportingLine } from "./employee";
-import { openLegacyEmployee } from "../lib/AppLink";
-import { isPorted } from "../lib/ported";
 
 // fetch is stubbed before the api client is imported (openapi-fetch captures fetch when it is created), and it
 // delegates to a mock that each test sets up. Relative URLs are resolved against the page, as in screens.test.tsx.
@@ -45,41 +43,6 @@ function urlOf(index: number): URL {
 function activityPage(nextOffset: number | null) {
   return { empty_label: "", entries: [], next_offset: nextOffset, prev_day: "" };
 }
-
-describe("employee and company routes", () => {
-  const originalLocation = window.location;
-
-  beforeEach(() => {
-    vi.stubEnv("VITE_LEGACY_ORIGIN", "http://dj");
-    Object.defineProperty(window, "location", {
-      value: { href: "" },
-      writable: true,
-      configurable: true,
-    });
-  });
-
-  afterEach(() => {
-    cleanup();
-    vi.unstubAllEnvs();
-    Object.defineProperty(window, "location", {
-      value: originalLocation,
-      writable: true,
-      configurable: true,
-    });
-  });
-
-  it("treats an employee page, the company page and the order register as ported, and a Django-only page as not", () => {
-    expect(isPorted("/employees/12/")).toBe(true);
-    expect(isPorted("/employees/company/")).toBe(true);
-    expect(isPorted("/employees/orders/")).toBe(true);
-    expect(isPorted("/reports/orders/excel/")).toBe(false);
-  });
-
-  it("openLegacyEmployee sends a full page load to the Django employee page", () => {
-    openLegacyEmployee(7);
-    expect(window.location.href).toBe("http://dj/employees/7/");
-  });
-});
 
 describe("employee hooks", () => {
   let client: QueryClient;

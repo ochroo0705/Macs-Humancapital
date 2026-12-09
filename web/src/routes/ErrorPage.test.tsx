@@ -3,7 +3,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router";
 import App from "../App";
-import { Forbidden } from "./ErrorPage";
+import { AppErrorBoundary, Forbidden, ServerError } from "./ErrorPage";
 
 // Signed in: the meta answer carries a user, so RequireAuth lets the shell render. The nav has no groups.
 vi.mock("../api/client", () => ({
@@ -76,6 +76,46 @@ describe("error pages", () => {
       screen.getByText("Энэ хуудсыг үзэх эрх танд олгогдоогүй байна. Хэрэв хэрэгтэй бол системийн админд хандана уу."),
     ).toBeTruthy();
     expect(screen.getByRole("link", { name: "Нүүр хуудас руу буцах" }).getAttribute("href")).toBe("/");
+  });
+
+  it("shows the 500 text and a link back to the home page", () => {
+    render(
+      <MemoryRouter>
+        <ServerError />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole("heading", { name: "Системд алдаа гарлаа" })).toBeTruthy();
+    expect(screen.getByText("500")).toBeTruthy();
+    expect(screen.getByText("Дахин оролдоно уу. Асуудал үргэлжилбэл системийн админд хандана уу.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Нүүр хуудас руу буцах" }).getAttribute("href")).toBe("/");
+  });
+
+  it("shows the 500 page when a screen throws while rendering, and clears it when the address changes", () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    function Broken(): never {
+      throw new Error("boom");
+    }
+    const { rerender } = render(
+      <MemoryRouter>
+        <AppErrorBoundary resetKey="/a">
+          <Broken />
+        </AppErrorBoundary>
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole("heading", { name: "Системд алдаа гарлаа" })).toBeTruthy();
+    expect(screen.queryByText("boom")).toBeNull();
+
+    rerender(
+      <MemoryRouter>
+        <AppErrorBoundary resetKey="/b">
+          <p>Өөр хуудас</p>
+        </AppErrorBoundary>
+      </MemoryRouter>,
+    );
+    expect(screen.getByText("Өөр хуудас")).toBeTruthy();
+    consoleError.mockRestore();
   });
 });
 

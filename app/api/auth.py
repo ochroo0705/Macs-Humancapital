@@ -1,7 +1,6 @@
-from accounts import login_throttle
+from accounts import auth_service
+from accounts.auth_service import AuthError
 from accounts.models import User
-from accounts.password_change import finish_password_change, form_class_for
-from django.contrib.auth import authenticate, login, logout
 from django.http import HttpRequest, HttpResponse
 from django.middleware.csrf import get_token
 from ninja import Router, Schema
@@ -9,11 +8,9 @@ from ninja.errors import HttpError
 from ninja.security import django_auth
 from ninja.utils import check_csrf
 
-from api.errors import ApiError, form_error_payload
+from api.errors import ApiError
 
 auth_router = Router(tags=["auth"])
-
-WRONG_CREDENTIALS = "Нэвтрэх нэр эсвэл нууц үг буруу байна."
 
 
 class CsrfOut(Schema):
@@ -41,24 +38,18 @@ def login_view(request: HttpRequest, payload: LoginIn) -> dict[str, object]:
     # ninja views are csrf_exempt, so the login form's token check is done here (same as cookie auth).
     if check_csrf(request):
         raise HttpError(403, "CSRF check Failed")
-    # authenticate() keeps the login throttle and the audit signals in play (accounts/backends.py, signals.py).
-    user = authenticate(request, username=payload.username, password=payload.password)
-    if user is None:
-        if login_throttle.is_locked(request, payload.username):
-            raise ApiError(400, [login_throttle.LOCK_MESSAGE])
-        raise ApiError(400, [WRONG_CREDENTIALS])
-    login(request, user)
+    try:
+        user = auth_service.authenticate_user(request, payload.username, payload.password)
+    except AuthError as exc:
+        raise ApiError(400, exc.messages) from exc
+    state = auth_service.start_session(request, user)
     # login() rotates the CSRF secret, so the token the page holds before login is stale: return the new one.
-    return {
-        "ok": True,
-        "must_change_password": bool(getattr(user, "must_change_password", False)),
-        "csrf": get_token(request),
-    }
+    return {"ok": True, "must_change_password": state.must_change_password, "csrf": get_token(request)}
 
 
 @auth_router.post("/logout", auth=django_auth, response={204: None})
 def logout_view(request: HttpRequest) -> HttpResponse:
-    logout(request)
+    auth_service.end_session(request)
     return HttpResponse(status=204)
 
 
@@ -74,11 +65,10 @@ def password_view(request: HttpRequest, payload: PasswordIn) -> HttpResponse:
         raise HttpError(403, "CSRF check Failed")
     user = request.user
     assert isinstance(user, User)
-    # Same form choice as ForcedPasswordChangeView: a temporary password is replaced without the old one.
-    form = form_class_for(user)(user, data=payload.model_dump())
-    if not form.is_valid():
-        errors = form_error_payload(form)
-        raise ApiError(400, errors["form_errors"], errors["field_errors"])
-    form.save()
-    finish_password_change(request, user)
+    try:
+        auth_service.change_password(
+            request, user, payload.old_password, payload.new_password1, payload.new_password2
+        )
+    except AuthError as exc:
+        raise ApiError(400, exc.messages, exc.field_errors) from exc
     return HttpResponse(status=204)

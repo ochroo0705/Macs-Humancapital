@@ -8,10 +8,10 @@ from accounts.models import User
 from django.contrib.auth.models import Group
 from django.http import QueryDict
 from django.utils import timezone
-from employees.tests.helpers import next_order_number
 from employees.models import ActivityEntry, ActivityKind, CompanySettings, Employee, JobRecord
 from employees.services import history, macs_writes
 from employees.tests.conftest import hire_values
+from employees.tests.helpers import next_order_number
 
 from reports import corrections
 from reports.cell_edit import CLASH

@@ -1,18 +1,18 @@
 """Users service: the temporary password reset and the delete (adminpanel.users). The temporary password is returned
-once, in PasswordResetOut only; no log table (LogEntry, SystemLogEntry, ActivityEntry) may hold its text."""
+once, in PasswordResetOut only; no log table (AdminAction, SystemLogEntry, ActivityEntry) may hold its text."""
 
 import datetime
 
 import pytest
 from accounts import roles
 from accounts.models import SystemLogEntry, User
-from django.contrib.admin.models import DELETION, LogEntry
 from django.contrib.auth.models import Group, Permission
 from django.core.exceptions import PermissionDenied
 from django.http import Http404
 from employees.models import ActivityEntry, ensure_ext
 from leave.tests.conftest import make_employee
 
+from adminpanel.models import DELETION, AdminAction
 from adminpanel.users import delete_user, reset_password
 
 pytestmark = pytest.mark.django_db
@@ -48,9 +48,9 @@ def superuser() -> User:
 
 
 def _all_log_text() -> str:
-    """Every text a log row of the call could carry: the LogEntry change messages, the SystemLogEntry rows and the
+    """Every text a log row of the call could carry: the AdminAction change messages, the SystemLogEntry rows and the
     ActivityEntry rows. The temporary password must be in none of them."""
-    parts = [str(row.change_message) for row in LogEntry.objects.all()]
+    parts = [str(row.change_message) for row in AdminAction.objects.all()]
     for row in SystemLogEntry.objects.all():
         parts.extend([row.message, row.target_label, row.target_type, row.action, str(row.changes)])
     for row in ActivityEntry.objects.all():
@@ -85,7 +85,7 @@ def test_reset_logs_audit_and_activity_without_password(superuser: User) -> None
 
     temp = reset_password(superuser, target.pk)["temp_password"]
 
-    entry = LogEntry.objects.get(object_id=str(target.pk), user_id=superuser.pk)
+    entry = AdminAction.objects.get(object_id=str(target.pk), user_id=superuser.pk)
     assert entry.change_message == "Түр нууц үг үүсгэсэн"
     audit = SystemLogEntry.objects.get(action="password_reset")
     assert audit.actor == superuser
@@ -137,7 +137,7 @@ def test_delete_last_admin_refused() -> None:
         delete_user(deleter, solo.pk)
 
     assert User.objects.filter(pk=solo.pk).exists()
-    assert not LogEntry.objects.filter(object_id=str(solo.pk), action_flag=DELETION).exists()
+    assert not AdminAction.objects.filter(object_id=str(solo.pk), action_flag=DELETION).exists()
 
 
 def test_delete_self_refused() -> None:
@@ -157,7 +157,7 @@ def test_delete_ordinary_user_logs_deletion(superuser: User) -> None:
     delete_user(superuser, pk)
 
     assert not User.objects.filter(pk=pk).exists()
-    entry = LogEntry.objects.get(object_id=str(pk), action_flag=DELETION)
+    entry = AdminAction.objects.get(object_id=str(pk), action_flag=DELETION)
     assert entry.user_id == superuser.pk
     assert entry.object_repr == "pw_gone"
 
@@ -194,3 +194,20 @@ def test_non_superuser_can_still_reset_ordinary_user() -> None:
     editor = _editor("editor_pw_c", "view_user", "change_user")
     out = reset_password(editor, target.pk)
     assert out["ok"] is True
+
+
+def test_admin_reset_audit_row_names_the_target_user(superuser: User) -> None:
+    from django.contrib.contenttypes.models import ContentType
+
+    from adminpanel.models import CHANGE
+
+    target = make_user("pw_audit_target")
+
+    reset_password(superuser, target.pk)
+
+    row = AdminAction.objects.get(object_id=str(target.pk), user_id=superuser.pk)
+    assert row.content_type_id == ContentType.objects.get_for_model(User).pk
+    assert row.object_repr == str(target)[:200]
+    assert row.action_flag == CHANGE
+    assert row.change_message == "Түр нууц үг үүсгэсэн"
+    assert SystemLogEntry.objects.get(action="password_reset").target_label == "pw_audit_target"

@@ -1,13 +1,15 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { EventModal } from "./EventModal";
 import { HrPopup, type HrPopupTarget } from "./HrPopup";
+import { LeaveFormModal } from "../leave/LeaveFormModal";
 import { OrderDetailModal, type OrderDetailOpeners } from "./OrderDetailModal";
 import { OrderHistoryModal } from "./OrderHistoryModal";
 import { OrderSignModal } from "./OrderSignModal";
 
 // The one place on the employee page that renders the pop-ups of the events and the orders: the event form (EventModal),
 // the generic pop-up for the order edit, the order upload, the order cancel and the event cancel (HrPopup), the order
-// history (OrderHistoryModal), the order detail (OrderDetailModal) and the order signing (OrderSignModal). A row or a
+// history (OrderHistoryModal), the order detail (OrderDetailModal), the order signing (OrderSignModal) and the leave add
+// form (LeaveFormModal, opened for this employee). A row or a
 // menu item asks the hook for an opener; the provider holds which pop-up is open.
 //
 // Contract, for every pop-up here:
@@ -32,6 +34,7 @@ type PopupPick = (
   | { kind: "history"; orderId: number }
   | { kind: "detail"; orderId: number }
   | { kind: "sign"; orderId: number }
+  | { kind: "leave"; canSettings: boolean }
 ) & { pk: number };
 
 type Popup = { pick: PopupPick; serial: number; open: boolean };
@@ -45,6 +48,7 @@ export type EmployeePopupsApi = {
   openOrderDetail: (orderId: number, employeePk?: number) => void;
   openOrderCancel: (orderId: number, employeePk?: number) => void;
   openOrderSign: (orderId: number, employeePk?: number) => void;
+  openLeaveAdd: (employeePk?: number, canSettings?: boolean) => void;
 };
 
 const EmployeePopupsContext = createContext<EmployeePopupsApi | null>(null);
@@ -107,6 +111,7 @@ export function EmployeePopups({ pk, children }: { pk?: number; children: ReactN
       openOrderCancel: (orderId, employeePk) =>
         show({ kind: "hr", target: { kind: "order-cancel", orderId }, pk: pkOf(employeePk) }),
       openOrderSign: (orderId, employeePk) => show({ kind: "sign", orderId, pk: pkOf(employeePk) }),
+      openLeaveAdd: (employeePk, canSettings = false) => show({ kind: "leave", canSettings, pk: pkOf(employeePk) }),
     };
   }, [show, pk]);
 
@@ -130,6 +135,16 @@ export function EmployeePopups({ pk, children }: { pk?: number; children: ReactN
       );
     } else if (pick.kind === "sign") {
       modal = <OrderSignModal key={serial} pk={pick.pk} orderId={pick.orderId} open={open} onClose={onClose} />;
+    } else if (pick.kind === "leave") {
+      // LeaveFormModal has no open prop: it is mounted only while open (a closed one is gone, with no exit animation).
+      modal = open ? (
+        <LeaveFormModal
+          key={serial}
+          mode={{ kind: "add", employee: pick.pk }}
+          canSettings={pick.canSettings}
+          onClose={onClose}
+        />
+      ) : null;
     } else {
       modal = <OrderHistoryModal key={serial} pk={pick.pk} orderId={pick.orderId} open={open} onClose={onClose} />;
     }

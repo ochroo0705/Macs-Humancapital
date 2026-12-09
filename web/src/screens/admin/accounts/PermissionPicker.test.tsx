@@ -9,17 +9,17 @@ const CARDS: PermCardOut[] = [
   {
     label: "Ажилтан",
     items: [
-      { id: 1, label: "Ажилтны мэдээлэл харах" },
-      { id: 2, label: "Цалингийн мэдээлэл" },
-      { id: 3, label: "Ажилтан устгах" },
+      { id: 1, label: "Ажилтны мэдээлэл харах", help: "" },
+      { id: 2, label: "Цалингийн мэдээлэл", help: "" },
+      { id: 3, label: "Ажилтан устгах", help: "" },
     ],
   },
   {
     label: "Тайлан",
     items: [
-      { id: 4, label: "Тайлан харах" },
-      { id: 5, label: "Тайлан татах" },
-      { id: 6, label: "Цалин тайлан" },
+      { id: 4, label: "Тайлан харах", help: "" },
+      { id: 5, label: "Тайлан татах", help: "" },
+      { id: 6, label: "Цалин тайлан", help: "" },
     ],
   },
 ];
@@ -38,6 +38,26 @@ function search(text: string) {
 function box(name: string): HTMLInputElement {
   return screen.getByRole("checkbox", { name }) as HTMLInputElement;
 }
+
+describe("PermissionPicker help text", () => {
+  afterEach(() => cleanup());
+
+  it("shows the one-line help under a permission that has one, and nothing for one without", () => {
+    const cards: PermCardOut[] = [
+      {
+        label: "Ажилтан",
+        items: [
+          { id: 1, label: "Цалин харах", help: "Цалин, даатгалыг харах." },
+          { id: 2, label: "Тайлан харах", help: "" },
+        ],
+      },
+    ];
+    render(<PermissionPicker cards={cards} ticked={[]} onChange={vi.fn()} />);
+    expect(screen.getByText("Цалин, даатгалыг харах.")).toBeTruthy();
+    expect(screen.getByRole("checkbox", { name: /Цалин харах/ })).toBeTruthy();
+    expect(screen.getByRole("checkbox", { name: "Тайлан харах" })).toBeTruthy();
+  });
+});
 
 describe("PermissionPicker", () => {
   beforeEach(() => {

@@ -8,7 +8,7 @@ from collections.abc import Collection
 from typing import Any
 
 from accounts.models import User
-from django.urls import reverse
+from config import paths
 from django.utils import timezone
 from employees import access, listing
 from employees.services.movements import Change, changes
@@ -37,7 +37,7 @@ def _name(obj: Any) -> str | None:
 
 
 def _detail_url(c: Change) -> str:
-    return reverse("employees:detail", args=[c.employee.pk])
+    return paths.employee(c.employee.pk)
 
 
 def _note(f: Filters) -> str:

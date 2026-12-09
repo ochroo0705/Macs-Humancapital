@@ -12,11 +12,7 @@ vi.mock("../../api/client", () => ({
   setCsrf: vi.fn(),
   getCsrf: vi.fn(() => "tok"),
   redirectToLogin: vi.fn(),
-  nav: { assign: vi.fn() },
 }));
-
-// The saved table's page is a ported path in these tests, so the success goes through the router.
-vi.mock("../../lib/ported", () => ({ isPorted: vi.fn(() => true) }));
 
 const HOSTILE = "<img src=x onerror=alert(1)>";
 const SAVE_NAME_TEXT = "Нэр оруулна уу.";

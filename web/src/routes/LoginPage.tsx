@@ -8,9 +8,10 @@ import { LogoMark } from "../shell/LogoMark";
 const WRONG_CREDENTIALS = "Нэвтрэх нэр эсвэл нууц үг буруу байна.";
 const NETWORK_ERROR = "Сервертэй холбогдож чадсангүй. Дахин оролдоно уу.";
 
-// Only in-app paths: "/x" is allowed; "//host", backslashes and absolute URLs fall back to "/".
+// Only in-app paths: "/x" is allowed; "//host", "/\host", backslashes, control characters (browsers strip tabs and
+// newlines from URLs, so "/\t/host" would become "//host") and absolute URLs fall back to "/".
 function safeNext(next: string | null): string {
-  if (!next || !next.startsWith("/") || next.startsWith("//") || next.includes("\\")) {
+  if (!next || !/^\/(?![/\\])/.test(next) || /[\\\u0000-\u001f\u007f]/.test(next)) {
     return "/";
   }
   return next;
@@ -89,8 +90,8 @@ export default function LoginPage() {
     <div id="page">
       <main className="mx-auto max-w-6xl px-4 py-6">
         <div className="mx-auto mt-16 max-w-sm rounded-xl bg-surface p-8 shadow-sm border border-slate-200">
-          <LogoMark variant="tile" size={44} className="mb-4" />
-          <h1 className="text-xl font-semibold mb-6">MACS Human Capital — Нэвтрэх</h1>
+          <LogoMark variant="tile" size={44} className="mb-4 mx-auto block" />
+          <h1 className="text-xl font-semibold mb-6 text-center">MACS Human Capital — Нэвтрэх</h1>
           <form onSubmit={onSubmit} className="space-y-4">
             {formError && <p className="text-sm text-red-600">{formError}</p>}
             <label className="block text-sm" htmlFor="id_username">

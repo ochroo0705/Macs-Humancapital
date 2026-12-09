@@ -160,6 +160,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin-mcp/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Token Plan */
+        get: operations["api_admin_mcp_token_plan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin-mcp/tokens": {
         parameters: {
             query?: never;
@@ -1379,6 +1396,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/company/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Company Logo */
+        get: operations["api_company_logo_company_logo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/employees": {
         parameters: {
             query?: never;
@@ -2089,6 +2123,23 @@ export interface paths {
          * @description Delete one row of a personal list, on the loaded values posted back (same rules as the edit).
          */
         post: operations["api_employee_writes_employee_personal_row_delete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/employees/{pk}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Employee Photo */
+        get: operations["api_employee_photo_employee_photo"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3120,6 +3171,23 @@ export interface paths {
          * @description «Буцаах»: the user takes back their own waiting request. Someone else's request is 404; a refused change 409.
          */
         post: operations["api_me_withdraw_request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/saved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My Saved List */
+        get: operations["api_my_saved_my_saved_list"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5285,6 +5353,11 @@ export interface components {
             view_personal: boolean;
             /** View Salary */
             view_salary: boolean;
+            /**
+             * View Staff List
+             * @default true
+             */
+            view_staff_list: boolean;
         };
         /** CancelOut */
         CancelOut: {
@@ -6326,6 +6399,11 @@ export interface components {
         HireDecisionOut: {
             /** Form Errors */
             form_errors: string[];
+            /**
+             * Message
+             * @default
+             */
+            message: string;
             /** Ok */
             ok: boolean;
             /** Redirect */
@@ -6406,6 +6484,7 @@ export interface components {
             form_errors: string[];
             /** Ok */
             ok: boolean;
+            one_time_login: components["schemas"]["OneTimeLoginOut"] | null;
             /** Order Errors */
             order_errors: string[];
             /** Pk */
@@ -7658,6 +7737,11 @@ export interface components {
             /** Token */
             token: string | null;
         };
+        /** McpPlanOut */
+        McpPlanOut: {
+            /** In Plan */
+            in_plan: boolean;
+        };
         /** McpTokenFormOut */
         McpTokenFormOut: {
             /** Can Add */
@@ -7723,6 +7807,45 @@ export interface components {
             welcome_enabled: boolean;
             /** Workspace Enabled */
             workspace_enabled: boolean;
+        };
+        /** MySavedListOut */
+        MySavedListOut: {
+            /** Kind */
+            kind: string;
+            /** Q */
+            q: string;
+            /** Rows */
+            rows: components["schemas"]["MySavedRowOut"][];
+            /** Visibility */
+            visibility: string;
+        };
+        /** MySavedRowOut */
+        MySavedRowOut: {
+            /** Can Delete */
+            can_delete: boolean;
+            /** Id */
+            id: number;
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /** Open Url */
+            open_url: string;
+            /** Report Key */
+            report_key: string;
+            /** Report Title */
+            report_title: string;
+            /**
+             * Updated
+             * Format: date-time
+             */
+            updated: string;
+            /** Updated On */
+            updated_on: string;
+            /** Visibility */
+            visibility: string;
+            /** Visibility Label */
+            visibility_label: string;
         };
         /** NamedOptionOut */
         NamedOptionOut: {
@@ -8424,6 +8547,11 @@ export interface components {
         };
         /** PermItemOut */
         PermItemOut: {
+            /**
+             * Help
+             * @default
+             */
+            help: string;
             /** Id */
             id: number;
             /** Label */
@@ -12112,6 +12240,26 @@ export interface operations {
             };
         };
     };
+    api_admin_mcp_token_plan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpPlanOut"];
+                };
+            };
+        };
+    };
     api_admin_mcp_token_issue: {
         parameters: {
             query?: never;
@@ -14118,6 +14266,24 @@ export interface operations {
             };
         };
     };
+    api_company_logo_company_logo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     api_hire_hire_create: {
         parameters: {
             query?: never;
@@ -15054,6 +15220,28 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["EmployeeWriteResultOut"];
                 };
+            };
+        };
+    };
+    api_employee_photo_employee_photo: {
+        parameters: {
+            query: {
+                side: number;
+            };
+            header?: never;
+            path: {
+                pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -16446,6 +16634,30 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    api_my_saved_my_saved_list: {
+        parameters: {
+            query?: {
+                q?: string;
+                kind?: string;
+                visibility?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MySavedListOut"];
+                };
             };
         };
     };

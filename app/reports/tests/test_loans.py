@@ -1,4 +1,3 @@
-from collections.abc import Callable
 from datetime import date
 from decimal import Decimal
 from typing import Any
@@ -6,7 +5,6 @@ from typing import Any
 import pytest
 from accounts.models import User
 from django.db import connection
-from django.test import Client
 from employees.models import Employee
 from macs.models import LoanRefRow, LoanRow
 
@@ -80,19 +78,6 @@ def test_loan_without_get_date_is_left_out(accountant_user: User, hired: Employe
     _loan(hired, None)
     _loan(hired, date(2026, 3, 3))
     assert len(LOANS.rows(accountant_user, YEAR)) == 1
-
-
-def test_hr_is_refused_and_accountant_opens(client: Client, login_as: Callable[..., User]) -> None:
-    login_as(client, "HR", "hr-loans")
-    assert client.get("/reports/loans/").status_code == 403
-    login_as(client, "Accountant", "accountant-loans")
-    for suffix in ("", "print/", "excel/"):
-        assert client.get(f"/reports/loans/{suffix}").status_code == 200
-
-
-def test_employee_role_refused(client: Client, login_as: Callable[..., User]) -> None:
-    login_as(client, "Employee", "viewer")
-    assert client.get("/reports/loans/").status_code == 403
 
 
 def test_loan_query_count_does_not_grow_with_rows(

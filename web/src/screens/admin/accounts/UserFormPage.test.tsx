@@ -81,11 +81,11 @@ function userAnswer(overrides: Partial<UserFormOut> = {}): UserFormOut {
       {
         label: "Ажилтан",
         items: [
-          { id: 1, label: "Харах" },
-          { id: 2, label: "Засах" },
+          { id: 1, label: "Харах", help: "" },
+          { id: 2, label: "Засах", help: "" },
         ],
       },
-      { label: "Чөлөө", items: [{ id: 3, label: "Хүсэлт" }] },
+      { label: "Чөлөө", items: [{ id: 3, label: "Хүсэлт", help: "" }] },
     ],
     branches: [{ id: 1, name: "Төв салбар" }],
     departments: [{ id: 2, name: "Санхүү" }],
@@ -629,7 +629,7 @@ describe("UserFormPage", () => {
     h.confirm.mockResolvedValue(false);
     renderPage("/admin-app/users/5/");
     fireEvent.change(await screen.findByLabelText("Нэр"), { target: { value: "Болд" } });
-    fireEvent.click(screen.getByRole("link", { name: "Админ хэсэг" }));
+    fireEvent.click(screen.getByRole("link", { name: /^← / }));
     await waitFor(() => expect(h.confirm).toHaveBeenCalledTimes(1));
     expect(location()).toBe("/admin-app/users/5/");
   });

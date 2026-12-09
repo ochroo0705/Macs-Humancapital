@@ -7,8 +7,6 @@ from typing import Any, Literal, TypedDict
 
 from accounts.models import User
 from django import forms
-from django.contrib.admin.models import ADDITION, CHANGE, DELETION, LogEntry
-from django.contrib.admin.utils import construct_change_message
 from django.core.exceptions import NON_FIELD_ERRORS, PermissionDenied
 from django.db import transaction
 from django.db.models import Model, Q
@@ -20,6 +18,8 @@ from employees.services.macs_writes import ListEntryInUse
 from lists.usage import referenced_pks
 from macs.dialect import search_match
 
+from adminpanel import audit
+from adminpanel.models import ADDITION, CHANGE, DELETION
 from adminpanel.rights import NOT_FOUND_MESSAGE, can
 from adminpanel.service import SaveResult
 
@@ -133,7 +133,7 @@ def save_reference(user: User, kind: Kind, pk: int | None, name: str, active: bo
     """Save one entry. pk None adds one (needs the add right); a pk renames it and sets its flag (needs the view and the
     change right, else 404 or 403). A refused form answers ok False and writes nothing. Inside one transaction the
     production row is saved through macs_writes and its extension row takes `active`, as ReferenceAdmin.save_model.
-    One Django admin LogEntry is written for the saving user."""
+    One audit row (AdminAction) is written for the saving user."""
     model, ext_model, link = _entry_kind(kind)
     is_add = pk is None
     if is_add:
@@ -165,13 +165,7 @@ def save_reference(user: User, kind: Kind, pk: int | None, name: str, active: bo
     with transaction.atomic():
         saved = _save_production(kind, form.cleaned_data["name"], row)
         ext_model.objects.update_or_create(**{link: saved}, defaults={"active": form.cleaned_data["active"]})
-        LogEntry.objects.log_actions(
-            user.pk,
-            [saved],
-            ADDITION if is_add else CHANGE,
-            construct_change_message(form, None, is_add),
-            single_object=True,
-        )
+        audit.log_action(user, saved, ADDITION if is_add else CHANGE, audit.change_message(form, is_add))
     return SaveResult(ok=True, id=saved.pk, form_errors=[], field_errors={})
 
 
@@ -194,7 +188,7 @@ def delete_reference(user: User, kind: Kind, pk: int) -> DeleteResult:
     row = _row_or_404(model, pk)
     try:
         with transaction.atomic():
-            LogEntry.objects.log_actions(user.pk, [row], DELETION, "", single_object=True)
+            audit.log_action(user, row, DELETION, "")
             _delete_production(kind, row)
     except ListEntryInUse as error:
         return DeleteResult(ok=False, form_errors=[str(error)])

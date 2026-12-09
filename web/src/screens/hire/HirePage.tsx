@@ -1,7 +1,6 @@
 import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
-import { useSearchParams } from "react-router";
-import { nav } from "../../api/client";
+import { useNavigate, useSearchParams } from "react-router";
 import type { EmployeeFormFieldOut } from "../../api/employeeWrites";
 import {
   useHireForm,
@@ -12,10 +11,11 @@ import {
   type HireTabOut,
 } from "../../api/hire";
 import { AppLink } from "../../lib/AppLink";
-import { isPorted } from "../../lib/ported";
 import { setUnsaved, useUnsavedFlag, useUnsavedGuard } from "../../lib/unsaved";
 import { useTransitionNavigate } from "../../lib/viewTransition";
 import { Forbidden, NotFound } from "../../routes/ErrorPage";
+import { OneTimeLogin } from "../employee/OneTimeLogin";
+import type { PageNotice } from "../selfforms/SelfFormCreateForm";
 import { initialValue, toPostValues, type FormValues } from "../../widgets/FormFields";
 import { HireField } from "./HireField";
 import { HireOrderBlock } from "./HireOrderBlock";
@@ -48,6 +48,7 @@ const PHOTO_HINT = "Зургаа дахин сонгоно уу";
 const UNSAVED_KEY = "hire";
 
 type Errors = Record<string, string[]>;
+type OneTimeLoginOut = NonNullable<HireResultOut["one_time_login"]>;
 type Ids = { candidate: string; submission: string };
 
 function idText(id: number | null | undefined): string {
@@ -132,6 +133,8 @@ function HireForm({ form }: { form: HireFormOut }) {
     submission: idText(held.submission),
   }));
   const [denied, setDenied] = useState(false);
+  // The hire of a person this user may not see: the password is shown here, once, and the page does not navigate.
+  const [hired, setHired] = useState<{ login: OneTimeLoginOut; redirect: string } | null>(null);
   const [busy, setBusy] = useState(false);
   // A ref, not the state: two submits in one tick must send one request.
   const busyRef = useRef(false);
@@ -142,6 +145,15 @@ function HireForm({ form }: { form: HireFormOut }) {
 
   const mutation = useHireSubmit();
   const go = useTransitionNavigate();
+  const navigate = useNavigate();
+
+  // A send-back or reject is done and the page leaves. The unsaved mark clears first, as on a hire. The target opens
+  // in-app with the server's success sentence in router state (the list page shows it once).
+  function leaveAfterDecision(redirect: string, message: string) {
+    setUnsaved(UNSAVED_KEY, false);
+    const notice: PageNotice | null = message ? { text: message, tone: "success" } : null;
+    navigate(redirect, notice ? { state: { notice } } : undefined);
+  }
 
   // The district list follows the city (`_district_field.html`). With no city the server's own list stays.
   const city = values[CITY_NAME] ?? "";
@@ -294,8 +306,11 @@ function HireForm({ form }: { form: HireFormOut }) {
         leaving = true;
         // Clean before the page leaves, so the leave guard does not ask about the edits just saved.
         setUnsaved(UNSAVED_KEY, false);
-        if (isPorted(result.redirect)) go(result.redirect);
-        else nav.assign(result.redirect);
+        if (result.one_time_login) {
+          setHired({ login: result.one_time_login, redirect: result.redirect });
+          return;
+        }
+        go(result.redirect);
         return;
       }
       refuse(result, sentFile);
@@ -314,6 +329,20 @@ function HireForm({ form }: { form: HireFormOut }) {
   }
 
   if (denied) return <Forbidden />;
+
+  if (hired) {
+    return (
+      <>
+        <h1 className="mb-4 text-xl font-semibold">{held.title}</h1>
+        <OneTimeLogin login={hired.login} />
+        <div className="flex justify-end">
+          <AppLink to={hired.redirect} className="rounded-lg border border-slate-300 bg-surface px-4 py-2 text-sm">
+            Ажилтнуудын жагсаалт
+          </AppLink>
+        </div>
+      </>
+    );
+  }
 
   // The tab badges: the error count (order-field errors are not counted, as in Django) and the done mark. The required
   // list includes the order number, which sits in the basic tab's order section.
@@ -420,11 +449,7 @@ function HireForm({ form }: { form: HireFormOut }) {
             review={held.review}
             duplicate={held.duplicate}
             submissionId={held.submission ?? 0}
-            onDone={(redirect) => {
-              // A full page load: clean first, so the browser does not ask a second time.
-              setUnsaved(UNSAVED_KEY, false);
-              nav.assign(redirect);
-            }}
+            onDone={leaveAfterDecision}
           />
         ) : null}
         <div className="flex flex-col gap-6 md:flex-row">

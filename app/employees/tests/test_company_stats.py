@@ -9,10 +9,10 @@ from django.contrib.auth.models import Group
 from macs.models import FiredReason
 
 from employees import company_stats, today
-from employees.tests.helpers import next_order_number
 from employees.listing import Row, employee_rows
 from employees.models import Employee, EmployeeExt
 from employees.services import history, macs_writes
+from employees.tests.helpers import next_order_number
 
 from .conftest import hire_values, named
 from .helpers import record_signed
@@ -52,7 +52,7 @@ def _terminate(emp: Employee, on: date, actor: User) -> None:
         reason="",
         note="",
         by=actor,
-        fired_reason=named(FiredReason, "Өөрийн хүсэлтээр"),
+        fired_reason=named(FiredReason, "Өөрийн хүсэлтээр"),
         order_number=next_order_number(),
     )
 

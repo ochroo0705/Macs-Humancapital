@@ -7,18 +7,16 @@ from typing import Any
 
 import pytest
 from accounts.models import User
-from django.test import Client
 from django.utils import timezone
 from macs.models import FiredReason
 
 from employees import history_range
-from employees.tests.helpers import next_order_number
-from employees.models import ActivityEntry, Employee, Event, ensure_ext
+from employees.models import ActivityEntry, Employee, ensure_ext
 from employees.services import events, history, macs_writes
+from employees.tests.helpers import next_order_number
 
 from .conftest import hire_values
 from .helpers import record_signed
-from .test_insurance_columns import login_as
 
 pytestmark = pytest.mark.django_db
 
@@ -81,7 +79,7 @@ def test_salary_change_on_legacy_creates_starting_records_then_the_change(
         salary=Decimal("2000000"),
         reason="",
         note="",
-        by=actor,
+        by=actor,
         order_number=next_order_number(),
     )
     opening = emp.salary_records.get(change_type="opening")
@@ -105,7 +103,7 @@ def test_transfer_on_legacy_starts_then_transfers(actor: User, job_values: dict[
         salary=None,
         reason="",
         note="",
-        by=actor,
+        by=actor,
         order_number=next_order_number(),
     )
     records = list(emp.job_records.order_by(*history_range.ORDER))
@@ -126,7 +124,7 @@ def test_long_leave_legacy_keeps_taken_leave_and_leave_type(actor: User, job_val
         salary=Decimal("2000000"),
         reason="",
         note="",
-        by=actor,
+        by=actor,
         order_number=next_order_number(),
     )
     emp.refresh_from_db()
@@ -145,7 +143,7 @@ def test_left_legacy_keeps_fired_reason_and_died(actor: User, job_values: dict[s
         salary=Decimal("2000000"),
         reason="",
         note="",
-        by=actor,
+        by=actor,
         order_number=next_order_number(),
     )
     emp.refresh_from_db()
@@ -161,49 +159,20 @@ def test_start_from_macs_twice_creates_nothing_new(actor: User, job_values: dict
     assert (emp.job_records.count(), emp.salary_records.count(), ActivityEntry.objects.count()) == counts
 
 
-def test_missing_department_is_asked_and_required(client: Client, actor: User, job_values: dict[str, Any]) -> None:
-    emp = _legacy(actor, job_values, department=None)
-    login_as(client, "Accountant")
-    url = f"/employees/{emp.pk}/event/salary_change/"
-    assert 'name="start_department"' in client.get(url).content.decode()
-    data = {"effective": TODAY.isoformat(), "salary": "2000000", "reason": "", "note": ""}
-    response = client.post(url, data)
-    assert response.status_code == 200 and not Event.objects.exists()
-    assert not emp.job_records.exists() and not emp.salary_records.exists()
-
-
-def test_missing_department_saved_with_form_creates_start(
-    client: Client, actor: User, job_values: dict[str, Any]
-) -> None:
-    emp = _legacy(actor, job_values, department=None)
-    login_as(client, "Accountant")
-    url = f"/employees/{emp.pk}/event/salary_change/"
-    data = {
-        "effective": TODAY.isoformat(),
-        "salary": "2000000",
-        "reason": "",
-        "note": "",
-        "start_department": job_values["department"].pk,
-        "start_position": job_values["position"].pk,
-    }
-    assert client.post(url, data).status_code == 204
-    assert emp.job_records.get().department_id == job_values["department"].pk
-
-
-def test_menu_shows_for_legacy_employee(client: Client, actor: User, job_values: dict[str, Any]) -> None:
-    emp = _legacy(actor, job_values)
-    login_as(client, "Accountant")
-    body = client.get(f"/employees/{emp.pk}/").content.decode()
-    assert f"/employees/{emp.pk}/event/salary_change/" in body
-
-
 @pytest.mark.parametrize(("emptype", "status", "wagetest"), [(6, "elder", None), (8, "active", 1), (9, "active", 2)])
 def test_unmodelled_macs_emptype_survives_the_first_event(
     actor: User, job_values: dict[str, Any], emptype: int, status: str, wagetest: int | None
 ) -> None:
     emp = _legacy(actor, job_values, emptype=emptype, status=status, wagetest=wagetest)
     events.record(
-        emp, type="salary_change", effective=TODAY, changes={}, salary=Decimal("2000000"), reason="", note="", by=actor,
+        emp,
+        type="salary_change",
+        effective=TODAY,
+        changes={},
+        salary=Decimal("2000000"),
+        reason="",
+        note="",
+        by=actor,
         order_number=next_order_number(),
     )
     emp.refresh_from_db()

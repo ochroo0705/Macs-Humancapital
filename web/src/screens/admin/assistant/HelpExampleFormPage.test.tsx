@@ -107,7 +107,9 @@ describe("HelpExampleFormPage", () => {
     renderAt("/admin-app/help-examples/new/?source=4");
     const question = (await screen.findByLabelText(/Асуулт/)) as HTMLTextAreaElement;
     expect(question.value).toBe("Сайн уу?");
-    const query = h.get.mock.calls[0][1] as { params: { query: Record<string, unknown> } };
+    // The first GET may be the back link's home request; the form's own request is the one with query params.
+    const formCall = h.get.mock.calls.find((call) => call[0] !== "/api/v1/admin-panel");
+    const query = formCall?.[1] as { params: { query: Record<string, unknown> } };
     expect(query.params.query.source).toBe("4");
     expect(document.querySelector('[name="source"]')).toBeNull();
     expect(screen.getByText("Асуулт #4")).toBeTruthy();
@@ -137,8 +139,8 @@ describe("HelpExampleFormPage", () => {
   it("a saved add opens the new row and shows the name warning there", async () => {
     const warning = "⚠ Нэр байж магадгүй: «Бат»";
     h.post.mockResolvedValue(answer(200, { ok: true, id: 9, field_errors: {}, form_errors: [], warning }));
-    h.get.mockImplementation(async (_path: string, init: { params: { query: Record<string, unknown> } }) => {
-      if (init.params.query.pk === 9) return answer(200, { ...ADD_FORM, id: 9, is_new: false });
+    h.get.mockImplementation(async (_path: string, init?: { params: { query: Record<string, unknown> } }) => {
+      if (init?.params.query.pk === 9) return answer(200, { ...ADD_FORM, id: 9, is_new: false });
       return answer(200, ADD_FORM);
     });
     renderAt("/admin-app/help-examples/new/?source=4");

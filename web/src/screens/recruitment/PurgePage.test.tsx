@@ -109,7 +109,7 @@ describe("PurgePage: the retention sentence", () => {
     renderPage();
 
     const link = await screen.findByRole("link", { name: "Хадгалах хугацаа өөрчлөх" });
-    expect(link.getAttribute("href")).toBe("/admin/recruitment/recruitmentsettings/");
+    expect(link.getAttribute("href")).toBe("/admin-app/recruitment-settings/");
     expect(screen.queryByText("Хугацааг админ өөрчилнө.")).toBeNull();
     expect(screen.getByText(/6 сарын дараа устгана/)).toBeTruthy();
   });

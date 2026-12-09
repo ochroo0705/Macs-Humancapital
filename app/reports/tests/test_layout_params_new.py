@@ -9,12 +9,9 @@ from typing import Any
 import pytest
 from accounts.models import User
 from django.http import QueryDict
-from django.test import Client
-from django.urls import reverse
 
 from reports.filters import Filters, parse_filters, to_query
 from reports.layouts import LayoutSpec, clean_params, resolve, used_params
-from reports.registry import REPORTS
 from reports.table import restricted_filters
 from reports.types import Column, Report
 
@@ -246,30 +243,3 @@ def test_lrep_is_not_written_for_other_layouts(accountant_user: User, layout: st
     assert "lrep" not in to_query(used_params(f, resolve(report, accountant_user, f)))
 
 
-def test_layout_switch_links_carry_none_of_the_new_parameters(
-    client: Client, login_hr: User, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    report = _report(("board", "timeline", "chart", "pivot", "calendar"), group_options=("dept",))
-    monkeypatch.setitem(REPORTS, report.key, report)
-    response = client.get(
-        reverse("reports:report", args=[report.key]),
-        {
-            "layout": "chart",
-            "lby": "dept",
-            "lgrain": "quarter",
-            "lshow": "pct",
-            "lsort": "value",
-            "lorder": "count",
-            "lrep": "1",
-            "lweek": "2026-11-09",
-            "lyear": "2026",
-            "lgroup": "dept",
-            "lval2": "count",
-        },
-    )
-    assert response.status_code == 200
-    urls = response.context["layout_urls"]
-    assert len(urls) > 1
-    for url in urls.values():
-        for name in NEW:
-            assert f"{name}=" not in url, (name, url)

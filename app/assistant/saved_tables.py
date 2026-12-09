@@ -11,6 +11,11 @@ def visible_to(user: User) -> QuerySet[SavedTable]:
     return SavedTable.objects.filter(Q(visibility="shared") | Q(author=user)).order_by("name")
 
 
+def own_tables(user: User) -> QuerySet[SavedTable]:
+    """The user's own tables, shared and private, newest first. Does not check the workspace gate; the API does."""
+    return SavedTable.objects.filter(author=user).select_related("author").order_by("-updated_at")
+
+
 VISIBILITIES = ("shared", "private")
 
 

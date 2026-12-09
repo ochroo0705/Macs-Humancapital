@@ -15,9 +15,9 @@ from django.test import Client
 from django.utils import timezone
 from employees.models import Employee, Event, HrOrder, OrderState
 from employees.services import events, history, macs_writes
+from employees.services.session_flash import ORDER_WARNING_KEY
 from employees.tests.conftest import hire_values
 from employees.tests.helpers import next_order_number, record_signed
-from employees.views import ORDER_WARNING_KEY
 from macs.models import Command
 
 pytestmark = pytest.mark.django_db

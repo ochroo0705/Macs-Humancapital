@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from django.urls import reverse
+from config import paths
 
 from assistant.entry import HelpEntry
 
@@ -27,17 +27,17 @@ def test_url_uses_fixed_args() -> None:
 
 
 def test_url_without_args() -> None:
-    assert _entry().url() == reverse("leave:balances")
+    assert _entry().url() == paths.leave_balances()
 
 
 def test_person_url_with_tab() -> None:
     entry = _entry(person_tab="personal")
-    assert entry.person_url(5) == reverse("employees:detail", args=[5]) + "#personal"
+    assert entry.person_url(5) == paths.employee(5) + "#personal"
 
 
 def test_person_url_plain() -> None:
     entry = _entry(person_tab="")
-    assert entry.person_url(5) == reverse("employees:detail", args=[5])
+    assert entry.person_url(5) == paths.employee(5)
     assert "#" not in entry.person_url(5)
 
 

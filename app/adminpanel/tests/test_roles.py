@@ -5,7 +5,6 @@ import pytest
 from accounts import roles
 from accounts.models import SystemLogEntry, User
 from checklists.models import ChecklistKind, ChecklistTemplate, ChecklistTemplateTask
-from django.contrib.admin.models import ADDITION, CHANGE, DELETION, LogEntry
 from django.contrib.auth.models import Group, Permission
 from django.core.exceptions import PermissionDenied
 from django.db import connection
@@ -13,6 +12,7 @@ from django.http import Http404
 from django.test.utils import CaptureQueriesContext
 from django.utils.translation import gettext
 
+from adminpanel.models import ADDITION, CHANGE, DELETION, AdminAction
 from adminpanel.rights import ESCALATION_MESSAGE
 from adminpanel.roles import (
     CHECKLIST_OWNER_DELETE_MESSAGE,
@@ -79,7 +79,7 @@ def test_save_new_role_sets_exact_permissions(superuser: User) -> None:
     assert result["ok"] is True
     group = Group.objects.get(name="Шинэ эрх")
     assert set(group.permissions.values_list("pk", flat=True)) == set(ids)
-    entry = LogEntry.objects.get(object_id=str(group.pk), user_id=superuser.pk)
+    entry = AdminAction.objects.get(object_id=str(group.pk), user_id=superuser.pk)
     assert entry.action_flag == ADDITION
 
 
@@ -131,7 +131,7 @@ def test_delete_refused_when_role_owns_a_checklist_task(superuser: User) -> None
         delete_role(superuser, group.pk)
     assert str(refused.value.args[0]) == CHECKLIST_OWNER_DELETE_MESSAGE
     assert Group.objects.filter(pk=group.pk).exists()
-    assert not LogEntry.objects.filter(object_id=str(group.pk), action_flag=DELETION).exists()
+    assert not AdminAction.objects.filter(object_id=str(group.pk), action_flag=DELETION).exists()
 
 
 def test_delete_unused_custom_role_ok_and_logged(superuser: User) -> None:
@@ -139,7 +139,7 @@ def test_delete_unused_custom_role_ok_and_logged(superuser: User) -> None:
     group_pk = group.pk
     delete_role(superuser, group_pk)
     assert not Group.objects.filter(pk=group_pk).exists()
-    assert LogEntry.objects.filter(object_id=str(group_pk), action_flag=DELETION, user_id=superuser.pk).exists()
+    assert AdminAction.objects.filter(object_id=str(group_pk), action_flag=DELETION, user_id=superuser.pk).exists()
 
 
 def test_hr_user_cannot_see_roles_404() -> None:
@@ -156,7 +156,7 @@ def test_save_writes_system_log_line(superuser: User) -> None:
     result = save_role(superuser, group.pk, group.name, ids)
     assert result["ok"] is True
     assert scoped.count() > before
-    assert LogEntry.objects.filter(object_id=str(group.pk), action_flag=CHANGE, user_id=superuser.pk).exists()
+    assert AdminAction.objects.filter(object_id=str(group.pk), action_flag=CHANGE, user_id=superuser.pk).exists()
 
 
 def test_list_query_count_fixed(superuser: User) -> None:

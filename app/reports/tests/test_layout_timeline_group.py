@@ -1,7 +1,6 @@
 """The timeline grouped by a category column (lgroup): groups in label order with the blank last, bars sorted by start
 inside a group, counts over every filtered row, the cap over all groups, a hidden column ignored, and the page."""
 
-import re
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import date, timedelta
@@ -9,8 +8,6 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from accounts.models import User
-from django.test import Client
 
 from reports import layouts as layouts_mod
 from reports.filters import Filters
@@ -224,45 +221,3 @@ def _page_rows() -> list[Any]:
     ]
 
 
-def test_group_select_is_offered_for_the_timeline(
-    client: Client, login_as: Callable[..., User], use_rows: Callable[[list[Any]], None]
-) -> None:
-    use_rows(_page_rows())
-    login_as(client, "HR")
-    page = client.get(PAGE, {"layout": "timeline", "lby": "start", "lby2": "end", "lyear": "all"}).content.decode()
-    select = re.search(r'<select name="lgroup".*?</select>', page, re.S)
-    assert select is not None
-    assert "Бүлэглэх" in page
-    assert '<option value="" selected>—</option>' in select.group(0)
-    assert '<option value="dept">Хэлтэс</option>' in select.group(0)
-
-
-def test_group_select_is_not_offered_for_the_board(
-    client: Client, login_as: Callable[..., User], use_rows: Callable[[list[Any]], None]
-) -> None:
-    use_rows(_page_rows())
-    login_as(client, "HR")
-    page = client.get(PAGE, {"layout": "board", "lby": "dept"}).content.decode()
-    assert 'name="lgroup"' not in page
-
-
-def test_group_headings_render_label_and_count(
-    client: Client, login_as: Callable[..., User], use_rows: Callable[[list[Any]], None]
-) -> None:
-    use_rows(_page_rows())
-    login_as(client, "HR")
-    address = {"layout": "timeline", "lby": "start", "lby2": "end", "lgroup": "dept", "lyear": "all"}
-    page = client.get(PAGE, address).content.decode()
-    assert '<div class="w-48 shrink-0 truncate">Санхүү · 2</div>' in page
-    assert '<div class="w-48 shrink-0 truncate">Худалдаа · 1</div>' in page
-    assert page.index("Санхүү · 2") < page.index("Худалдаа · 1")
-
-
-def test_ungrouped_timeline_has_no_heading_rows(
-    client: Client, login_as: Callable[..., User], use_rows: Callable[[list[Any]], None]
-) -> None:
-    use_rows(_page_rows())
-    login_as(client, "HR")
-    page = client.get(PAGE, {"layout": "timeline", "lby": "start", "lby2": "end", "lyear": "all"}).content.decode()
-    assert "Санхүү · 2" not in page
-    assert 'text-slate-900"><div class="w-48 shrink-0 truncate">' not in page

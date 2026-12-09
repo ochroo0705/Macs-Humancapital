@@ -154,4 +154,52 @@ describe("api client", () => {
 
     expect(assignSpy).not.toHaveBeenCalled();
   });
+
+  it("sends a visitor with no session from a protected page to /login?next=<that page>", async () => {
+    const mod = await loadClient();
+    const assignSpy = vi
+      .spyOn(mod.nav, "assign")
+      .mockImplementation(() => undefined);
+    window.history.pushState({}, "", "/employees/today/");
+
+    mod.redirectToLogin();
+
+    expect(assignSpy).toHaveBeenCalledTimes(1);
+    expect(assignSpy).toHaveBeenCalledWith("/login?next=%2Femployees%2Ftoday%2F");
+  });
+
+  it("does not send the logout request's 401 to a login redirect (the logout control leaves by itself)", async () => {
+    const mod = await loadClient();
+    const assignSpy = vi
+      .spyOn(mod.nav, "assign")
+      .mockImplementation(() => undefined);
+    window.history.pushState({}, "", "/reports/");
+    fetchMock.mockImplementation(async () =>
+      jsonResponse(401, { field_errors: {}, form_errors: [], code: "not_authenticated" }),
+    );
+
+    const { response } = await mod.api.POST("/api/v1/auth/logout");
+
+    expect(response.status).toBe(401);
+    expect(assignSpy).not.toHaveBeenCalled();
+  });
+
+  it("does not send the logout request's 403 password_change_required to /password/change", async () => {
+    const mod = await loadClient();
+    const assignSpy = vi
+      .spyOn(mod.nav, "assign")
+      .mockImplementation(() => undefined);
+    fetchMock.mockResolvedValue(
+      jsonResponse(403, {
+        field_errors: {},
+        form_errors: [],
+        code: "password_change_required",
+      }),
+    );
+
+    const { response } = await mod.api.POST("/api/v1/auth/logout");
+
+    expect(response.status).toBe(403);
+    expect(assignSpy).not.toHaveBeenCalled();
+  });
 });

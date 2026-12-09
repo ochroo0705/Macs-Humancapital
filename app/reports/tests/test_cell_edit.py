@@ -107,7 +107,7 @@ def test_dry_run_returns_the_new_text_and_writes_nothing(hired: MacsEmployee) ->
 def test_database_error_during_the_write_is_refused_not_raised(
     hired: MacsEmployee, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from employees.views import DB_REFUSED
+    from employees.services.page_writes import DB_REFUSED
 
     manager = _user("HR", "cell_hr_db")
     loaded = _loaded(manager, hired)

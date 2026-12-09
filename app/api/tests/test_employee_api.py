@@ -12,10 +12,10 @@ from django.contrib.auth.models import Group
 from django.test import Client
 from django.utils import timezone
 from employees.listing import row_for
-from employees.models import Employee
+from employees.models import ActivityEntry, ActivityKind, Employee
 from employees.services import history, macs_writes
+from employees.services.session_flash import ONE_TIME_LOGIN_KEY
 from employees.tests.conftest import hire_values, link_login
-from employees.views import ONE_TIME_LOGIN_KEY
 
 pytestmark = pytest.mark.django_db
 
@@ -130,6 +130,12 @@ def test_user_without_the_salary_right_gets_no_salary_flag(hired: Employee) -> N
     assert body["can"]["view_salary"] is False
     assert body["can"]["manage"] is False
     assert body["can"]["record_leave"] is False
+    assert body["can"]["view_staff_list"] is False  # the back link goes to My page
+
+
+def test_hr_user_may_open_the_staff_list(hr_user: User, hired: Employee) -> None:
+    body = _client(hr_user).get(f"/api/v1/employees/{hired.pk}").json()
+    assert body["can"]["view_staff_list"] is True
 
 
 def test_one_time_login_comes_once_and_is_not_cached(hr_user: User, hired: Employee) -> None:
@@ -191,3 +197,11 @@ def test_no_job_gives_an_empty_position_line() -> None:
     facts = _facts_out(employee, None)
     assert facts["position"] == ""
     assert facts["position_line"] == ""
+
+SYSTEM_LABEL = "\u0421\u0438\u0441\u0442\u0435\u043c"  # the label of an activity line with no user (Систем)
+
+
+def test_latest_activity_without_a_user_is_labelled_system(hr_user: User, hired: Employee) -> None:
+    ActivityEntry.objects.create(employee=hired, by=None, kind=ActivityKind.NOTE, message="auto")
+    body = _client(hr_user).get(f"/api/v1/employees/{hired.pk}").json()
+    assert body["latest_activity"]["by"] == SYSTEM_LABEL

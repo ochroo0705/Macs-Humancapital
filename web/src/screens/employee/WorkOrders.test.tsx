@@ -1,13 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EmployeeWorkOut } from "../../api/employee";
-import { openLegacyEmployee } from "../../lib/AppLink";
 import { WorkOrders } from "./WorkOrders";
-
-vi.mock("../../lib/AppLink", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../lib/AppLink")>();
-  return { ...actual, openLegacyEmployee: vi.fn(), legacyOrigin: () => "http://legacy.test" };
-});
 
 // The own-order row, its «Файл хавсаргах» and «Түүх» call the pop-up openers from the provider. The test renders
 // WorkOrders alone, so the hook returns stubs.
@@ -86,7 +80,6 @@ function withOrders(rows: object[], extra: Partial<EmployeeWorkOut> = {}): Emplo
 }
 
 beforeEach(() => {
-  vi.mocked(openLegacyEmployee).mockClear();
   Object.values(popups).forEach((open) => open.mockClear());
 });
 
@@ -138,12 +131,11 @@ describe("WorkOrders", () => {
     expect(screen.queryByText("Файл харах")).toBeNull();
   });
 
-  it("file, Word and PDF links are the API paths without legacyOrigin", () => {
+  it("file, Word and PDF links are the API paths", () => {
     render(<WorkOrders work={withOrders([ownOrder])} pk={7} />);
     expect(screen.getByText("Word татах").closest("a")?.getAttribute("href")).toBe("/employees/7/order/5/document/");
     expect(screen.getByText("PDF татах").closest("a")?.getAttribute("href")).toBe("/employees/7/order/5/document/pdf/");
     expect(screen.getByText("Файл харах").closest("a")?.getAttribute("href")).not.toContain("legacy.test");
-    expect(openLegacyEmployee).not.toHaveBeenCalled();
   });
 
   it("omits the Word and PDF links when their URLs are empty", () => {
@@ -156,7 +148,6 @@ describe("WorkOrders", () => {
     render(<WorkOrders work={withOrders([{ ...ownOrder, can_upload: true }])} pk={7} />);
     fireEvent.click(screen.getByText("Файл хавсаргах"));
     expect(popups.openOrderUpload).toHaveBeenCalledWith(5);
-    expect(openLegacyEmployee).not.toHaveBeenCalled();
   });
 
   it("does not show the upload item without can_upload", () => {
@@ -168,21 +159,18 @@ describe("WorkOrders", () => {
     render(<WorkOrders work={withOrders([{ ...ownOrder, order_pk: null, can_upload: true }])} pk={7} />);
     fireEvent.click(screen.getByText("Файл хавсаргах"));
     expect(popups.openOrderUpload).not.toHaveBeenCalled();
-    expect(openLegacyEmployee).not.toHaveBeenCalled();
   });
 
   it("always shows the history item «Түүх», and it opens the history pop-up with the order's pk", () => {
     render(<WorkOrders work={withOrders([ownOrder])} pk={7} />);
     fireEvent.click(screen.getByText("Түүх"));
     expect(popups.openOrderHistory).toHaveBeenCalledWith(5);
-    expect(openLegacyEmployee).not.toHaveBeenCalled();
   });
 
   it("a history item on a row with no order pk calls no opener", () => {
     render(<WorkOrders work={withOrders([{ ...ownOrder, order_pk: null }])} pk={7} />);
     fireEvent.click(screen.getByText("Түүх"));
     expect(popups.openOrderHistory).not.toHaveBeenCalled();
-    expect(openLegacyEmployee).not.toHaveBeenCalled();
   });
 
   it("gives an editable row its id, the hover classes and a click that opens the edit pop-up with the order's pk", () => {
@@ -191,21 +179,18 @@ describe("WorkOrders", () => {
     expect(row?.className).toBe("cursor-pointer hover:bg-violet-50");
     fireEvent.click(row as Element);
     expect(popups.openOrderEdit).toHaveBeenCalledWith(5);
-    expect(openLegacyEmployee).not.toHaveBeenCalled();
   });
 
   it("an editable row with no order pk calls no opener on click", () => {
     const { container } = render(<WorkOrders work={withOrders([{ ...ownOrder, order_pk: null, can_edit: true }])} pk={7} />);
     fireEvent.click(container.querySelector("tbody tr") as Element);
     expect(popups.openOrderEdit).not.toHaveBeenCalled();
-    expect(openLegacyEmployee).not.toHaveBeenCalled();
   });
 
   it("does not open anything on a row that cannot be edited", () => {
     const { container } = render(<WorkOrders work={withOrders([ownOrder])} pk={7} />);
     fireEvent.click(container.querySelector("#order-5") as Element);
     expect(popups.openOrderEdit).not.toHaveBeenCalled();
-    expect(openLegacyEmployee).not.toHaveBeenCalled();
   });
 
   it("strikes through a cancelled row and shows the cancel note with a link to the cancelling order", () => {
@@ -228,7 +213,6 @@ describe("WorkOrders", () => {
     fireEvent.click(link as Element);
     expect(popups.openOrderDetail).toHaveBeenCalledWith(12);
     expect(popups.openOrderDetail).toHaveBeenCalledTimes(1);
-    expect(openLegacyEmployee).not.toHaveBeenCalled();
   });
 
   it("cancelled-by link opens that order's detail", () => {
@@ -244,7 +228,6 @@ describe("WorkOrders", () => {
     fireEvent.click(screen.getByText("№ 9"));
     expect(popups.openOrderDetail).toHaveBeenCalledWith(12);
     expect(popups.openOrderDetail).toHaveBeenCalledTimes(1);
-    expect(openLegacyEmployee).not.toHaveBeenCalled();
   });
 
   it("shows the cancelling number as plain text when the cancelling order is not one of ours", () => {
@@ -279,7 +262,6 @@ describe("WorkOrders", () => {
     expect(span?.className).toBe("text-xs text-slate-500");
     fireEvent.click(screen.getByText("харах"));
     expect(popups.openOrderDetail).toHaveBeenCalledWith(21);
-    expect(openLegacyEmployee).not.toHaveBeenCalled();
   });
 
   it("renders a MACS command row read-only, with no menu and the muted type", () => {

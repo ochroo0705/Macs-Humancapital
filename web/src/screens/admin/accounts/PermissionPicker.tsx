@@ -130,6 +130,9 @@ export function PermissionPicker({
                       label={
                         <>
                           {item.label}
+                          {item.help ? (
+                            <span className="block text-xs font-normal text-slate-500">{item.help}</span>
+                          ) : null}
                           {isLocked && direct ? (
                             <span className="ml-2 rounded bg-violet-100 px-1.5 text-xs text-violet-700">+ шууд</span>
                           ) : null}

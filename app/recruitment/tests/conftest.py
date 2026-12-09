@@ -8,8 +8,8 @@ from typing import Any
 import pytest
 from accounts.models import User
 from django.contrib.auth.models import Permission
-from employees.tests.helpers import next_order_number
 from employees.services import history, macs_writes
+from employees.tests.helpers import next_order_number
 from macs.models import Department, Employee, Position
 from pytest_django.fixtures import SettingsWrapper
 

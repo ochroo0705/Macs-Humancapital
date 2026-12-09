@@ -16,10 +16,13 @@ export interface StickyStripProps {
 // The filter panel is the parent of the form #report-filters (report_sticky.js). A layout without a filter bar (cards,
 // board, chart, ...) has no form: the tool ribbon above it stands in, so the strip still appears (report.html draws the
 // strip for every layout).
+// On a phone the panel is folded (display: none), so it has no box and would measure as "already scrolled away": the
+// strip would sit on the page's tabs from the first moment. A folded panel falls back to the tool ribbon.
 function filterPanel(): HTMLElement | null {
   const form = document.getElementById("report-filters");
-  if (form) return form.parentElement;
-  return document.querySelector<HTMLElement>("[data-sticky-anchor]");
+  const panel = form?.parentElement ?? null;
+  if (panel && panel.getClientRects().length > 0) return panel;
+  return document.querySelector<HTMLElement>("[data-sticky-anchor]") ?? panel;
 }
 
 // The text of one chip for an applied filter holder (report_sticky.js chipText): the selected option, «Хайлт: …» for the

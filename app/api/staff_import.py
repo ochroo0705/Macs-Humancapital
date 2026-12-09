@@ -27,8 +27,8 @@ from django.utils import timezone
 from employees import access
 from employees.models import StaffImportDraft
 from employees.staff_import import reader, service, template
+from employees.staff_import.constants import PREVIEW_ERRORS, REJECTED_NAME, STATUS_LOOK
 from employees.staff_import.fields import BY_KEY
-from employees.staff_import.views import PREVIEW_ERRORS, REJECTED_NAME, STATUS_LOOK
 from ninja import File, Router, Schema
 from ninja.files import UploadedFile
 from ninja.security import django_auth

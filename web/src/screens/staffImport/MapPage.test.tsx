@@ -48,7 +48,7 @@ function mapOf(overrides: Partial<StaffImportMapOut> = {}): StaffImportMapOut {
     ],
     date_format: "iso",
     date_formats: [
-      { value: "iso", label: "ЖЖЖЖ-СС-ӨӨ" },
+      { value: "iso", label: "YYYY-MM-DD" },
       { value: "dmy", label: "ӨӨ-СС-ЖЖЖЖ" },
     ],
     defaults: { start: "", department: "", position: "", branch: "", citizenship: "", work_conditions: "" },

@@ -17,10 +17,10 @@ from django.utils import timezone
 
 from employees import access
 from employees.forms import JobCorrectionForm, SalaryCorrectionForm
+from employees.hr_format import mnt
 from employees.models import CompanySettings, Employee, Event, JobRecord, SalaryRecord
 from employees.services import history
 from employees.services.display import shown
-from employees.templatetags.hr import mnt
 
 HistoryError = history.HistoryError
 DB_REFUSED = "Мэдээллийг хадгалж чадсангүй: утга хэт урт эсвэл зөвшөөрөгдөөгүй байна."

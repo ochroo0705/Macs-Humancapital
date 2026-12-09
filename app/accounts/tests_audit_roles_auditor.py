@@ -98,27 +98,6 @@ def test_migration_reverse_keeps_group_with_users_and_deletes_empty_group() -> N
     assert not Group.objects.filter(name=AUDITOR).exists()
 
 
-def test_landing_page_goes_to_system_log_for_auditor() -> None:
-    response = _client(_auditor()).get("/")
-    assert response.status_code == 302
-    assert response["Location"] == "/logs/system/"
-
-
-def test_landing_page_goes_to_today_for_hr() -> None:
-    user = User.objects.create_user("auditor_hr_user", password=PASSWORD)  # noqa: S106
-    user.groups.add(Group.objects.get(name=HR))
-    response = _client(User.objects.get(pk=user.pk)).get("/")
-    assert response.status_code == 302
-    assert response["Location"] == "/employees/today/"
-
-
-def test_landing_page_goes_to_today_for_admin() -> None:
-    user = User.objects.create_user("auditor_admin_user", password=PASSWORD)  # noqa: S106
-    user.groups.add(Group.objects.get(name=ADMIN))
-    response = _client(User.objects.get(pk=user.pk)).get("/")
-    assert response["Location"] == "/employees/today/"
-
-
 def test_auditor_and_employee_roles_hold_no_recruitment_or_checklist_rights() -> None:
     for name in (AUDITOR, EMPLOYEE):
         keys = _perm_keys(name)

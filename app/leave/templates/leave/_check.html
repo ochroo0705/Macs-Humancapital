@@ -1,6 +1,0 @@
-<div class="rounded-lg bg-slate-50 p-3">
-  {% for e in check.errors %}<p class="text-red-700">{{ e }}</p>{% endfor %}
-  {% if not check.errors %}<p><b>{{ check.working_days }}</b> ажлын өдөр{% if check.balance_after is not None %} · үлдэх: <b>{{ check.balance_after }}</b>{% endif %}</p>{% endif %}
-  {% if check.period %}<p class="text-slate-500">Хугацаа: {{ check.period.start|date:"Y-m-d" }} – {{ check.period.end|date:"Y-m-d" }}</p>{% endif %}
-  {% for w in check.warnings %}<p class="text-amber-700">{{ w }}</p>{% endfor %}
-</div>

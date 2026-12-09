@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import threading
 import time
 from collections.abc import AsyncIterator, Iterator
@@ -19,7 +18,6 @@ from starlette.routing import Route
 from front_server.app import create_app
 
 STACK_INDEX = "<!doctype html><title>stack</title>"
-STACK_PORTED = ["^/employees/\\d+/$"]
 START_TIMEOUT = 10.0
 ALL_METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
 STREAM_WAIT = 30.0
@@ -126,12 +124,12 @@ def _stub_django(requests: list[tuple[str, str]], release: threading.Event) -> S
     return Starlette(
         routes=[
             Route("/api/echo", echo, methods=ALL_METHODS),
-            Route("/two-cookies", two_cookies, methods=ALL_METHODS),
-            Route("/raw-header", raw_header, methods=ALL_METHODS),
-            Route("/redirect", redirect, methods=ALL_METHODS),
-            Route("/file", file, methods=ALL_METHODS),
-            Route("/stream", stream, methods=ALL_METHODS),
-            Route("/upload", upload, methods=ALL_METHODS),
+            Route("/api/two-cookies", two_cookies, methods=ALL_METHODS),
+            Route("/api/raw-header", raw_header, methods=ALL_METHODS),
+            Route("/api/redirect", redirect, methods=ALL_METHODS),
+            Route("/api/file", file, methods=ALL_METHODS),
+            Route("/api/stream", stream, methods=ALL_METHODS),
+            Route("/api/upload", upload, methods=ALL_METHODS),
             Route("/{path:path}", echo, methods=ALL_METHODS),
         ]
     )
@@ -159,7 +157,6 @@ def stack(tmp_path: Path) -> Iterator[Stack]:
     dist = tmp_path / "dist"
     dist.mkdir()
     (dist / "index.html").write_text(STACK_INDEX, encoding="utf-8")
-    (dist / "ported.json").write_text(json.dumps(STACK_PORTED), encoding="utf-8")
 
     stub = _start(_stub_django(requests, release))
     front = _start(create_app(dist, f"http://127.0.0.1:{stub.port}"))

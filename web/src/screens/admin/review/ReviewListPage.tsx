@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -40,6 +40,22 @@ const FAILED_TEXT = "Үйлдэл амжилтгүй боллоо.";
 const TICK_LABEL = "Сонгох";
 const LINK_TARGET = "inline-flex min-h-11 items-center text-violet-700 hover:underline";
 const DIMMED = "text-slate-400 line-through";
+// The slugs whose list has an add link in its header, with the address of their add form and the button's text.
+const ADD_LINKS: Record<string, { to: string; label: string }> = {
+  "help-examples": { to: "/admin-app/help-examples/new/", label: "Нэмэх" },
+  "mcp-tokens": { to: "/admin-app/mcp-tokens/new/", label: "Токен үүсгэх" },
+};
+
+// Optional, for a list that needs a notice above it (the token list's plan notice) or hides its add link. Both default
+// to the plain list, so no other review list changes.
+export interface ReviewListPageProps {
+  notice?: ReactNode;
+  addAllowed?: boolean;
+  // When true and the list has no rows at all (total 0, no search, no filter applied), only the title and the notice
+  // show: no search box, filter, action bar, table or empty line. A list with rows, or a search that matched nothing,
+  // keeps its controls.
+  hideControlsWhenEmpty?: boolean;
+}
 
 type Note = { text: string; isError: boolean };
 const NO_NOTE: Note = { text: "", isError: false };
@@ -52,7 +68,7 @@ function failureText(error: unknown): string {
   return FAILED_TEXT;
 }
 
-export function ReviewListPage() {
+export function ReviewListPage({ notice, addAllowed = true, hideControlsWhenEmpty = false }: ReviewListPageProps = {}) {
   const { slug = "" } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -186,6 +202,11 @@ export function ReviewListPage() {
     else setAsking(null);
   }
 
+  // "No tokens at all": the answer is empty and nothing narrows it, so the empty result is the whole data.
+  const bare =
+    hideControlsWhenEmpty && view !== undefined && view.total === 0 && q === "" && Object.keys(filters).length === 0;
+  const showList = view !== undefined && !bare;
+
   const actions = view?.actions ?? [];
   const selectable = actions.length > 0;
   // The correction form opens from a question (help-questions), and the list of examples has its own add (help-examples).
@@ -195,18 +216,16 @@ export function ReviewListPage() {
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
-        <AppLink to="/admin-app/" className="text-sm text-violet-700 hover:underline">
-          ← Админ хэсэг
-        </AppLink>
         <h1 className="mr-auto text-xl font-semibold">{view?.label ?? ""}</h1>
-        {view?.can_add && slug === "help-examples" ? (
-          <AppLink to="/admin-app/help-examples/new/" className={BUTTON_CLASS}>
-            Нэмэх
+        {view?.can_add && addAllowed && ADD_LINKS[slug] ? (
+          <AppLink to={ADD_LINKS[slug].to} className={BUTTON_CLASS}>
+            {ADD_LINKS[slug].label}
           </AppLink>
         ) : null}
       </div>
+      {notice}
 
-      {view !== undefined ? (
+      {showList ? (
         <form method="get" className="mt-4" role="search" onSubmit={onSubmit}>
           <input
             type="search"
@@ -221,7 +240,7 @@ export function ReviewListPage() {
         </form>
       ) : null}
 
-      {view !== undefined ? <ReviewFilters filters={view.filters} values={filters} onChange={setFilter} /> : null}
+      {showList ? <ReviewFilters filters={view.filters} values={filters} onChange={setFilter} /> : null}
 
       {query.isError ? (
         <p role="alert" className="mt-4 text-sm text-red-600">
@@ -229,15 +248,17 @@ export function ReviewListPage() {
         </p>
       ) : null}
 
-      {view !== undefined ? (
+      {showList ? (
         <ActionBar actions={actions} count={ticked.size} asking={asking} busy={busy} onPick={pick} onAnswer={answer} />
       ) : null}
 
+      {showList ? (
       <p role="status" className={cn("mt-3 min-h-5 text-sm", note.isError ? "text-red-600" : "text-slate-700")}>
         {note.text}
       </p>
+      ) : null}
 
-      {view !== undefined && (
+      {showList && (
         <>
           {/* The table scrolls inside its own box; the page itself never scrolls sideways (phone width 375 px). */}
           <div className="mt-2 overflow-x-auto rounded-xl border border-slate-200 bg-surface">

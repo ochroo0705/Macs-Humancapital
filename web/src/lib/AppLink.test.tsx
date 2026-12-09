@@ -2,50 +2,11 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router";
 import { AppLink } from "./AppLink";
-import { isPorted } from "./ported";
-
-describe("isPorted", () => {
-  it("ignores the query string and hash", () => {
-    expect(isPorted("/me/?x=1")).toBe(true);
-    expect(isPorted("/me/#top")).toBe(true);
-  });
-
-  it("treats the order register as ported, and a Django-only page as not", () => {
-    expect(isPorted("/employees/orders/")).toBe(true);
-    expect(isPorted("/reports/orders/excel/")).toBe(false);
-  });
-
-  it("isPorted true for /employees/orders/print/", () => {
-    expect(isPorted("/employees/orders/print/")).toBe(true);
-    expect(isPorted("/employees/orders/print/?year=2026&state=registered")).toBe(true);
-    expect(isPorted("/employees/orders/print")).toBe(false);
-  });
-
-  it("treats the add-employee page as ported, with or without its query string", () => {
-    expect(isPorted("/employees/new/")).toBe(true);
-    expect(isPorted("/employees/new/?candidate=3")).toBe(true);
-  });
-
-  it("treats both log pages as ported, and their Excel exports as Django-only", () => {
-    expect(isPorted("/logs/")).toBe(true);
-    expect(isPorted("/logs/?q=test&kind=note")).toBe(true);
-    expect(isPorted("/logs/system/")).toBe(true);
-    expect(isPorted("/logs/system/?category=auth")).toBe(true);
-    expect(isPorted("/api/v1/logs/employee/export")).toBe(false);
-    expect(isPorted("/api/v1/logs/system/export?q=test")).toBe(false);
-  });
-
-  it("needs the trailing slash for the add-employee page, like the other ported routes", () => {
-    expect(isPorted("/employees/new")).toBe(false);
-    expect(isPorted("/employees/company")).toBe(false);
-  });
-});
 
 describe("AppLink", () => {
   const originalLocation = window.location;
 
   beforeEach(() => {
-    vi.stubEnv("VITE_LEGACY_ORIGIN", "http://dj");
     Object.defineProperty(window, "location", {
       value: { href: "" },
       writable: true,
@@ -55,7 +16,7 @@ describe("AppLink", () => {
 
   afterEach(() => {
     cleanup();
-    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
     Object.defineProperty(window, "location", {
       value: originalLocation,
       writable: true,
@@ -63,18 +24,34 @@ describe("AppLink", () => {
     });
   });
 
-  it("renders a full-page link into the Django UI for a path that is not ported", () => {
+  it("renders a router link for a path that has no React route, with no console warning", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     render(
       <MemoryRouter>
-        <AppLink to="/reports/orders/excel/">Profile</AppLink>
+        <AppLink to="/nope/">Nope</AppLink>
       </MemoryRouter>,
     );
-    expect(screen.getByRole("link", { name: "Profile" }).getAttribute("href")).toBe(
-      "http://dj/reports/orders/excel/",
-    );
+    const link = screen.getByRole("link", { name: "Nope" });
+    expect(link.getAttribute("href")).toBe("/nope/");
+    expect(warn).not.toHaveBeenCalled();
+    fireEvent.click(link);
+    expect(window.location.href).toBe("");
   });
 
-  it("renders an in-app link for the add-employee page", () => {
+  it("renders a router link for a React admin screen (/admin-app/)", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    render(
+      <MemoryRouter>
+        <AppLink to="/admin-app/recruitment-settings/">Хадгалах</AppLink>
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("link", { name: "Хадгалах" }).getAttribute("href")).toBe(
+      "/admin-app/recruitment-settings/",
+    );
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("renders a router link for the add-employee page", () => {
     render(
       <MemoryRouter>
         <AppLink to="/employees/new/">Ажилтан нэмэх</AppLink>
@@ -83,34 +60,7 @@ describe("AppLink", () => {
     expect(screen.getByRole("link", { name: "Ажилтан нэмэх" }).getAttribute("href")).toBe("/employees/new/");
   });
 
-  it("renders a router link for a ported path", () => {
-    render(
-      <MemoryRouter>
-        <AppLink to="/me/">Me</AppLink>
-      </MemoryRouter>,
-    );
-    expect(screen.getByRole("link", { name: "Me" }).getAttribute("href")).toBe("/me/");
-  });
-
-  it("renders a plain href for a fragment without the origin prefix", () => {
-    render(
-      <MemoryRouter>
-        <AppLink to="#attention">Диаграм</AppLink>
-      </MemoryRouter>,
-    );
-    expect(screen.getByRole("link", { name: "Диаграм" }).getAttribute("href")).toBe("#attention");
-  });
-
-  it("renders a plain href for an absolute URL without the origin prefix", () => {
-    render(
-      <MemoryRouter>
-        <AppLink to="https://x/y">Гадаад</AppLink>
-      </MemoryRouter>,
-    );
-    expect(screen.getByRole("link", { name: "Гадаад" }).getAttribute("href")).toBe("https://x/y");
-  });
-
-  it("keeps the query string on a ported path", () => {
+  it("keeps the query string on a router link", () => {
     render(
       <MemoryRouter>
         <AppLink to="/me/?x=1">Me</AppLink>
@@ -119,7 +69,33 @@ describe("AppLink", () => {
     expect(screen.getByRole("link", { name: "Me" }).getAttribute("href")).toBe("/me/?x=1");
   });
 
-  it("passes data-testid, title and onClick through a ported link", () => {
+  it("keeps plain anchors for #x, ?q=1, https://x and mailto:", () => {
+    render(
+      <MemoryRouter>
+        <AppLink to="#attention">Фрагмент</AppLink>
+        <AppLink to="?q=1">Асуулга</AppLink>
+        <AppLink to="https://x/y">Гадаад</AppLink>
+        <AppLink to="mailto:a@b.mn">Имэйл</AppLink>
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("link", { name: "Фрагмент" }).getAttribute("href")).toBe("#attention");
+    expect(screen.getByRole("link", { name: "Асуулга" }).getAttribute("href")).toBe("?q=1");
+    expect(screen.getByRole("link", { name: "Гадаад" }).getAttribute("href")).toBe("https://x/y");
+    expect(screen.getByRole("link", { name: "Имэйл" }).getAttribute("href")).toBe("mailto:a@b.mn");
+  });
+
+  it("keeps a protocol-relative //host target as a plain anchor", () => {
+    render(
+      <MemoryRouter>
+        <AppLink to="//example.com/x">Хост</AppLink>
+      </MemoryRouter>,
+    );
+    const link = screen.getByRole("link", { name: "Хост" });
+    expect(link.tagName).toBe("A");
+    expect(link.getAttribute("href")).toBe("//example.com/x");
+  });
+
+  it("passes data-testid, title and onClick through a router link", () => {
     const onClick = vi.fn();
     render(
       <MemoryRouter>
@@ -134,7 +110,7 @@ describe("AppLink", () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
-  it("leaves a ported link with a target to the browser", () => {
+  it("leaves a router link with a target to the browser", () => {
     const start = vi.fn();
     (document as unknown as { startViewTransition?: unknown }).startViewTransition = start;
     render(

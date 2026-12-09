@@ -50,7 +50,6 @@ describe("TodayHeader", () => {
   const originalLocation = window.location;
 
   beforeEach(() => {
-    vi.stubEnv("VITE_LEGACY_ORIGIN", "http://dj");
     Object.defineProperty(window, "location", {
       value: { href: "" },
       writable: true,

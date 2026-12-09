@@ -1,10 +1,8 @@
-from collections.abc import Callable
 from datetime import date
 from typing import Any
 
 import pytest
 from accounts.models import User
-from django.test import Client
 from django.utils import timezone
 from employees.models import Employee
 from macs.models import FamilyRelation, FamilyRow, PresentRow, PresentType
@@ -94,20 +92,6 @@ def test_given_flag_text(hr_user: User, actor: User, job_values: dict[str, Any],
     _gift(legacy(actor, job_values), kind, given=0)
     values = sorted(str(_column(GIVEN, "given").value(r)) for r in GIVEN.rows(hr_user, Filters(year=2025)))
     assert values == ["Тийм", "Үгүй"]
-
-
-def test_gift_list_refused_for_accountant_and_employee(client: Client, login_as: Callable[..., User]) -> None:
-    for role in ("Accountant", "Employee"):
-        login_as(client, role, f"viewer-{role}")
-        assert client.get("/reports/gifts-given/").status_code == 403
-        assert client.get("/reports/gifts-due/").status_code == 403
-        client.logout()
-
-
-def test_gift_list_pages_print_and_excel_open(client: Client, login_hr: User) -> None:
-    for key in ("gifts-given", "gifts-due"):
-        for suffix in ("", "print/", "excel/"):
-            assert client.get(f"/reports/{key}/{suffix}").status_code == 200
 
 
 def test_group_options_are_real_column_keys() -> None:

@@ -220,12 +220,6 @@ export function CompanyFormPage() {
 
   return (
     <>
-      <nav className="flex flex-wrap items-center gap-2 text-sm" aria-label="Замын хэсэг">
-        <AppLink to="/admin-app/" className="text-violet-700 hover:underline">
-          Админ хэсэг
-        </AppLink>
-      </nav>
-
       {data === undefined ? (
         query.isError ? (
           <p role="alert" className="mt-4 text-sm text-red-600">

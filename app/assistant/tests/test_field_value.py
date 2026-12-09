@@ -5,10 +5,10 @@ from decimal import Decimal
 import pytest
 from accounts.models import User
 from django.contrib.auth.models import Group
-from employees.tests.helpers import next_order_number
 from employees.models import Employee
 from employees.services import history, macs_writes
 from employees.tests.conftest import _no_offboarding_templates, hire_values, link_login  # noqa: F401 (autouse)
+from employees.tests.helpers import next_order_number
 
 from assistant.fields import FieldValue, field_by_key, field_value
 

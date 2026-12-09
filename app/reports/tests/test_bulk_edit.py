@@ -8,11 +8,11 @@ import pytest
 from accounts.models import User
 from django import forms
 from django.contrib.auth.models import Group
-from employees.tests.helpers import next_order_number
 from employees.forms import EmployeeForm
 from employees.models import ActivityEntry, Employee
 from employees.services import history
 from employees.tests.conftest import hire_values, named
+from employees.tests.helpers import next_order_number
 from macs.models import Bank
 from macs.models import Employee as MacsEmployee
 

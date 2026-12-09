@@ -3,7 +3,6 @@ caption, the money rule for small groups, a hidden column dropped, the percent o
 bar's «Утга 2» select."""
 
 import re
-from collections.abc import Callable
 from datetime import date
 from types import SimpleNamespace
 from typing import Any
@@ -11,8 +10,6 @@ from typing import Any
 import pytest
 from accounts.models import User
 from django.http import QueryDict
-from django.test import Client
-from employees.templatetags.hr import mnt
 
 from reports import layouts as layouts_mod
 from reports.filters import Filters, parse_filters
@@ -107,95 +104,6 @@ def _parse(raw: str) -> Filters:
 
 
 # ---- the pages ----
-
-
-def test_second_grid_has_same_rows_and_columns(
-    client: Client, login_as: Callable[..., User], value2_report: Report
-) -> None:
-    login_as(client, "Accountant")
-    page = client.get(PAGE, {"layout": "pivot", "lby": "dept", "lby2": "level", "lval2": "pay:sum"}).content.decode()
-    first, second = _grids(page)
-    assert _captions(page) == [COUNT, PAY_SUM]
-    assert _row_labels(first) == ["Ачаа", "Санхүү"] == _row_labels(second)
-    assert _col_heads(first) == ["A", "B"] == _col_heads(second)
-    assert _row_links(first) == _row_links(second)
-    assert len(_row_links(first)) == 2  # the drill links are there in both grids
-    assert "<td" in second and mnt(10000) in second  # the second grid holds the money sums
-
-
-def test_second_value_money_is_masked_for_small_groups(
-    client: Client, login_as: Callable[..., User], value2_report: Report
-) -> None:
-    login_as(client, "Accountant")
-    page = client.get(PAGE, {"layout": "pivot", "lby": "dept", "lby2": "level", "lval2": "pay:sum"}).content.decode()
-    second = _grids(page)[1]
-    assert f">{mnt(10000)}<" in second  # Санхүү/A: four rows, shown
-    for hidden in (11000, 5000, 6000):  # Ачаа's total (2 rows), and its two cells (1 row each)
-        assert f">{mnt(hidden)}<" not in page  # a whole cell: 5 000 also sits inside a column total of 15 000
-    assert "нуусан" in page  # the masked note under the second grid
-    assert "—" in second  # the masked figures and the empty Санхүү/B cell
-
-
-def test_value2_with_hidden_column_is_dropped(
-    client: Client, login_as: Callable[..., User], value2_report: Report
-) -> None:
-    login_as(client, "HR")  # no x.y: the second value's column is hidden
-    page = client.get(PAGE, {"layout": "pivot", "lby": "dept", "lval2": "secret:sum"}).content.decode()
-    assert len(_grids(page)) == 1
-    assert str(SECRET_VALUE) not in page
-    assert mnt(SECRET_VALUE) not in page
-
-
-def test_no_value2_renders_one_grid(client: Client, login_as: Callable[..., User], value2_report: Report) -> None:
-    login_as(client, "Accountant")
-    page = client.get(PAGE, {"layout": "pivot", "lby": "dept", "lval": "pay:sum"}).content.decode()
-    assert _captions(page) == [PAY_SUM]
-    assert len(_grids(page)) == 1
-
-
-def test_identical_second_value_gives_no_second_grid(
-    client: Client, login_as: Callable[..., User], value2_report: Report
-) -> None:
-    login_as(client, "Accountant")
-    page = client.get(PAGE, {"layout": "pivot", "lby": "dept", "lval": "pay:sum", "lval2": "pay:sum"}).content.decode()
-    assert _captions(page) == [PAY_SUM]
-
-
-def test_lval2_count_gives_a_count_grid(client: Client, login_as: Callable[..., User], value2_report: Report) -> None:
-    login_as(client, "Accountant")
-    page = client.get(PAGE, {"layout": "pivot", "lby": "dept", "lval": "pay:sum", "lval2": "count"}).content.decode()
-    assert _captions(page) == [PAY_SUM, COUNT]
-    second = _grids(page)[1]
-    assert ">6<" in _foot(second)  # six people in all: the count of rows, not a money sum
-
-
-def test_percent_applies_to_the_first_value_only(
-    client: Client, login_as: Callable[..., User], value2_report: Report
-) -> None:
-    login_as(client, "Accountant")
-    page = client.get(
-        PAGE, {"layout": "pivot", "lby": "dept", "lval": "count", "lshow": "pct", "lval2": "pay:sum"}
-    ).content.decode()
-    first_caption, second_caption = _captions(page)
-    assert first_caption.endswith("(%)")
-    assert "%" not in second_caption
-    assert mnt(10000) in _grids(page)[1]  # the second value is the plain money sum
-
-
-def test_layout_bar_has_the_second_value_select(
-    client: Client, login_as: Callable[..., User], value2_report: Report
-) -> None:
-    login_as(client, "Accountant")
-    page = client.get(PAGE, {"layout": "pivot", "lby": "dept", "lval2": "pay:sum"}).content.decode()
-    assert '<select name="lval2"' in page
-    assert '<option value="">—</option>' in page
-    assert '<option value="pay:sum" selected>' in page
-    bar = _layout_bar(page)
-    assert '<select name="lval2"' in bar  # the select is in the layout bar's own form
-    assert 'type="hidden" name="lval2"' not in bar  # the bar does not emit lval2 as a hidden input
-    # the filter form (another form on the page) carries lval2 as a hidden input: Task 8b's filter carry
-    rest = page.replace(bar, "")
-    assert '<input type="hidden" name="lval2" value="pay:sum">' in rest
 
 
 # ---- the parameter ----

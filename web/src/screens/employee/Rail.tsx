@@ -34,8 +34,11 @@ export function Rail({ head, active }: { head: EmployeeHead; active?: string }) 
       aria-label="Ажилтны хэсгүүд"
     >
       <div className="sticky top-0 z-10 bg-slate-50 pb-1">
-        <AppLink to="/employees/" className="mb-1 block px-3 text-sm text-slate-500 hover:text-violet-700">
-          ← Ажилтнууд
+        <AppLink
+          to={can.view_staff_list ? "/employees/" : "/me/"}
+          className="mb-1 block px-3 text-sm text-slate-500 hover:text-violet-700"
+        >
+          {can.view_staff_list ? "← Ажилтнууд" : "← Миний хуудас"}
         </AppLink>
         <div id="rail-who" className="mb-2 rounded-xl border border-slate-200 bg-surface p-3 shadow-sm">
           <span className="flex items-center gap-3">

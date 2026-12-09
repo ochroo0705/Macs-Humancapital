@@ -73,7 +73,7 @@ export function TemplateCard() {
   const c = copy.journey.cards.template;
   return (
     <DeviceFrame label={c.frame}>
-      <div className="jc jc-doc">
+      <div className="jc jc-doc" data-anim="tpl-sheet">
         <p className="jc-doc-head">{c.letterhead}</p>
         <p className="jc-doc-title">{c.title}</p>
         <p className="jc-person-detail jc-doc-type">{c.type}</p>
@@ -98,6 +98,13 @@ export function OrderCard() {
       <div className="jc jc-sheet">
         <p className="jc-title">{c.title}</p>
         <p className="jc-person-detail">{c.detail}</p>
+        <p className="jc-balance">
+          {c.balanceLabel}{" "}
+          <strong data-anim="order-balance" data-final={c.balanceAfter}>
+            {c.balanceAfter}
+          </strong>{" "}
+          {c.balanceUnit}
+        </p>
         <span className="jc-line" data-anim="order-line" />
         <span className="jc-line jc-line--short" data-anim="order-line" />
         <span className="jc-line" data-anim="order-line" />

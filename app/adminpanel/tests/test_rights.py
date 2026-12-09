@@ -6,14 +6,12 @@ import pytest
 from accounts import roles
 from accounts.models import User
 from django.conf import settings
-from django.contrib import admin
 from django.contrib.auth.models import Group
 from django.core.exceptions import PermissionDenied
 from django.http import Http404
-from leave.models import AnnualLeaveRule
 from recruitment.models import RecruitmentSettings
 
-from adminpanel import registry, rights
+from adminpanel import rights
 
 WELCOME_ON = "welcome" in settings.INSTALLED_APPS
 if WELCOME_ON:
@@ -89,11 +87,3 @@ def test_unknown_slug_404(superuser: User) -> None:
 def test_view_but_not_change_is_permission_denied(superuser: User) -> None:
     with pytest.raises(PermissionDenied):
         rights.spec_for(superuser, "demo-request", "change")
-
-
-def test_specs_cover_registered_admins() -> None:
-    expected = {"recruitment-settings", "annual-leave-rule"} | ({"demo-request"} if WELCOME_ON else set())
-    assert set(registry.SPECS) == expected
-    for slug, spec in registry.SPECS.items():
-        assert spec.model in admin.site._registry, slug
-    assert registry.SPECS["annual-leave-rule"].model is AnnualLeaveRule

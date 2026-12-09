@@ -2,8 +2,8 @@ from collections.abc import Callable
 
 import pytest
 from accounts.models import User
+from config import paths
 from django.http import QueryDict
-from django.urls import reverse
 from employees.models import Employee, JobRecord
 from macs.models import Department
 from reports.filters import Filters, parse_filters
@@ -16,7 +16,7 @@ from assistant.tests.helpers import hire_one
 
 pytestmark = pytest.mark.django_db
 
-STAFF_PATH = reverse("reports:report", args=["staff-list"])
+STAFF_PATH = paths.report("staff-list")
 DENIED_LINE = "Ажилтны хүснэгтийг харах эрх алга."
 
 
