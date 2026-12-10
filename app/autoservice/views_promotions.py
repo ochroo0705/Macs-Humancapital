@@ -61,7 +61,8 @@ def promotion_list(request: HttpRequest) -> HttpResponse:
         return _save(request, None)
     limit = _int(request.GET.get("limit"), DEFAULT_LIMIT, 1, MAX_LIMIT)
     offset = _int(request.GET.get("offset"), 0, 0, 10_000_000)
-    rows, total = promotions.listing(request.GET.get("q", "").strip(), limit, offset)
+    active = request.GET.get("active") in ("1", "true")
+    rows, total = promotions.listing(request.GET.get("q", "").strip(), limit, offset, active)
     return ok({"count": total, "limit": limit, "offset": offset, "results": rows})
 
 

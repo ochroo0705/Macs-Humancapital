@@ -159,8 +159,15 @@ def permissions(rights: str) -> dict[str, Any]:
         "promotions_write": can(GENERAL, AGGREG, AGGREG_ACNT, KUZOV, KUZOV_ACNT, ALL),
         # Discount settings, DISCOUNT_HEADER (Discounts.pas:164).
         "discounts_write": can(ITEM, ALL),
+        # Discount cards (DiscountCustomer.pas): the desktop leaves them to SECURITY_DETAIL, which the web does not
+        # read, so they follow the directories' rule.
+        "cards_write": can(GENERAL, AGGREG, AGGREG_ACNT, KUZOV, KUZOV_ACNT, TELLER_MGR, ALL),
         # The configuration window (car_cfg.pas:272).
         "settings_advanced": can(GENERAL, BOSS, ALL),
+        # ... and its «Хадгалах» (btnPost, SECURITY_DETAIL update): j reads only, as everywhere on the web.
+        "settings_edit": can(GENERAL, ALL),
+        # Хэрэглэгчийн дансны тохиргоо (UserAcc.pas EnterUserAcc: all / g).
+        "user_accounts_write": can(GENERAL, ALL),
         # The web's own screens (online bookings, diagnosis): anyone in the program but a read-only boss.
         "write": can(*WRITE_CODES),
     }

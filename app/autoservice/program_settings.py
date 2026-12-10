@@ -1,4 +1,4 @@
-"""Program settings (Програмын тохируулга) as the desktop program keeps them in MACS. Read only.
+"""Program settings (Програмын тохируулга) as the desktop program keeps them in MACS (saving: settings_edit.py).
 
   Үндсэн тохиргоо   INFO (one row; AGGREG_* for the aggregate shop, KUZOV_* for the body shop)
   VAT               SPRAVC, CODE 1 (the company's own row has no branch)
@@ -39,7 +39,7 @@ def _info_columns() -> list[str]:
     own = [f"{p}_{x}" for p in SHOPS.values() for x in ("CUST", "SEGMENT", "LASTNUMBER")]
     return [
         "COM_NAME", "LEGAL_NAME", "REGISTERNO", "TAXABLE", "BANKNAME", "BANKNUMBER", "CHKDATE", "STORE_ACC", "ACC1",
-        "IS_PEOPLETIME",
+        "IS_PEOPLETIME", "RECLAM_SEC", "AKT_TXT", "NAKLAD_TXT", "ITEM_IDENT", "ITEM2_IDENT",
         *shop, *own,
     ]  # fmt: skip
 
@@ -71,6 +71,14 @@ def _vat() -> dict[str, Any]:
     return {"account": _text(row[0]), "customer_id": row[1], "percent": float(row[2] or 0)} if row else {}
 
 
+def _pictures() -> dict[str, bool]:
+    """Whether INFO.PIC1 / PIC2 hold a picture (GET settings/pictures/<n> serves it)."""
+    with connection.cursor() as c:
+        c.execute("SELECT CASE WHEN PIC1 IS NULL THEN 0 ELSE 1 END, CASE WHEN PIC2 IS NULL THEN 0 ELSE 1 END FROM INFO")
+        row = c.fetchone() or (False, False)
+    return {"1": bool(row[0]), "2": bool(row[1])}
+
+
 def main() -> dict[str, Any]:
     """Company, main accounts, per-shop accounts and numbering, VAT and the payment methods."""
     info = _info()
@@ -82,6 +90,10 @@ def main() -> dict[str, Any]:
     account_names = _names("SELECT ACCNO, DESCRIPTION FROM ACCOUNT WHERE ACCNO IN", set(accounts))
     customer_ids = {info[f"{p}_CUST"] for p in SHOPS.values()} | {vat.get("customer_id")}
     customer_names = _names("SELECT CUST_ID, DESCRIPTION FROM CUSTOMER WHERE CUST_ID IN", set(customer_ids))
+    item_names = _names(
+        "SELECT ITEM_ID, DESCRIPTION FROM ITEM WHERE ITEM_ID IN", {info["ITEM_IDENT"], info["ITEM2_IDENT"]}
+    )
+    items = {"agg": info["ITEM_IDENT"], "body": info["ITEM2_IDENT"]}
 
     def account(code: str | None) -> dict[str, str] | None:
         return {"number": code, "name": account_names.get(code, "")} if code else None
@@ -99,6 +111,8 @@ def main() -> dict[str, Any]:
             "last_number": last,
             "next_number": last + 1,  # the "Баримт эхлэх дугаар" of the desktop screen
             "next_doc_no": f"{segment}{last + 1}",
+            # «Ажил <-> Бараа» (INFO.ITEM_IDENT / ITEM2_IDENT): an ITEM of type 10
+            "item": {"id": items[shop], "name": item_names.get(items[shop], "")} if items[shop] else None,
         }
     closing = info["CHKDATE"]
     return {
@@ -113,6 +127,10 @@ def main() -> dict[str, Any]:
         },
         # «Ажлын үнэлгээг хүн/цагаар тооцох эсэх» (chkPeopleTime): WS_works shows its «Цаг» column only then
         "by_hours": info["IS_PEOPLETIME"] == 1,
+        "lock_seconds": info["RECLAM_SEC"],  # «Амрах хугацаа /секунд/»
+        "act_text": info["AKT_TXT"],  # «Акт дээр хэвлэгдэх текст»
+        "sheet_text": info["NAKLAD_TXT"],  # «Нарядан дээр хэвлэгдэх текст»
+        "pictures": _pictures(),
         "store_account": account(info["STORE_ACC"]),
         "asset_account": account(info["ACC1"]),
         "shops": shops,

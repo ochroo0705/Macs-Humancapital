@@ -54,6 +54,9 @@ COLUMN = {
 }
 
 
+PLATE_MIN = 7  # NewCarOwner.pas: a plate shorter than this (without '-' and spaces) is refused
+
+
 class VehicleError(ValueError):
     """The request cannot be saved; the message is shown to the user."""
 
@@ -69,9 +72,9 @@ def parse(body: dict[str, Any]) -> dict[str, Any]:
         if len(value) > limit:
             raise VehicleError(f"{LABELS[key]} хэт урт байна ({limit} тэмдэгтээс ихгүй).")
         out[key] = value
-    out["plate"] = out["plate"].upper()
+    # NewCarOwner.pas qryCarsBeforePost: the checks in the desktop's order and words
     if not out["plate"]:
-        raise VehicleError("Улсын дугаар заавал бөглөнө.")
+        raise VehicleError("Улсын дугаарыг заавал оруулна уу")
     try:
         out["mark_id"] = int(body.get("mark_id") or 0)
         out["org_id"] = int(body.get("org_id") or 0) or None
@@ -84,9 +87,16 @@ def parse(body: dict[str, Any]) -> dict[str, Any]:
     new_mark = raw if isinstance(raw, dict) else {}
     out["new_mark"] = {k: str(new_mark.get(k) or "").strip() for k in ("make", "model", "class_name")}
     if out["mark_id"] <= 0 and not (out["new_mark"]["model"] or out["new_mark"]["make"]):
-        raise VehicleError("Марк сонгоно уу.")
-    if out["year"] is not None and not 1900 <= out["year"] <= 2100:
+        raise VehicleError("Автомашины маркийг заавал сонгох ёстой!")
+    if not out["phone"]:
+        raise VehicleError("Автомашины эзэмшигчийн утасны дугаарыг заавал оруулна")
+    if out["year"] is None:
+        raise VehicleError("Автомашины үйлдвэрлэсэн оныг заавал оруулна")
+    if not 1900 <= out["year"] <= 2100:
         raise VehicleError("Үйлдвэрлэсэн он буруу байна.")
+    out["plate"] = out["plate"].upper().replace("-", "").replace(" ", "")
+    if len(out["plate"]) < PLATE_MIN:
+        raise VehicleError("Улсын дугаарын орон дутуу эсвэл буруу байна!")
     return out
 
 

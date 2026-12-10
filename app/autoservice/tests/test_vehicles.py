@@ -56,10 +56,31 @@ def test_parse_refuses_bad_input(patch: dict[str, Any]) -> None:
 
 
 def test_a_mark_the_registry_named_can_stand_in_for_mark_id() -> None:
-    d = vehicles.parse({"plate": "1", "new_mark": {"make": "HYUNDAI", "model": " Porter 2 ", "class_name": "Ачааны"}})
+    base = {"plate": "1234УБА", "phone": "99112233", "year": 2015}
+    d = vehicles.parse({**base, "new_mark": {"make": "HYUNDAI", "model": " Porter 2 ", "class_name": "Ачааны"}})
     assert d["mark_id"] == 0 and d["new_mark"] == {"make": "HYUNDAI", "model": "Porter 2", "class_name": "Ачааны"}
     with pytest.raises(vehicles.VehicleError):  # neither a picked mark nor a registry one
-        vehicles.parse({"plate": "1", "new_mark": {"make": "", "model": ""}})
+        vehicles.parse({**base, "new_mark": {"make": "", "model": ""}})
+
+
+@pytest.mark.parametrize(
+    ("body", "message"),
+    [
+        ({}, "Улсын дугаарыг заавал оруулна уу"),
+        ({"plate": "1234УБА"}, "Автомашины маркийг заавал сонгох ёстой!"),
+        ({"plate": "1234УБА", "mark_id": 3}, "Автомашины эзэмшигчийн утасны дугаарыг заавал оруулна"),
+        ({"plate": "1234УБА", "mark_id": 3, "phone": "9911"}, "Автомашины үйлдвэрлэсэн оныг заавал оруулна"),
+        ({"plate": "12-УБ А", "mark_id": 3, "phone": "9911", "year": 2010}, "Улсын дугаарын орон дутуу эсвэл буруу"),
+    ],
+)
+def test_new_car_owner_checks_in_the_desktop_order(body: dict[str, Any], message: str) -> None:
+    with pytest.raises(vehicles.VehicleError, match=message):
+        vehicles.parse(body)
+
+
+def test_plate_loses_dashes_and_spaces() -> None:
+    d = vehicles.parse({"plate": "1234-уб а", "mark_id": 3, "phone": "9911", "year": 2010})
+    assert d["plate"] == "1234УБА"
 
 
 class FakeCursor:

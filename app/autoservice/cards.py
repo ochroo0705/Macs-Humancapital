@@ -23,7 +23,8 @@ TYPES = {
 
 COLUMNS = (
     "c.DISCOUNT_CARD, c.CARDNO, c.OWNERNAME, c.WITHOWNER, c.REGISTERNO, c.PHONENUMBER, c.CAR_NO, c.VALID_SINCE, "
-    "c.VALID_DAYS, c.EXPIRE_DATE, c.CUST_C1, c.CUST_C2, c.DCODE, c.DISCOUNT_PERCENT, c.CUST_IDENT, h.DESCRIPTION"
+    "c.VALID_DAYS, c.EXPIRE_DATE, c.CUST_C1, c.CUST_C2, c.DCODE, c.DISCOUNT_PERCENT, c.CUST_IDENT, h.DESCRIPTION, "
+    "c.CONFIG_IDENT, c.MODIFIED_DATE"
 )
 FROM = "FROM DIS_CARD c LEFT JOIN DISCOUNT_HEADER h ON h.DCODE = c.DCODE AND c.DCODE > 0"
 
@@ -58,15 +59,19 @@ def _card(c: Any, row: tuple[Any, ...]) -> dict[str, Any]:
         "percent": r[13] or 0,
         "customer_id": r[14],
         "type": TYPES.get(dcode) or r[15] or "Хөнгөлөлтийн карт",
+        "config_id": r[16],
+        "modified": r[17],
     }
 
 
-def listing(q: str, limit: int, offset: int) -> tuple[list[dict[str, Any]], int]:
-    where, params = "", []
+def listing(q: str, limit: int, offset: int, voucher: bool = False) -> tuple[list[dict[str, Any]], int]:
+    """ViewDiscountCustomer: the voucher window lists DCODE = -3, the card window every other card."""
+    where = "WHERE c.DCODE = -3" if voucher else "WHERE (c.DCODE IS NULL OR c.DCODE <> -3)"
+    params: list[Any] = []
     if q:
-        where = (
-            "WHERE c.CARDNO LIKE CAST(%s AS VARCHAR(255)) OR UPPER(c.OWNERNAME) LIKE CAST(%s AS VARCHAR(255)) "
-            "OR UPPER(c.CAR_NO) LIKE CAST(%s AS VARCHAR(255))"
+        where += (
+            " AND (c.CARDNO LIKE CAST(%s AS VARCHAR(255)) OR UPPER(c.OWNERNAME) LIKE CAST(%s AS VARCHAR(255)) "
+            "OR UPPER(c.CAR_NO) LIKE CAST(%s AS VARCHAR(255)))"
         )
         params = [f"%{q}%", f"%{q.upper()}%", f"%{q.upper()}%"]
     with connection.cursor() as c:
@@ -138,8 +143,12 @@ def intervals() -> list[dict[str, Any]]:
         ]
 
 
-# DIS_CARD_CONFIG_DETAIL.DTYPE as the desktop's "Төрөл" list (its only value in the data is 0, the first entry).
-LIMIT_TYPES = {0: "Мөнгөн дүнгээр /хүртэл/", 1: "Мөнгөн дүнгээр", 2: "Хувиар"}
+# DIS_CARD_CONFIG_DETAIL.DTYPE as the desktop's "Төрөл" list (discountAmount_Configs.dfm tvDetailDTYPE).
+LIMIT_TYPES = {
+    0: "Мөнгөн дүнгээр /хүртэл/",
+    1: "Зөвхөн сонгосон бараануудаас нэгийг үнэгүй",
+    2: "Ямарч бараа авсан хамаагүй нэгийг үнэгүй",
+}
 
 
 def configs() -> list[dict[str, Any]]:
@@ -160,6 +169,7 @@ def configs() -> list[dict[str, Any]]:
                         "id": r[0],
                         "store_id": r[4],
                         "type": LIMIT_TYPES.get(int(r[2] or 0), str(r[2])),
+                        "type_id": int(r[2] or 0),
                         "amount": clean(r[3]) or 0,
                         "daily": bool(r[5]),
                     }
