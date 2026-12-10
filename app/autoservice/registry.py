@@ -92,7 +92,20 @@ DIRECTORIES: dict[str, Directory] = {
         "DESCRIPTION",
     ),
     "work-types": _d(
-        "WORKS_TYPE", "WORKSTYPE_ID", {"id": "WORKSTYPE_ID", "name": "DESCRIPTION"}, ("DESCRIPTION",), "DESCRIPTION"
+        "WORKS_TYPE",
+        "WORKSTYPE_ID",
+        {"id": "WORKSTYPE_ID", "name": "DESCRIPTION", "service_code_id": "SERVICEITEM_CIDENT"},
+        ("DESCRIPTION",),
+        "DESCRIPTION",
+    ),
+    # «Ажил үйлчилгээний улсын код» (dm1.qryServiceItem): the national classification's leaf level.
+    "service-codes": _d(
+        "SERVICEITEM_CLASS",
+        "SICLASS_ID",
+        {"id": "SICLASS_ID", "code": "CODE4", "name": "DESCRIPTION"},
+        ("CODE4", "DESCRIPTION"),
+        "CTYPE, CODE4",
+        "SLEVEL = 6",
     ),
     "works": _d(
         "WORKS",
@@ -110,6 +123,9 @@ DIRECTORIES: dict[str, Directory] = {
             "car_type_id": "CARTYPE_IDENT",
             "norm_days": "NORM_DAYS",
             "max_days": "MAX_DAY",
+            "people_time": "PEOPLE_TIME",
+            "service_code_id": "SERVICEITEM_CIDENT",
+            "is_other": "IS_OTHER",
         },
         ("DESCRIPTION", "CODE", "SHORTNAME"),
         "DESCRIPTION",

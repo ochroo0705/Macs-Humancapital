@@ -21,7 +21,7 @@ from django.db import DatabaseError, IntegrityError, connection
 from autoservice.registry import DIRECTORIES
 from autoservice.views import clean
 
-TEXT, INT, MONEY, REF, CHOICE = "text", "int", "money", "ref", "choice"
+TEXT, INT, MONEY, REF, CHOICE, YESNO = "text", "int", "money", "ref", "choice", "yesno"
 
 
 class DirError(ValueError):
@@ -65,7 +65,14 @@ EDITABLE: dict[str, Editable] = {
         },
         unique="name",
     ),
-    "work-types": Editable("Ажлын ангилал", "GEN_WORKS_TYPE_ID", {"name": _name("DESCRIPTION", 30)}),
+    "work-types": Editable(
+        "Ажлын ангилал",
+        "GEN_WORKS_TYPE_ID",
+        {
+            "name": _name("DESCRIPTION", 30),
+            "service_code_id": Field("SERVICEITEM_CIDENT", "Ажил үйлчилгээний улсын код", REF, ref="service-codes"),
+        },
+    ),
     "works": Editable(
         "Ажил үйлчилгээ",
         "GEN_WORKID",  # the one TR_WORKID uses
@@ -75,15 +82,19 @@ EDITABLE: dict[str, Editable] = {
             "short_name": Field("SHORTNAME", "Товч нэр", TEXT, 15),
             "unit": Field("WORK_UNIT", "Хэмжих нэгж", TEXT, 5),
             "price": Field("PRICE", "Ажлын үнэ", MONEY, required=True),
-            # 1 Төмрийн, 2 Замаск, 3 Будаг; empty = Бусад (FINISH_SERVCARDS counts anything else as other)
+            # WS_works: 1 Төмрийн, 2 Замаск, 3 Будаг,өнгөлөх, 4 Бусад (FINISH_SERVCARDS counts anything else as other)
             "kind": Field("WORK_TYPE", "Ажлын төрөл", CHOICE, choices=(1, 2, 3, 4)),
+            # «Цаг»: shown when the work is priced by man-hours (INFO.IS_PEOPLETIME = 1)
+            "people_time": Field("PEOPLE_TIME", "Цаг", MONEY),
             "car_type_id": Field("CARTYPE_IDENT", "Машины ангилал", REF, ref="car-types"),
             "work_type_id": Field("WORKSTYPE_IDENT", "Ажлын ангилал", REF, ref="work-types"),
             "norm_days": Field("NORM_DAYS", "Нормт хугацаа", INT),
             "max_days": Field("MAX_DAY", "Гарах хугацаа", INT),
+            "service_code_id": Field("SERVICEITEM_CIDENT", "Ажил үйлчилгээний улсын код", REF, ref="service-codes"),
+            "is_other": Field("IS_OTHER", "Бусад ажил", YESNO),
         },
         unique="name",
-        # NOT NULL without a default; every existing work has them at 0 / 'no'
+        # NOT NULL; COST «Үнэлгээ» is a hidden column of the desktop grid and SALE_PRICE is not on it
         on_create={"PEOPLE_TIME": 0, "COST": 0, "SALE_PRICE": 0, "IS_OTHER": "no"},
     ),
     "customers": Editable(
@@ -109,6 +120,10 @@ def editable(slug: str) -> Editable | None:
 
 
 def _value(f: Field, raw: Any) -> Any:
+    if f.kind == YESNO:  # a check box: 'yes' / 'no' (NullStyle = nssUnchecked)
+        return "yes" if raw is True or str(raw).strip().lower() in ("yes", "1", "true") else "no"
+    if f.column == "PEOPLE_TIME" and (raw is None or str(raw).strip() == ""):
+        return 0  # NOT NULL
     if raw is None or (isinstance(raw, str) and raw.strip() == ""):
         if f.required:
             raise DirError(f"«{f.label}» заавал бөглөнө.")
@@ -177,10 +192,26 @@ def _check_unique(c: Any, slug: str, e: Editable, data: dict[str, Any], pk: int 
             raise DirError(f"«{data[col]}» нэртэй {e.noun.lower()} аль хэдийн бүртгэлтэй байна.")
 
 
+def _type_code(c: Any, slug: str, data: dict[str, Any], pk: int | None) -> None:
+    """WS_works qryWorksWORKSTYPE_IDENTChange: choosing a work's ангилал copies the ангилал's national code onto it."""
+    if slug != "works" or data.get("WORKSTYPE_IDENT") is None:
+        return
+    if pk is not None:
+        c.execute("SELECT WORKSTYPE_IDENT FROM WORKS WHERE WORK_ID = %s", [pk])
+        row = c.fetchone()
+        if row and row[0] == data["WORKSTYPE_IDENT"]:
+            return  # the ангилал did not change
+    c.execute("SELECT SERVICEITEM_CIDENT FROM WORKS_TYPE WHERE WORKSTYPE_ID = %s", [data["WORKSTYPE_IDENT"]])
+    row = c.fetchone()
+    if row and row[0] is not None:
+        data["SERVICEITEM_CIDENT"] = row[0]
+
+
 def create(slug: str, data: dict[str, Any]) -> int:
     e, d = EDITABLE[slug], DIRECTORIES[slug]
     with connection.cursor() as c:
         _check_refs(c, e, data)
+        _type_code(c, slug, data, None)
         _check_unique(c, slug, e, data, None)
         c.execute(f"SELECT GEN_ID({e.generator}, 1) FROM RDB$DATABASE")
         pk = int(c.fetchone()[0])
@@ -200,6 +231,7 @@ def update(slug: str, pk: int, data: dict[str, Any]) -> bool:
         if c.fetchone() is None:
             return False
         _check_refs(c, e, data)
+        _type_code(c, slug, data, pk)
         _check_unique(c, slug, e, data, pk)
         sets = ", ".join(f"{col} = %s" for col in data)
         try:

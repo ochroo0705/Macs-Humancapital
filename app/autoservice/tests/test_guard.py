@@ -175,9 +175,18 @@ def test_quotes_follow_the_quote_window(monkeypatch: MonkeyPatch) -> None:
 
 
 def test_directories() -> None:
-    assert call("post", "dirs/works", "teller", "tm").status_code == 400
-    assert call("post", "dirs/works", "teller", "tt").status_code == 403
+    assert call("post", "dirs/car-types", "teller", "tm").status_code == 400
+    assert call("post", "dirs/car-types", "teller", "tt").status_code == 403
+    # WS_works: works and work types are changed with `all` only
+    assert call("post", "dirs/works", "teller", "tm").status_code == 403
+    assert call("post", "dirs/work-types", "dash", "g").status_code == 403
+    assert call("post", "dirs/works", "admin", "all").status_code == 400
     assert call("put", "dirs/works/1", "boss", "j").status_code == 403
+    assert call("post", "car-templates", "teller", "tt").status_code == 403
+    assert call("post", "car-templates", "teller", "tm").status_code == 400
+    assert call("get", "mechanics", "teller", "tt").status_code == 403
+    assert call("post", "mechanics", "boss", "j").status_code == 403
+    assert call("post", "mechanics", "acc", "n1").status_code == 400
     assert call("post", "dirs/customers", "cashier", "ttc").status_code == 400  # MACS's cash code
     assert call("post", "dirs/customers", "dash", "tt").status_code == 403
 

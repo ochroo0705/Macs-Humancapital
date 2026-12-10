@@ -39,6 +39,7 @@ def _info_columns() -> list[str]:
     own = [f"{p}_{x}" for p in SHOPS.values() for x in ("CUST", "SEGMENT", "LASTNUMBER")]
     return [
         "COM_NAME", "LEGAL_NAME", "REGISTERNO", "TAXABLE", "BANKNAME", "BANKNUMBER", "CHKDATE", "STORE_ACC", "ACC1",
+        "IS_PEOPLETIME",
         *shop, *own,
     ]  # fmt: skip
 
@@ -110,6 +111,8 @@ def main() -> dict[str, Any]:
             "bank_number": info["BANKNUMBER"],
             "closing_date": closing.isoformat() if closing else None,
         },
+        # «Ажлын үнэлгээг хүн/цагаар тооцох эсэх» (chkPeopleTime): WS_works shows its «Цаг» column only then
+        "by_hours": info["IS_PEOPLETIME"] == 1,
         "store_account": account(info["STORE_ACC"]),
         "asset_account": account(info["ACC1"]),
         "shops": shops,

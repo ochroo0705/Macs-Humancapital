@@ -137,6 +137,14 @@ def permissions(rights: str) -> dict[str, Any]:
         },
         # Car types, makes, manufacturers, work types and works (car_ref.pas:100-107), without j.
         "dirs_write": can(GENERAL, AGGREG, AGGREG_ACNT, KUZOV, KUZOV_ACNT, TELLER_MGR, ALL),
+        # Ажил үйлчилгээ and Ажлын ангилал (WS_works.pas: dscWorks.AutoEdit := ChkMACSRight(rgAll)).
+        "works_write": can(ALL),
+        # Засварчид, инженерүүд (emp_autoservice.pas EnterAutosrvEmps): the window opens with g / n1 / n2 / j / all and
+        # its arrows write at once; j reads only, as everywhere on the web.
+        "mechanics": {
+            "view": can(GENERAL, AGGREG_ACNT, KUZOV_ACNT, BOSS, ALL),
+            "edit": can(GENERAL, AGGREG_ACNT, KUZOV_ACNT, ALL),
+        },
         # Customers (NEWCUST.pas:168-178).
         "customers_write": can(
             ALL, GENERAL, AGGREG_ACNT, KUZOV_ACNT, CASH, CASH_KEEPER, RECPAY, ITEM, ITEM_KEEPER, ASSET
