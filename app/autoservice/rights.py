@@ -121,6 +121,9 @@ def permissions(rights: str) -> dict[str, Any]:
             "asked": can(GENERAL, TELLER_MGR, BOSS, ALL),
             "manager": can(TELLER_MGR),
         },
+        # Захиалгын модуль: its windows open with g / j / all (car_main.pas MenuItemClick); j reads only. What a user
+        # may do inside is their SECURITY.ENQ_UTYPE (orders.py).
+        "orders": {"view": can(GENERAL, BOSS, ALL), "edit": can(GENERAL, ALL)},
         # User rights, password and configuration buttons (car_main.pas:1639-1641).
         "admin": can(ALL),
         # Хэрэглэгчийн эрх өөрчлөх window (UserList.pas:76-102, ChngRght.pas:101-103): g / j / all open it; j is
