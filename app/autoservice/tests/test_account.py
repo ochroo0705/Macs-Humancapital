@@ -73,7 +73,7 @@ def test_unlock_route(monkeypatch: MonkeyPatch) -> None:
     monkeypatch.setattr(account, "stored_password", lambda u: "1111" if u == "bat" else None)
     assert call("post", "me/unlock", "tt", {"password": "1111"}).status_code == 204
     r = call("post", "me/unlock", "tt", {"password": "2222"})
-    assert r.status_code == 401 and r.json()["error"]["message"] == account.LOCK_WRONG
+    assert r.status_code == 400 and r.json()["error"]["message"] == account.LOCK_WRONG
 
 
 def test_lock_seconds_default_when_info_has_none(monkeypatch: MonkeyPatch) -> None:

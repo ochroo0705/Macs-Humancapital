@@ -56,7 +56,8 @@ def unlock(request: HttpRequest) -> HttpResponse:
         return error(429, throttle.LOCK_MESSAGE)
     if not account.password_ok(name, str(_body(request).get("password") or "")):
         throttle.record_failure(request, name)
-        return error(401, account.LOCK_WRONG)
+        # 400, not 401: the web app reads a 401 as "the session ended" and signs the user out
+        return error(400, account.LOCK_WRONG)
     return HttpResponse(status=204)
 
 
