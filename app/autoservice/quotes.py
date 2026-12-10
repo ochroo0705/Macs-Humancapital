@@ -55,6 +55,9 @@ WORKS_SUM = (
 PARTS_SUM = (
     "(SELECT SUM(i.TOTAL + COALESCE(i.VAT_AMOUNT, 0)) FROM PRICEVOTEITEM i WHERE i.PRICEVOTE_IDENT = v.PRICEVOTE_ID)"
 )
+# Урьдчилгаа in the desktop list (PriceVoteList.dfm:419, qryPriceVoteList): CALC_VOTESUM's HALF_TOTAL, which the
+# procedure computes as half of the parts total (SUM(PRICEVOTEITEM.TOTAL) / 2), not of the whole quote.
+ADVANCE = "(SELECT s.HALF_TOTAL FROM CALC_VOTESUM(v.PRICEVOTE_ID) s)"
 
 LIMITS = {
     "doc_no": 12,
@@ -137,7 +140,8 @@ def _day_start(s: str) -> datetime:
 
 
 def listing(filters: dict[str, str], limit: int, offset: int) -> tuple[list[dict[str, Any]], int]:
-    """Quotes newest first, each with the works / parts / total amounts the customer pays."""
+    """Quotes newest first, each with the works / parts / total amounts the customer pays and the desktop's
+    advance (Урьдчилгаа)."""
     where: list[str] = []
     params: list[Any] = []
     if filters.get("branch_id"):
@@ -168,18 +172,25 @@ def listing(filters: dict[str, str], limit: int, offset: int) -> tuple[list[dict
         c.execute(f"SELECT COUNT(*) {HEADER_FROM}{clause}", params)  # noqa: S608 - constants + parameters
         total = int(c.fetchone()[0])
         c.execute(
-            f"SELECT FIRST {int(limit)} SKIP {int(offset)} {HEADER_SELECT}, {WORKS_SUM}, {PARTS_SUM} "  # noqa: S608
+            f"SELECT FIRST {int(limit)} SKIP {int(offset)} {HEADER_SELECT}, {WORKS_SUM}, {PARTS_SUM}, {ADVANCE} "  # noqa: S608
             f"{HEADER_FROM}{clause} ORDER BY v.VOTE_DATE DESC, v.PRICEVOTE_ID DESC",
             params,
         )
         rows = c.fetchall()
-    out = []
-    for row in rows:
-        q = _header(row[: len(HEADER_COLUMNS)])
-        works, parts = float(row[-2] or 0), float(row[-1] or 0)
-        q.update(works_total=round(works, 2), parts_total=round(parts, 2), total=round(works + parts, 2))
-        out.append(q)
-    return out, total
+    return [_summary(row) for row in rows], total
+
+
+def _summary(row: tuple[Any, ...]) -> dict[str, Any]:
+    """One listing row: the header columns, then the works sum, the parts sum and CALC_VOTESUM's HALF_TOTAL."""
+    q = _header(row[: len(HEADER_COLUMNS)])
+    works, parts, advance = (float(v or 0) for v in row[len(HEADER_COLUMNS) :])
+    q.update(
+        works_total=round(works, 2),
+        parts_total=round(parts, 2),
+        total=round(works + parts, 2),
+        advance=round(advance, 2),
+    )
+    return q
 
 
 def vehicle(vehicle_id: int) -> dict[str, Any] | None:

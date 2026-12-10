@@ -129,3 +129,45 @@ def test_customer_is_required_when_the_vehicle_has_no_owner_name(car: dict[str, 
     with pytest.raises(quotes.QuoteError, match="Үйлчлүүлэгчийн нэр"):
         quotes.parse(_body())
     assert quotes.parse(_body(customer="Дорж"))["customer"] == "Дорж"
+
+
+def _listing_row(works: Any, parts: Any, advance: Any) -> tuple[Any, ...]:
+    header = {key: None for key, _ in quotes.HEADER_COLUMNS} | {"id": 7, "last_no": 57, "vat_percent": 10}
+    return (*header.values(), works, parts, advance)
+
+
+def test_listing_row_carries_the_desktop_advance() -> None:
+    """Урьдчилгаа is CALC_VOTESUM's HALF_TOTAL as the database returns it (PriceVoteList.dfm), not recomputed here."""
+    q = quotes._summary(_listing_row(190000, 100000, 45454.5454545))
+    assert q["no"] == 57 and q["vat_on"] is True
+    assert (q["works_total"], q["parts_total"], q["total"], q["advance"]) == (190000, 100000, 290000, 45454.55)
+
+
+def test_listing_row_without_lines_has_zero_amounts() -> None:
+    q = quotes._summary(_listing_row(None, None, None))
+    assert (q["works_total"], q["parts_total"], q["total"], q["advance"]) == (0, 0, 0, 0)
+
+
+def test_listing_query_reads_half_total_from_calc_votesum(monkeypatch: MonkeyPatch) -> None:
+    seen: list[str] = []
+
+    class Cursor:
+        def __enter__(self) -> "Cursor":
+            return self
+
+        def __exit__(self, *exc: object) -> None:
+            return None
+
+        def execute(self, sql: str, params: Any = None) -> None:
+            seen.append(sql)
+
+        def fetchone(self) -> tuple[int]:
+            return (1,)
+
+        def fetchall(self) -> list[tuple[Any, ...]]:
+            return [_listing_row(0, 2000, 1000)]
+
+    monkeypatch.setattr(quotes.connection, "cursor", lambda: Cursor())
+    rows, total = quotes.listing({}, 10, 0)
+    assert total == 1 and rows[0]["advance"] == 1000
+    assert "CALC_VOTESUM(v.PRICEVOTE_ID)" in seen[-1] and "HALF_TOTAL" in seen[-1]
