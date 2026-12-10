@@ -107,6 +107,20 @@ def permissions(rights: str) -> dict[str, Any]:
         "teller": can(ALL, BOSS, TELLER_MGR, TELLER),
         # Teller codes (Teller_cod.pas): opened with g / tm / j / all (:53-58), changed by tm only (:65).
         "teller_codes": {"view": can(GENERAL, TELLER_MGR, BOSS, ALL), "edit": can(TELLER_MGR)},
+        # The teller windows (Source_Teller), each opened with its own codes; j only reads, as everywhere on the web.
+        # Model -> parts (model_ref.pas:163) and catalog entry (edit_part.pas:203): g / tm / j / all; only tm
+        # links two parts (edit_part.pas gbxSyncronize). Part search with its talon (find_parts.pas:380), the quest
+        # (parts_order.pas) and the report (TellerReport.pas): g / tt / tm / j / all. Asked parts (quest_lst.pas):
+        # g / tm / j / all. Without tm a user sees only their own talons and quests.
+        "teller_windows": {
+            "catalog": can(GENERAL, TELLER_MGR, BOSS, ALL),
+            "catalog_edit": can(GENERAL, TELLER_MGR, ALL),
+            "sync": can(TELLER_MGR),
+            "search": can(GENERAL, TELLER, TELLER_MGR, BOSS, ALL),
+            "docs_edit": can(GENERAL, TELLER, TELLER_MGR, ALL),
+            "asked": can(GENERAL, TELLER_MGR, BOSS, ALL),
+            "manager": can(TELLER_MGR),
+        },
         # User rights, password and configuration buttons (car_main.pas:1639-1641).
         "admin": can(ALL),
         # Хэрэглэгчийн эрх өөрчлөх window (UserList.pas:76-102, ChngRght.pas:101-103): g / j / all open it; j is
