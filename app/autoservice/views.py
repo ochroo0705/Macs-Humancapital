@@ -17,7 +17,7 @@ from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from autoservice import line_checks, passwords, rights, throttle, tokens
+from autoservice import account, line_checks, passwords, rights, throttle, tokens
 from autoservice.registry import DEFAULT_LIMIT, DIRECTORIES, MAX_LIMIT, Directory
 
 View = Callable[..., HttpResponse]
@@ -218,7 +218,17 @@ def me(request: HttpRequest) -> JsonResponse:
         serv = found[5] if found else ""
     service = _service_rights(u.username, serv)
     lines = _line_rights(u.username)
-    return ok({"username": u.username, "rights": u.rights, "expiresAt": u.expires_at, **service, "lines": lines})
+    return ok(
+        {
+            "username": u.username,
+            "rights": u.rights,
+            "expiresAt": u.expires_at,
+            **service,
+            "lines": lines,
+            # idle seconds before the program locks itself (account.lock_seconds, car_main.pas:1377)
+            "lock_seconds": account.lock_seconds(),
+        }
+    )
 
 
 def _line_rights(username: str) -> dict[str, bool] | None:

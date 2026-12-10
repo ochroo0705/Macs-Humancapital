@@ -3,6 +3,7 @@ from django.urls import path
 from autoservice import (
     repairs,
     views,
+    views_account,
     views_bookings,
     views_cards,
     views_diagnosis,
@@ -83,6 +84,10 @@ urlpatterns = [
     path("diag/reports", views_diagnosis.report_list, name="diag-reports"),
     path("diag/reports/<int:pk>", views_diagnosis.report_item, name="diag-report"),
     path("diag/reports/<int:pk>/finish", views_diagnosis.report_finish, name="diag-report-finish"),
+    path("me/password", views_account.change_password, name="me-password"),
+    path("me/unlock", views_account.unlock, name="me-unlock"),
+    path("users", views_account.user_list, name="users"),
+    path("users/<str:user_name>", views_account.user_item, name="user"),
     path("teller/codes", views_teller.code_list, name="teller-codes"),
     path("teller/codes/<str:user_name>", views_teller.code_item, name="teller-code"),
 ]

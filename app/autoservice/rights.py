@@ -109,6 +109,9 @@ def permissions(rights: str) -> dict[str, Any]:
         "teller_codes": {"view": can(GENERAL, TELLER_MGR, BOSS, ALL), "edit": can(TELLER_MGR)},
         # User rights, password and configuration buttons (car_main.pas:1639-1641).
         "admin": can(ALL),
+        # Хэрэглэгчийн эрх өөрчлөх window (UserList.pas:76-102, ChngRght.pas:101-103): g / j / all open it; j is
+        # read-only as everywhere on the web.
+        "users": {"view": can(GENERAL, BOSS, ALL), "edit": can(GENERAL, ALL)},
         # Price quotes (EditPriceVote.pas): opened with 525-531, lines changed with 1256-1408.
         "quotes": {
             "view": can(GENERAL, AGGREG, AGGREG_ACNT, KUZOV, KUZOV_ACNT, BOSS, ALL),
